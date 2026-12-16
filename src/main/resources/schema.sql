@@ -1,0 +1,98 @@
+CREATE TABLE IF NOT EXISTS accounts(
+ id BIGINT AUTO_INCREMENT PRIMARY KEY,
+ email VARCHAR(120) UNIQUE NOT NULL,
+ name VARCHAR(80) NOT NULL,
+ password_hash VARCHAR(180) NOT NULL,
+ role VARCHAR(20) NOT NULL DEFAULT 'BUYER',
+ shop VARCHAR(80) UNIQUE,
+ created_at DATETIME DEFAULT CURRENT_TIMESTAMP
+);
+CREATE TABLE IF NOT EXISTS profiles(
+ account_id BIGINT PRIMARY KEY,
+ recipient VARCHAR(80) NOT NULL,
+ phone CHAR(10) NOT NULL,
+ address VARCHAR(250) NOT NULL,
+ FOREIGN KEY(account_id) REFERENCES accounts(id)
+);
+CREATE TABLE IF NOT EXISTS models(
+ id INT AUTO_INCREMENT PRIMARY KEY,
+ brand VARCHAR(35) NOT NULL,
+ name VARCHAR(90) UNIQUE NOT NULL,
+ image VARCHAR(500) NOT NULL,
+ screen VARCHAR(100) NOT NULL,
+ cpu VARCHAR(90) NOT NULL,
+ camera VARCHAR(100) NOT NULL,
+ system_name VARCHAR(30) NOT NULL,
+ active BOOLEAN NOT NULL DEFAULT 1
+);
+CREATE TABLE IF NOT EXISTS offers(
+ id BIGINT AUTO_INCREMENT PRIMARY KEY,
+ model INT NOT NULL,
+ seller BIGINT NOT NULL,
+ color VARCHAR(45) NOT NULL,
+ storage INT NOT NULL,
+ price BIGINT NOT NULL CHECK(price>0),
+ original BIGINT NOT NULL,
+ CHECK(original>=price),
+ stock INT NOT NULL CHECK(stock>=0),
+ active BOOLEAN NOT NULL DEFAULT 1,
+ version INT NOT NULL DEFAULT 0,
+ UNIQUE(model,seller,storage,color),
+ FOREIGN KEY(model) REFERENCES models(id),
+ FOREIGN KEY(seller) REFERENCES accounts(id)
+);
+CREATE TABLE IF NOT EXISTS checkouts(
+ buyer BIGINT NOT NULL,
+ token CHAR(36) NOT NULL,
+ fingerprint CHAR(64) NOT NULL,
+ PRIMARY KEY(buyer,token),
+ FOREIGN KEY(buyer) REFERENCES accounts(id)
+);
+CREATE TABLE IF NOT EXISTS orders(
+ code CHAR(15) PRIMARY KEY,
+ buyer BIGINT NOT NULL,
+ seller BIGINT NOT NULL,
+ token CHAR(36) NOT NULL,
+ recipient VARCHAR(80) NOT NULL,
+ phone CHAR(10) NOT NULL,
+ address VARCHAR(250) NOT NULL,
+ note VARCHAR(300) NOT NULL,
+ subtotal BIGINT NOT NULL,
+ discount BIGINT NOT NULL,
+ shipping BIGINT NOT NULL,
+ status VARCHAR(30) NOT NULL,
+ created DATETIME DEFAULT CURRENT_TIMESTAMP,
+ delivered DATETIME,
+ UNIQUE(buyer,token,seller),
+ FOREIGN KEY(seller) REFERENCES accounts(id),
+ FOREIGN KEY(buyer,token) REFERENCES checkouts(buyer,token)
+);
+CREATE TABLE IF NOT EXISTS order_lines(
+ code CHAR(15) NOT NULL,
+ offer BIGINT NOT NULL,
+ label VARCHAR(200) NOT NULL,
+ price BIGINT NOT NULL,
+ qty INT NOT NULL,
+ PRIMARY KEY(code,offer),
+ FOREIGN KEY(code) REFERENCES orders(code),
+ FOREIGN KEY(offer) REFERENCES offers(id)
+);
+CREATE TABLE IF NOT EXISTS order_events(
+ id BIGINT AUTO_INCREMENT PRIMARY KEY,
+ code CHAR(15) NOT NULL,
+ status VARCHAR(30) NOT NULL,
+ actor BIGINT NOT NULL,
+ reason VARCHAR(300) NOT NULL,
+ created DATETIME DEFAULT CURRENT_TIMESTAMP,
+ FOREIGN KEY(code) REFERENCES orders(code),
+ FOREIGN KEY(actor) REFERENCES accounts(id)
+);
+CREATE TABLE IF NOT EXISTS reviews(
+ code CHAR(15) NOT NULL,
+ offer BIGINT NOT NULL,
+ rating INT NOT NULL CHECK(rating between 1 and 5),
+ body VARCHAR(500) NOT NULL,
+ created DATETIME DEFAULT CURRENT_TIMESTAMP,
+ PRIMARY KEY(code,offer),
+ FOREIGN KEY(code,offer) REFERENCES order_lines(code,offer)
+);

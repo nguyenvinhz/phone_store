@@ -1,0 +1,95 @@
+import {createContext,useContext,useEffect,useRef,useState} from 'react'
+import {ArrowLeft, X, Heart, Check, PackageOpen} from 'lucide-react'
+
+export const Store=createContext(null)
+export const useStore=()=>useContext(Store)
+export const money=n=>new Intl.NumberFormat('vi-VN').format(n)+'₫'
+export const size=n=>n>=1024?(n/1024)+' TB':n+' GB'
+export const unique=list=>[...new Set(list)]
+export const normalize=str=>str.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replaceAll('đ','d').replace(/\s/g,'')
+export const sum=(arr,by)=>arr.reduce((v,x)=>v+by(x),0)
+export const go=page=>{location.hash=page||'home'}
+export const formData=e=>Object.fromEntries(new FormData(e.currentTarget))
+export const getLocal=(key,initial=[])=>{try{return JSON.parse(localStorage.getItem('mg-'+key))??initial}catch{return initial}}
+export const saveLocal=(key,val)=>localStorage.setItem('mg-'+key,JSON.stringify(val))
+export async function api(path,body){
+  const res=await fetch('/api/'+path,body===undefined?{}:{
+    method:'POST',headers:{'Content-Type':'application/json','X-MobiGo':'1'},body:JSON.stringify(body)
+  })
+  let result=await res.json().catch(()=>null)
+  if(!res.ok){
+    if(res.status===401&&path!=='login')window.dispatchEvent(new Event('session-ended'))
+    const err=new Error(result?.message||'Không thể xử lý yêu cầu. Vui lòng thử lại.')
+    err.status=res.status
+    throw err
+  }
+  return result
+}
+export function useQuery(url){
+  const [data,setData]=useState(null),[error,setError]=useState(''),[count,reload]=useState(0)
+  useEffect(()=>{
+    let active=true
+    setError('')
+    api(url).then(r=>{if(active)setData(r)}).catch(e=>{if(active)setError(e.message)})
+    return ()=>{active=false}
+  },[url,count])
+  return [data,()=>reload(n=>n+1),error]
+}
+export function Mark(){return <span className="word"><img src="/mark.svg" alt=""/>Mobi<span>Go</span></span>}
+export function Phone({image,label='',className=''}) {
+  if(!/^\d+$/.test(image)) return <img className={'phone '+className} src={image} alt={label}/>
+  const i=Number(image)
+  return <span role="img" aria-label={label} className={'phone sprite '+className}
+    style={{backgroundPosition:(i%4)*100/3+'% '+Math.floor(i/4)*50+'%'}}/>
+}
+export function Like({id}) {
+  const {likes,toggleLike}=useStore(),on=likes.includes(id)
+  return <button className={'icon like '+(on?'on':'')} aria-pressed={on} aria-label={on?'Bỏ yêu thích':'Thêm yêu thích'} onClick={()=>toggleLike(id)}>
+    <Heart size={21} fill={on?'currentColor':'none'}/></button>
+}
+export function CheckOption({active,children,...props}){
+  return <button type="button" className={'choice '+(active?'selected':'')} aria-pressed={active} {...props}>
+    {active&&<Check size={15}/>}{children}</button>
+}
+export function Modal({title,children,close,wide=false}){
+  const ref=useRef(null)
+  useEffect(()=>{
+    let el=ref.current
+    el.showModal()
+    return ()=>el.close()
+  },[])
+  return <dialog className={wide?'wide':''} ref={ref} onCancel={close} onClick={e=>{if(e.target===ref.current)close()}}>
+    <section className="modal"><div className="row between"><h2>{title}</h2>
+    <button className="icon" onClick={close} aria-label="Đóng"><X/></button></div>{children}</section></dialog>
+}
+export function Empty({title='Chưa có sản phẩm',text,action,label='Tiếp tục mua sắm'}){
+  return <div className="box empty"><PackageOpen size={50}/><h2>{title}</h2>{text&&<p>{text}</p>}
+    <button className="primary" onClick={action||(()=>go())}>{label}</button></div>
+}
+export function Heading({title,back='home',children}){
+  const {home}=useStore()
+  return <div className="heading row between"><div className="row">
+    <button className="icon" onClick={back==='home'?home:()=>go(back)} aria-label="Quay lại"><ArrowLeft/></button>
+    <h1>{title}</h1></div>{children}</div>
+}
+export function Price({offer:o}){
+  return <div className="prices"><b>{money(o.price)}</b>{o.original>o.price&&<del>{money(o.original)}</del>}</div>
+}
+export function Field({label,...props}){
+  return <label className="field">{label}<input required {...props}/></label>
+}
+export function DeliveryFields({saved,user}){
+  return <>
+    <div className="formgrid">
+      <Field name="recipient" label="Họ và tên" defaultValue={saved?.recipient||user.name} autoComplete="name" minLength="2" maxLength="80"/>
+      <Field name="phone" label="Số điện thoại" defaultValue={saved?.phone} type="tel" autoComplete="tel" pattern="0[35789][0-9]{8}" title="Số di động Việt Nam có 10 chữ số" placeholder="09xxxxxxxx"/>
+    </div>
+    <Field name="address" label="Địa chỉ giao hàng" defaultValue={saved?.address} autoComplete="street-address" minLength="12" maxLength="250" placeholder="Số nhà, đường, phường/xã, tỉnh/thành phố"/>
+  </>
+}
+export function Fail({message}){return message?<p className="fail" role="alert">{message}</p>:null}
+export function Busy(){return <p role="status" className="busy">Đang tải…</p>}
+export function Discount({o}){
+  const percent=Math.round((1-o.price/o.original)*100)
+  return percent>0?<span className="discount">-{percent}%</span>:null
+}

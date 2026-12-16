@@ -1,0 +1,263 @@
+*{box-sizing:border-box}
+:root{font-family:"Segoe UI",Arial,sans-serif;color:#15171d;background:#f6f7f9;font-size:15px;--orange:#f65112;--ink:#15171d;--gray:#69717e;--border:#e4e6eb;--tint:#fff1e9;--shadow:0 5px 16px #10152609}
+body,h1,h2,h3,p,dl,dd{margin:0}
+html{scroll-padding-top:116px}
+body:has(dialog[open]){overflow:hidden}
+#root{display:flex;flex-direction:column;min-height:100vh}
+a,button{color:inherit;font:inherit;text-decoration:none;cursor:pointer}
+button{padding:0;border:0;background:none;transition:background .18s,color .18s,border .18s,transform .18s}
+button:disabled{opacity:.52;cursor:not-allowed}
+input,select{font:inherit;color:inherit;accent-color:var(--orange);min-width:0}
+input:not([type=radio],[type=checkbox]),select{width:100%;border:1px solid #d9dce2;border-radius:10px;background:white;height:44px;padding:0 13px}
+input::placeholder{color:#858b96}
+input[type=search]::-webkit-search-cancel-button{display:none}
+input:is([type=checkbox],[type=radio]){width:18px;height:18px;margin:0}
+:focus-visible{outline:3px solid #ff9a5b;outline-offset:2px}
+svg{flex-shrink:0;vertical-align:middle;stroke-width:1.85}
+h1,h2,h3,b{font-weight:650}
+h1,h2{line-height:1.22;letter-spacing:-.65px}
+h1{font-size:30px}
+h2{font-size:24px}
+h3{font-size:17px;letter-spacing:-.25px}
+p,small,.muted,del,dt{color:var(--gray)}
+small{display:block;font-size:13px}
+p{line-height:1.6;font-size:14px}
+strong,.accent,.link,.like.on,.navitem:hover,.compare:hover,.link:hover,footer button:hover{color:var(--orange)}
+strong{font-size:20px;font-weight:700}
+.link{font-weight:600;font-size:14px;text-align:center}
+.link:hover{text-decoration:underline}
+.wrap{width:min(92%,1248px);margin:auto}
+main.wrap{margin:24px auto 60px;flex:1}
+.row,.choices,.actions{display:flex;align-items:center;gap:12px}
+.wraprow,.choices{flex-wrap:wrap}
+.between{justify-content:space-between}
+.stack{display:flex;flex-direction:column;gap:20px;min-width:0}
+.box,.card{border:1px solid #e9ebef;background:white;border-radius:18px;padding:26px;min-width:0;overflow-wrap:anywhere}
+.icon,.quick,.arrows button{width:36px;height:36px;display:inline-grid;place-items:center;border-radius:50%;flex-shrink:0}
+.icon:hover{background:#f2f3f5}
+.primary,.outline,.choice,.tool,.cta,.login,.badge,.discount,.compare,.navitem,.menu button,.menu a,footer button{display:inline-flex;align-items:center;justify-content:center;font-weight:600;gap:8px;white-space:nowrap}
+.primary,.outline,.choice{min-height:43px;padding:0 18px;border-radius:11px;font-size:14px}
+.primary{background:var(--orange);color:white}
+.primary:not(:disabled):hover{background:#db430b}
+.outline,.choice,.tool{background:white;border:1px solid #dfe2e8}
+.outline:not(:disabled):hover,.choice:hover,.selected,.tool:hover,.tool.active,.tool:focus-within,.brands button:hover,.brands [aria-pressed=true]{color:#eb4d0e;background:#fff5ee;border-color:#ff6828}
+.choice{min-height:38px;padding:7px 14px}
+.actions>*{flex:1}
+.heading{margin:4px 0 22px}
+.heading .icon{background:white;border:1px solid var(--border)}
+.badge,.discount{border-radius:7px;color:#f04b0d;background:#ffede2;font-size:13px;padding:5px 10px;font-weight:700}
+.busy{padding:20vh 0;text-align:center}
+.fail{color:#bb2929;font-weight:550}
+.empty{display:flex;flex-direction:column;justify-content:center;align-items:center;text-align:center;gap:14px;min-height:350px}
+.empty>svg{color:var(--orange);margin-bottom:5px}
+.empty .primary{margin-top:10px}
+.toast{pointer-events:none;position:fixed;bottom:28px;left:50%;transform:translateX(-50%);padding:14px 22px;background:#16191f;color:white;box-shadow:0 10px 40px #0002;border-radius:14px;z-index:8;width:max-content;max-width:92%;font-size:14px}
+dialog{border:0;border-radius:20px;padding:0;width:min(94vw,440px);max-height:90dvh;color:var(--ink)}
+dialog.wide{width:min(94vw,600px)}
+dialog::backdrop{background:#12172270;backdrop-filter:blur(3px)}
+.modal{padding:26px}
+.modal>.row:first-child{margin-bottom:20px}
+.modal>p{margin-bottom:16px}
+.field{display:flex;gap:8px;flex-direction:column;font-size:14px;font-weight:600;min-width:0}
+.field input,.field select{font-weight:400}
+.formgrid{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+header{position:sticky;top:0;z-index:6;background:white;border-bottom:1px solid #eceef2}
+.navbar,nav,.word,.search,.brands button,.logo,.arrows,.indicators,.toolbar,.tools{display:flex;align-items:center}
+.navbar{height:80px;gap:clamp(24px,3.4vw,56px)}
+.word{font:bold 31px Arial,sans-serif;letter-spacing:-1.65px;color:#15171a}
+.word img{width:39px;margin-right:7px}
+.word span{color:var(--orange)}
+.navbar .search{flex:1;min-width:140px;border-radius:50px;background:#f4f5f7;padding:0 16px 0 19px;gap:11px;color:#575e69;height:46px}
+.navbar .search:focus-within{box-shadow:0 0 0 2px #ffa881}
+.navbar .search input{outline:0;padding:0;background:none;border:none;font-size:14.5px;color:var(--ink)}
+.search kbd{border:1px solid #e1e4e9;font:14px Arial;color:#757e8d;padding:2px 7px;background:white;border-radius:6px}
+nav{gap:clamp(18px,2vw,32px)}
+.navitem{font-size:14px;font-weight:550;gap:8px}
+.navitem span{position:relative}
+sup{position:absolute;top:-8px;left:12px;min-width:17px;height:17px;line-height:16px;border-radius:10px;text-align:center;background:var(--orange);color:white;font-size:11px;padding:0 3px}
+.account{position:relative}
+.login{height:43px;border-radius:40px;background:var(--ink);color:white;padding:0 18px;font-size:14px}
+.login span{max-width:106px;overflow:hidden;text-overflow:ellipsis}
+.login:hover,.cta:hover{background:#36373b}
+.menu{position:absolute;top:54px;right:0;width:242px;padding:18px;box-shadow:0 8px 32px #17171a16}
+.menu a,.menu button{display:flex;justify-content:flex-start;font-size:14px;width:100%;padding:11px 4px}
+.menu svg,footer svg,.terms svg{width:18px;height:18px}
+.menu a:hover,.menu button:hover{color:var(--orange)}
+.menu small{margin-bottom:10px;padding-bottom:12px;border-bottom:1px solid var(--border)}
+footer{background:white;margin-top:auto;padding:25px 0}
+footer .wrap{flex-wrap:wrap;gap:20px}
+footer button{font-size:14px}
+footer .word{font-size:22px}
+footer .word img{width:26px}
+.hero{position:relative;isolation:isolate;border-radius:22px;overflow:hidden;height:clamp(302px,25.1vw,346px);background-color:#ffebdf;background-size:100% auto;background-repeat:no-repeat;background-position:center top}
+.slide1{background-image:url(/iphone.png)}
+.slide2,.slide3{background-image:url(/banners.png)}
+.slide2{background-position:center top;background-color:#e3edfe}
+.slide3{background-position:center bottom;background-color:#f2efff}
+.herocopy{position:absolute;left:5.1%;top:46%;transform:translateY(-50%);animation:fade .3s}
+@keyframes fade{from{opacity:.3}to{opacity:1}}
+.herocopy h1{font:bold clamp(36px,3.8vw,54px)/1.1 Arial,sans-serif;letter-spacing:-2.35px;margin:12px 0 14px;color:#151516}
+.logo{font-size:20px;letter-spacing:-.8px;font-weight:600;gap:5px;line-height:1}
+.logo.Apple{font:bold 20px Arial;letter-spacing:-.85px}
+.hero .logo.Apple{font-size:24px;letter-spacing:-1px}
+.logo.Apple svg{margin-top:-3px}
+.logo.Samsung{text-transform:uppercase;font:bold 17px 'Arial Black',Arial;letter-spacing:0;transform:scaleY(1.16)}
+.logo.Xiaomi{letter-spacing:-.85px;font-size:19px}
+.logo.OPPO,.logo.vivo,.logo.realme{font:500 26px Arial;letter-spacing:-1.3px}
+.logo.OPPO{text-transform:lowercase;transform:scaleX(1.32);letter-spacing:-.95px}
+.logo.vivo{font-size:27px;transform:scaleX(1.16);letter-spacing:-1px}
+.logo.realme{font-size:24px}
+.logo.HONOR{font:600 20px Arial;letter-spacing:.5px}
+.from{display:flex;align-items:baseline;font-size:19px;gap:9px;letter-spacing:-.4px}
+.from strong{font-size:28px;letter-spacing:-.8px;color:#ed4b0a}
+.cta{background:var(--ink);color:white;padding:0 23px;height:46px;border-radius:32px;margin-top:25px;gap:16px;transition:background .2s}
+.cta svg{transition:transform .2s}
+.cta:hover svg{transform:translateX(4px)}
+.indicators{position:absolute;left:5.1%;bottom:6%;gap:7px}
+.indicators button{height:22px;display:grid;place-items:center}
+.indicators button:before{content:'';display:block;height:7px;width:7px;background:#19151238;border-radius:12px}
+.indicators [aria-pressed=true]:before{width:24px;background:var(--orange)}
+.arrows{position:absolute;right:24px;bottom:21px;gap:9px}
+.arrows button{width:37px;height:37px;background:#ffffffe8;box-shadow:0 2px 8px #1515150d}
+.arrows button:hover{background:white;transform:scale(1.07)}
+.arrows svg{width:20px}
+.brands{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:13px;margin:22px 0 34px}
+.brands button{height:67px;background:white;justify-content:center;gap:8px;border:1px solid #e7e9ed;border-radius:15px;font-size:16px;font-weight:650;box-shadow:0 2px 3px #20202002;color:#17181c}
+.toolbar{justify-content:space-between;margin:0 0 18px;gap:14px}
+.toolbar h2{font-size:28px;letter-spacing:-1px}
+.tools{gap:10px}
+.tool{border-radius:10px;height:40px;padding:0 15px;font-size:14px;position:relative;cursor:pointer;font-weight:550}
+.tool select{position:absolute;inset:0;opacity:0;height:100%;cursor:pointer}
+.sort .muted{font-weight:400}
+.applied{margin-bottom:18px}
+.grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:19px}
+.card{position:relative;transition:box-shadow .25s,border-color .25s;display:flex;flex-direction:column;padding:0;overflow:hidden}
+.card:hover{box-shadow:0 6px 24px #1825370d;border-color:#dfe2e9}
+.card .discount,.like{position:absolute;z-index:1}
+.card .discount{top:16px;left:16px}
+.like{right:11px;top:10px;color:#69717d}
+.like:hover{color:var(--orange);background:var(--tint)}
+.cardlink{display:block;padding:40px 21px 14px;flex:1}
+.phone{display:block;width:100%;aspect-ratio:1;object-fit:contain;flex-shrink:0}
+.sprite{background:white url(/phones.png) no-repeat;background-size:400% 300%;mix-blend-mode:multiply}
+.cardlink .phone{width:77%;max-width:199px;margin:0 auto 18px;transition:transform .32s}
+.cardlink:hover .phone{transform:translateY(-4px) scale(1.04)}
+.card h3{font-size:19px;letter-spacing:-.55px;margin-bottom:11px}
+.specs{display:flex;gap:6px;align-items:center;margin-bottom:14px}
+.specs span{font-size:12.5px;background:#f4f5f7;padding:4px 8px;border-radius:6px;color:#464c55}
+.specs span:last-child:has(svg){background:none;margin-left:auto}
+.prices{display:flex;align-items:baseline;gap:8px;flex-wrap:wrap}
+.prices b{font-size:21px;color:#ef4d0d;letter-spacing:-.6px;font-weight:700}
+del{font-size:14px;color:#858b95}
+.variant{margin-top:6px;font-size:13px}
+.cardfoot{border-top:1px solid #f0f1f4;padding:10px 0 13px;margin:0 21px}
+.quick{border-radius:11px;background:var(--tint);color:var(--orange)}
+.quick:hover{background:var(--orange);color:white}
+.compare{font-size:13px;font-weight:500}
+.compare svg,.qty svg{width:16px}
+.comparebar{position:sticky;bottom:14px;z-index:4;width:fit-content;border-radius:16px;background:white;padding:13px 20px;margin:10px auto;box-shadow:0 5px 30px #24242430}
+.comparebar .phone{width:42px}
+.comparebar>button:not(.primary){display:flex}
+.comparison{display:grid;grid-auto-columns:minmax(250px,1fr);grid-auto-flow:column;gap:16px;overflow:auto}
+.comparison .phone{width:65%;margin:8px auto 18px}
+.comparison h3{margin-bottom:12px}
+.comparison .primary{margin-top:14px;width:100%}
+.comparison .icon{float:right}
+.stack h3+.choices,.shops{margin-top:12px;gap:8px}
+.product{display:grid;grid-template-columns:1fr 1.1fr;gap:20px;align-items:stretch}
+.product .prices b{font-size:28px}
+.visual{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px}
+.visual .phone{width:min(86%,390px)}
+.shops{display:grid}
+.shops .choice{justify-content:start;white-space:normal;text-align:left;min-height:45px}
+.shops b{margin-left:auto}
+.terms{font-size:13px;color:var(--gray);gap:7px;flex-wrap:wrap}
+.qty{display:inline-flex;align-items:center;border:1px solid var(--border);border-radius:10px}
+.qty b{min-width:24px;text-align:center;font-size:14px}
+.qty button{width:34px;height:34px}
+dl{margin-top:18px}
+dl div{display:flex;gap:8px;padding:13px 0;border-top:1px solid var(--border);font-size:14px}
+dt{width:36%;flex-shrink:0}
+.split{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(350px,1fr);gap:22px;align-items:start}
+.summary{position:sticky;top:110px}
+.cartline{display:flex;align-items:center;gap:16px;padding:16px 0;border-top:1px solid var(--border)}
+.cartline:last-child{padding-bottom:0}
+.cartline .phone{width:84px}
+.lineinfo{flex:1;display:grid;gap:6px}
+.lineinfo strong{font-size:16px}
+.box h3+.cartline{margin-top:16px}
+.hint{display:flex;gap:10px;background:var(--tint);border-radius:12px;padding:16px;line-height:1.5;color:#a83708;font-size:14px}
+.parcel{display:grid;gap:7px;border-bottom:1px solid var(--border);padding-bottom:14px;font-size:14px}
+.order{gap:12px}
+.orderfilter input{flex:1}
+.orderfilter select{max-width:210px}
+summary{cursor:pointer;color:var(--gray);font-size:14px}
+details p{margin-top:6px}
+.order .cartline{padding-bottom:0}
+.table{overflow:auto}
+table{width:100%;text-align:left;font-size:14px;white-space:nowrap;border-collapse:collapse}
+th,td{padding:14px 16px;border-bottom:1px solid var(--border)}
+th{background:#f6f7fa}
+td small{margin-top:3px}
+@media(min-width:1000px){.order,.orderfilter{width:min(100%,930px);margin:auto}}
+@media(max-width:1100px){
+ .wrap{width:94%}.navbar{gap:22px}nav{gap:20px}.navitem span:last-child{display:none}.search kbd{display:none}
+ .brands{gap:8px}.brands button{height:60px}.logo.Samsung{font-size:14px}
+ .cardlink{padding:44px 15px 14px}.cardfoot{margin:0 15px}.grid{gap:13px}.card h3{font-size:17px}
+ .prices b{font-size:19px}.prices del{font-size:13px}.product{grid-template-columns:1fr 1.2fr}
+ .hero{height:28vw;min-height:266px}.herocopy h1{letter-spacing:-1.6px}.cta{margin-top:18px}.from strong{font-size:24px}
+}
+@media(max-width:900px){
+ .grid{grid-template-columns:repeat(3,minmax(0,1fr))}.brands{display:flex;overflow:auto;scrollbar-width:none;margin:16px 0 24px}
+ .brands button{min-width:116px;height:54px}.toolbar h2{font-size:24px}.pricefilter{display:none}
+ .split,.product{grid-template-columns:1fr}.visual .phone{width:260px}.summary{position:static}
+ .login span,.login svg+span+svg{display:none}.login{width:40px;padding:0}
+ .hero{height:29.8vw;min-height:218px}.herocopy h1{font-size:4vw;margin:8px 0}.hero .logo.Apple{font-size:20px}
+ .cta{height:38px;font-size:14px;padding:0 18px}.from{font-size:16px}.from strong{font-size:21px}
+ .indicators{bottom:3%}.arrows{right:15px;bottom:14px}
+}
+@media(max-width:720px){
+ .wrap{width:92%}.navbar{height:auto;flex-wrap:wrap;justify-content:space-between;gap:12px;padding:12px 0}
+ .word{font-size:25px}.word img{width:32px;margin-right:4px}.navbar .search{order:3;min-width:100%;height:40px;padding:0 14px}
+ .navbar .search input{font-size:14px}.search svg,.navitem svg{width:20px}.login{width:34px;height:34px}nav{gap:17px}
+ main.wrap{margin:15px auto 35px}.grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:11px}
+ .hero{height:37vw;min-height:182px;border-radius:16px;background-size:auto 100%;background-position:48% top}
+ .slide2,.slide3{background-size:auto 200%}.slide3{background-position:48% bottom}
+ .herocopy{left:5%;top:45%}.herocopy h1{font-size:4.5vw;max-width:41vw;letter-spacing:-1px}
+ .hero .logo.Apple{font-size:16px}.hero .logo.Samsung{font-size:12px}
+ .from{font-size:13px;gap:5px}.from strong{font-size:18px;letter-spacing:-.45px}
+ .cta{margin-top:13px;font-size:12px;gap:9px;padding:0 14px;height:33px}.cta svg{width:16px}
+ .indicators{left:5%;bottom:3%;gap:5px}.indicators button:before{height:5px;width:5px}.indicators [aria-pressed=true]:before{width:16px}
+ .arrows{right:10px;bottom:10px;gap:6px}.arrows button{width:27px;height:27px}.arrows svg{width:15px}
+ .toolbar{align-items:start;flex-direction:column;gap:13px;margin-bottom:13px}.toolbar h2{font-size:23px}.tools{gap:7px;max-width:100%;overflow:auto;scrollbar-width:none}
+ .tool{font-size:13px;padding:0 10px;height:36px;gap:5px}.pricefilter{display:flex}.sort span{display:none}
+ .brands{margin:13px 0 21px}.brands button{min-width:103px;height:47px;font-size:14px;border-radius:12px}
+ .logo.Apple{font-size:17px}.logo.Xiaomi{font-size:16px}.logo.Xiaomi svg{width:20px}.logo.Samsung{font-size:13px}.logo.HONOR{font-size:17px}
+ .box,.modal{padding:18px}.card{border-radius:14px}.cardlink{padding:39px 13px 12px}.cardlink .phone{width:90%;margin-bottom:12px}
+ .card .discount{top:10px;left:10px;font-size:11px;padding:4px 7px}.like{top:4px;right:3px}.like svg{width:18px}
+ .card h3{font-size:16px;line-height:1.3;min-height:2.6em;letter-spacing:-.4px}.specs{gap:4px;margin-bottom:8px;flex-wrap:wrap}.specs span{font-size:11px;padding:3px 5px}
+ .prices{gap:3px 7px}.prices b{font-size:17px}.prices del,.variant{font-size:12px}.cardfoot{margin:0 12px;padding:8px 0}
+ .compare{gap:4px;font-size:12px}.quick{width:32px;height:32px}
+ .formgrid{grid-template-columns:1fr}.field input{font-size:16px}
+ h1{font-size:22px}h2{font-size:20px}h3{font-size:16px}.heading{margin-bottom:15px}.heading .row,.actions{gap:8px}
+ .outline,.primary{font-size:13px;padding:0 12px;gap:5px}.product .prices b{font-size:22px}
+ .visual .phone{width:190px}.visual{gap:12px}.cartline{flex-wrap:wrap;gap:10px}.cartline .phone{width:64px}.lineinfo{min-width:58%;font-size:14px}
+ .orderfilter{flex-direction:column}.orderfilter select{max-width:100%}.orderfilter input{flex:auto}
+ .comparebar{padding:8px;gap:6px}.comparebar .phone{width:30px}.comparison{grid-auto-columns:minmax(165px,1fr);gap:8px}.comparison .box{padding:12px}
+ .comparison dl div{flex-direction:column;min-height:82px}.comparison dt{width:100%}.comparison h3{min-height:44px}.comparison .prices{min-height:48px}
+ .product,.split{gap:14px}.order .wraprow button{white-space:normal}.terms{font-size:12px}footer .wrap{align-items:flex-start;flex-direction:column;gap:14px}
+}
+@media(max-width:510px){
+ .hero{height:202px;background-position:42% top}.slide3{background-position:42% bottom}.herocopy h1{font-size:clamp(22px,6vw,28px);max-width:43vw}
+ .herocopy{top:45%}.from{font-size:12px}.from strong{font-size:16px}.hero .logo.Apple{font-size:15px}
+ .hero .cta{margin-top:12px}.logo.OPPO,.logo.vivo{font-size:23px}
+}
+@media(max-width:510px){
+ .card .prices{flex-direction:column;min-height:40px;justify-content:flex-start}
+ .card .variant{line-height:1.4;min-height:2.8em}
+}
+@media(max-width:370px){
+ nav{gap:12px}.word{font-size:23px}.pricefilter{display:none}.cardlink{padding-left:9px;padding-right:9px}
+ .card h3{font-size:15px}.prices b{font-size:16px}.comparebar .phone{width:24px}.actions{flex-wrap:wrap}
+}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}

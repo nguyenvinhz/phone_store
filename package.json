@@ -1,0 +1,12 @@
+{
+  "name": "mobigo",
+  "private": true,
+  "scripts": {
+    "start": "node scripts/start.mjs",
+    "build": "npm --prefix frontend run build",
+    "test": "node scripts/start.mjs --test",
+    "test:server": "node scripts/start.mjs --test-server",
+    "test:browser": "node scripts/e2e.cjs",
+    "db:stop": "node scripts/database.mjs --stop"
+  }
+}

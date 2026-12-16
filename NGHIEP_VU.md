@@ -1,0 +1,67 @@
+# Quy trình nghiệp vụ MobiGo
+
+## Cơ sở thiết kế
+
+MobiGo dùng mô hình một danh mục máy chuẩn và nhiều gian hàng chào bán. Khách chọn phiên bản rồi đối chiếu giá từng nơi. Thông tin dòng máy tách khỏi giá, màu, dung lượng, người bán và tồn kho.
+
+- Quy trình chọn máy, khai báo thông tin người nhận và COD tham khảo [hướng dẫn đặt hàng CellphoneS](https://cellphones.com.vn/huong-dan-mua-hang-online) và [chính sách giao hàng](https://cellphones.com.vn/chinh-sach-giao-hang).
+- Việc tách giao hàng và quản lý tồn riêng tham khảo [Shopify về xử lý đơn tại nhiều địa điểm](https://help.shopify.com/en/manual/fulfillment/setup/order-routing/setting-up-order-routing) và [xử lý hủy đơn, hoàn kho](https://help.shopify.com/en/manual/fulfillment/managing-orders/canceling-orders). MobiGo tách theo gian hàng do khách chọn.
+- Cách thể hiện tùy chọn và đặc tính máy tham khảo [iPhone 17 Pro Max](https://support.apple.com/vi-vn/125091), [Galaxy S25 Ultra](https://www.samsung.com/vn/smartphones/galaxy-s25-ultra/specs/) và [các tùy chọn bán lẻ](https://cellphones.com.vn/iphone-17-pro-max.html).
+- Mức giảm, ngưỡng giá, thời gian dự kiến, số lượng tối đa, thời hạn đổi trả và cam kết bảo hành dưới đây là giả định để kiểm thử dự án, cần được chủ sàn phê duyệt trước khi dùng thật.
+
+## Phân quyền
+
+| Tác nhân | Quyền |
+| --- | --- |
+| Khách chưa đăng nhập | Tìm, lọc, so sánh tối đa ba mẫu, lưu yêu thích và giỏ tại trình duyệt |
+| Người mua | Đặt đơn, xem đơn của mình, lưu địa chỉ, đổi mật khẩu, hủy đúng hạn, yêu cầu trả hàng, đánh giá, xin mở gian hàng |
+| Chờ duyệt | Tiếp tục mua hàng trong khi chờ admin duyệt hoặc từ chối |
+| Người bán | Mở hoặc ẩn phiên bản, đặt giá và tồn trong gian hàng, xử lý đơn bán của mình, mua từ nơi khác |
+| Quản trị | Xét duyệt gian hàng, thêm hoặc ẩn mẫu máy, xem và điều chỉnh hàng đăng bán, xử lý đơn trên sàn |
+
+API kiểm tra người dùng trong phiên và tra lại vai trò trong MySQL. Đăng ký công khai luôn tạo người mua. Phiên dùng cookie HttpOnly, SameSite=Lax. Yêu cầu ghi cần header `X-MobiGo: 1`. Mật khẩu băm PBKDF2-HMAC-SHA256 với muối ngẫu nhiên từng tài khoản. Đổi mật khẩu làm mất hiệu lực phiên cũ ở lần gọi tiếp theo.
+
+## Danh mục và giỏ
+
+- Mỗi phiên bản chào bán là duy nhất theo gian hàng, mẫu máy, dung lượng và màu. Một gian hàng không thể sửa dòng của gian hàng khác. Cập nhật kho phải khớp số phiên bản hiện tại để tránh ghi đè thay đổi do vừa bán máy.
+- Giá hiển thị ưu tiên lựa chọn còn hàng rẻ nhất trong phạm vi lọc. Giá niêm yết không nhỏ hơn giá bán. Tiền dùng số nguyên đồng. Một mẫu có thể tạm hết hàng.
+- Đặt từ giỏ mua tất cả dòng hợp lệ. Mua ngay chỉ mua phiên bản đang chọn, giữ nguyên giỏ. Giỏ và danh sách yêu thích lưu riêng theo người dùng trên trình duyệt. Khi đăng nhập, giỏ khách được hợp nhất. Chưa đồng bộ giỏ giữa thiết bị.
+- Thêm vào giỏ và báo giá chưa giữ hàng. Giới hạn 40 dòng, 1–10 máy mỗi phiên bản. Không cho phép lặp cùng phiên bản trong yêu cầu, mua từ chính gian hàng của mình, sửa giá hoặc mua máy bị ẩn.
+
+## Báo giá và đặt đơn
+
+Giỏ được nhóm theo người bán. Mỗi nhóm có một đơn và một số tiền thu khi giao. Vận chuyển tiêu chuẩn dự kiến 3–5 ngày, miễn phí. Giao nhanh dự kiến 1–2 ngày, phí 50.000 đồng mỗi đơn. Mã MOBI200 giảm 200.000 đồng cho từng nhóm có tiền hàng ít nhất 10.000.000 đồng. Nếu không nhóm nào đủ điều kiện thì không nhận mã.
+
+**COD mỗi đơn = tổng số lượng × đơn giá từng dòng − giảm giá của nhóm + phí vận chuyển.**
+
+Ví dụ, hai gian hàng có tiền hàng 10.000.000 và 9.000.000 đồng. Với giao nhanh và MOBI200, khách trả lần lượt 9.850.000 và 9.050.000 đồng. Tổng cộng 18.900.000 đồng.
+
+Máy chủ xác nhận lại người mua, điện thoại, địa chỉ, giá và tồn. Khi đặt, máy chủ khóa các dòng theo thứ tự mã hàng, ghi đơn, lưu giá và tên phiên bản tại thời điểm mua rồi trừ kho trong cùng giao dịch. Một dòng lỗi khiến toàn bộ lần đặt thất bại. Mỗi lượt thanh toán có UUID gắn với tài khoản. Gửi lại cùng nội dung và UUID nhận lại mã đơn cũ, dùng UUID cũ cho nội dung khác bị từ chối. Nếu mất kết nối sau khi gửi rồi tải lại trang, cần kiểm tra lịch sử trước khi tạo lượt mới.
+
+## Vòng đời đơn
+
+| Trạng thái hiện tại | Người thực hiện | Bước hợp lệ tiếp theo | Tồn kho và tiền |
+| --- | --- | --- | --- |
+| Chờ xác nhận | Khách, gian hàng hoặc admin | Hủy và nhập lý do | Hoàn kho đúng một lần |
+| Chờ xác nhận | Gian hàng hoặc admin | Xác nhận | Giữ số lượng đã trừ |
+| Đã xác nhận | Gian hàng hoặc admin | Giao hàng hoặc hủy kèm lý do | Hủy thì hoàn kho |
+| Đang giao | Gian hàng hoặc admin | Xác nhận đã giao và thu COD | Ghi nhận tiền đã thu |
+| Đang giao | Gian hàng hoặc admin | Xác nhận giao thất bại và đã nhận lại máy | Hoàn kho, không thu COD |
+| Đã giao | Khách | Yêu cầu trả toàn đơn trong 7 ngày | Chờ gian hàng kiểm tra |
+| Đang yêu cầu trả | Gian hàng hoặc admin | Từ chối kèm lý do hoặc xác nhận đã hoàn tiền kèm mã đối soát | Hoàn tiền bằng nghiệp vụ ngoài hệ thống. Kiểm định máy trước khi nhập kho thủ công |
+
+Mỗi bước có lịch sử thời gian, người thực hiện và lý do nếu cần. Khách đã nhận được hàng mới có thể đánh giá, mỗi dòng một lần. Chính sách mẫu có bảo hành hãng 12 tháng, chưa có quản lý tiếp nhận bảo hành hay IMEI.
+
+## Phạm vi kiểm thử
+
+| Nhóm | Kết quả trên máy phát triển |
+| --- | --- |
+| Spring Boot và MySQL | 10 bài đạt. Có tranh mua máy cuối bằng hai giao dịch, lặp yêu cầu, giá giả, mã sai, kho thiếu, đơn nhiều shop, quyền truy cập, cập nhật kho cũ, hủy lặp, giao thất bại, giới hạn trả hàng, đánh giá, địa chỉ và đổi mật khẩu |
+| Chrome và API | Đạt luồng tìm kiếm, lọc, so sánh, yêu thích, đăng ký, giao nhanh, mã giảm, hai đơn, xử lý COD, hủy, đánh giá, yêu cầu trả, lưu địa chỉ, đổi mật khẩu, mua ngay không thay đổi giỏ, duyệt gian hàng và đăng bán |
+| Hiển thị | Kiểm tra trang chủ ở 320, 390, 768, 1024 và 1440 pixel. Kiểm tra luồng đặt hàng ở 390 pixel |
+
+## Trước khi vận hành thương mại
+
+Đây là môi trường phát triển một máy. Cần thay dữ liệu mẫu bằng danh mục, ảnh có quyền sử dụng, thông số và giá đã xác minh. Tách tài khoản mẫu khỏi môi trường thật, bổ sung xác thực liên hệ, khôi phục mật khẩu, giới hạn tần suất, HTTPS, quản lý bí mật, theo dõi, sao lưu và thử phục hồi. Cần đánh giá chịu tải, phân trang danh mục và đơn, di chuyển lược đồ theo phiên bản và kiểm thử bảo mật trước khi mở truy cập ngoài máy.
+
+Cần chốt thỏa thuận người bán, xác minh gian hàng, trách nhiệm bảo hành, khiếu nại, dữ liệu cá nhân, thuế, hóa đơn, quy trình pháp lý và đối soát tiền. Phần mềm hiện chưa kết nối vận chuyển, cổng thanh toán trực tuyến, gửi SMS/email, chia hoa hồng, tự động hoàn tiền hay tính công nợ. COD và xác nhận hoàn tiền hiện do người bán hoặc quản trị ghi nhận thủ công.

@@ -1,0 +1,90 @@
+package vn.mobigo;
+
+import jakarta.servlet.http.HttpSession;
+import java.util.*;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.web.bind.annotation.*;
+import org.springframework.transaction.annotation.Transactional;
+import static vn.mobigo.Problem.*;
+
+@RestController
+@RequestMapping("/api/orders")
+class Orders {
+    private final JdbcTemplate db;
+    private final Accounts accounts;
+    Orders(JdbcTemplate db, Accounts accounts) {this.db=db; this.accounts=accounts;}
+
+    @GetMapping
+    @Transactional(readOnly=true)
+    Object list(@RequestParam(defaultValue="false") boolean sales,HttpSession session) {
+        var user=accounts.current(session);
+        if(sales) allow(user.seller()||user.admin());
+        var rows=db.queryForList("""
+            SELECT t.code,t.recipient,t.phone,t.address,t.note,t.subtotal,t.shipping,t.discount,
+                t.subtotal+t.shipping-t.discount AS total,t.status,t.created,a.shop,
+                IFNULL(t.delivered>=NOW()-INTERVAL 7 DAY,0) AS returnable
+            FROM orders t JOIN accounts a ON a.id=t.seller
+            WHERE (? OR t.seller=?) AND (? OR t.buyer=?) ORDER BY t.created DESC,t.code
+            """,!sales||user.admin(),user.id(),sales,user.id());
+        if(rows.isEmpty()) return rows;
+        var codes=rows.stream().map(row->row.get("code")).toArray();
+        String keys=String.join(",",Collections.nCopies(codes.length,"?"));
+        var lines=db.queryForList("""
+            SELECT l.*,m.image,o.model,r.rating FROM order_lines l JOIN offers o ON l.offer=o.id
+            JOIN models m ON m.id=o.model LEFT JOIN reviews r ON r.code=l.code AND r.offer=l.offer
+            WHERE l.code IN (
+            """+keys+")",codes);
+        var events=db.queryForList("SELECT code,status,reason,created FROM order_events WHERE code IN ("+keys+") ORDER BY id",codes);
+        for(var row:rows) {
+            row.put("items",lines.stream().filter(l->l.get("code").equals(row.get("code"))).toList());
+            row.put("events",events.stream().filter(l->l.get("code").equals(row.get("code"))).toList());
+        }
+        return rows;
+    }
+    private static final Map<String,Set<String>> STEPS=Map.of(
+        "NEW",Set.of("CONFIRMED","CANCELLED"),
+        "CONFIRMED",Set.of("SHIPPING","CANCELLED"),
+        "SHIPPING",Set.of("DELIVERED","UNDELIVERED"),
+        "RETURN_REQUESTED",Set.of("REFUNDED","REJECTED"));
+    record Change(String status,String reason) {}
+    record State(long buyer,long seller,String status,boolean withinWeek) {}
+    @PostMapping("/{code}")
+    @Transactional
+    void transition(@PathVariable String code,@RequestBody Change c,HttpSession session) {
+        var u=accounts.current(session);
+        var t=db.queryForObject("""
+            SELECT buyer,seller,status,delivered>=NOW()-INTERVAL 7 DAY FROM orders WHERE code=? FOR UPDATE
+            """,(rs,i)->new State(rs.getLong(1),rs.getLong(2),rs.getString(3),rs.getBoolean(4)),code);
+        boolean buyer=t.buyer==u.id(), staff=(t.seller==u.id()&&u.seller())||u.admin();
+        allow(buyer||staff);
+        String next=clean(c.status,2,30,"Trạng thái");
+        boolean canReturn=buyer && next.equals("RETURN_REQUESTED") && t.status.equals("DELIVERED") && t.withinWeek;
+        boolean canCancel=buyer && next.equals("CANCELLED") && t.status.equals("NEW");
+        boolean canProcess=staff && !buyer && STEPS.getOrDefault(t.status,Set.of()).contains(next);
+        if(!canCancel && !canReturn && !canProcess) throw new Problem(409,"Không thể chuyển trạng thái này. Hãy tải lại đơn hàng.");
+        boolean required=Set.of("CANCELLED","RETURN_REQUESTED","REJECTED","UNDELIVERED","REFUNDED").contains(next);
+        String reason=clean(c.reason,required?3:0,300,"Lý do hoặc mã đối soát");
+        db.update("UPDATE orders SET status=?,delivered=IF(?='DELIVERED',NOW(),delivered) WHERE code=?",next,next,code);
+        // Customer returns require a quality inspection before manual resale.
+        if(next.equals("CANCELLED")||next.equals("UNDELIVERED")) {
+            db.update("""
+                UPDATE offers o JOIN order_lines l ON o.id=l.offer
+                SET o.stock=o.stock+l.qty,o.version=o.version+1 WHERE l.code=?
+                """,code);
+        }
+        db.update("INSERT INTO order_events(code,status,actor,reason) VALUES(?,?,?,?)",code,next,u.id(),reason);
+    }
+    record Review(long offer,int rating,String body) {}
+    @PostMapping("/{code}/reviews")
+    @Transactional
+    void review(@PathVariable String code,@RequestBody Review r,HttpSession session) {
+        long buyer=accounts.current(session).id();
+        check(r.rating>=1 && r.rating<=5,"Chọn từ 1 đến 5 sao.");
+        int n=db.update("""
+            INSERT INTO reviews(code,offer,rating,body)
+            SELECT t.code,l.offer,?,? FROM orders t JOIN order_lines l ON t.code=l.code
+            WHERE t.code=? AND t.buyer=? AND l.offer=? AND t.delivered IS NOT NULL
+            """,r.rating,clean(r.body,3,500,"Nhận xét"),code,buyer,r.offer);
+        allow(n==1);
+    }
+}
