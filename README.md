@@ -2,6 +2,12 @@
 
 Sàn điện thoại nhiều người bán bằng Spring Boot 4.2, Java 21, Spring JDBC, MySQL 8.4 và React 18. Giao diện tiếng Việt dùng esbuild và Lucide. Spring Boot phục vụ cả React và API cùng nguồn.
 
+## Bản thử nghiệm trên AWS
+
+- [Mở MobiGo](https://mobigo.16.178.105.36.sslip.io) · [GitHub Actions](https://github.com/nguyenvinhz/phone_store/actions) · [Hướng dẫn triển khai và vận hành](infra/README.md)
+- Chỉ dùng thông tin khách hàng giả. QR payOS có thể nhận **tiền thật**. Không chuyển tiền khi thử nghiệm. Ứng dụng không tự hoàn tiền và không điều phối giao hàng thực tế.
+- Mặc định chạy tại máy chỉ có COD. Để bật thêm payOS cần cấu hình máy chủ riêng theo hướng dẫn vận hành. Đừng trỏ kênh đang phục vụ AWS về máy cá nhân.
+
 ## Chạy trên máy này
 
 Từ thư mục có `pom.xml`, chạy lệnh sau trong PowerShell.
@@ -33,7 +39,7 @@ Mật khẩu ban đầu dùng chung của bốn tài khoản demo được tạo
 3. Đăng nhập vào một gian hàng, vào **Đơn bán**, xác nhận, chuyển sang đang giao và xác nhận đã giao kèm thu COD. Khách có thể hủy đơn còn lại nếu chưa được xác nhận.
 4. Trở lại tài khoản khách, tải lại **Đơn hàng**, xem lịch sử, đánh giá hoặc yêu cầu trả hàng. Thử mở gian hàng từ menu tài khoản, duyệt bằng admin rồi đăng nhập lại hoặc tải lại trang của người bán.
 
-Chỉ nhập dữ liệu giả. Giá, màu, ảnh minh họa, thông số và chính sách là dữ liệu mẫu. Ứng dụng không giao hàng, thu hoặc chuyển tiền thật.
+Giá, màu, ảnh minh họa, thông số và chính sách là dữ liệu mẫu. Mật khẩu trong `.local` chỉ áp dụng trên máy cá nhân.
 
 ## Thiết lập trên máy khác
 
@@ -46,7 +52,7 @@ npm.cmd --prefix frontend run build
 .\mvnw.cmd spring-boot:run
 ```
 
-Trong môi trường hiện tại, terminal không truy cập được registry và bộ nhớ đệm thiếu một số gói của plugin đóng gói Spring Boot. Lệnh `npm.cmd start` dùng kho Maven đã có trong `.local/repository`, lấy classpath từ Maven và chạy trực tiếp lớp `vn.mobigo.MobiGo` bằng Java. Các gói JavaScript có sẵn trong `frontend/node_modules`. Đã kiểm tra đường chạy này. Chưa kiểm chứng việc tải lại toàn bộ phụ thuộc trên máy mới hoặc tạo JAR tự chạy.
+Để tạo JAR, build React rồi chạy `.\mvnw.cmd -B verify` với MySQL thử nghiệm đã sẵn sàng. Thêm đối số `"-Dmaven.repo.local=.local/repository"` nếu muốn dùng bộ nhớ đệm trong dự án. Chạy JAR bằng `java -jar target/mobigo-1.0.0.jar`.
 
 Nếu sử dụng MySQL riêng, tạo schema rỗng, cấu hình `SPRING_DATASOURCE_URL`, `SPRING_DATASOURCE_USERNAME`, `SPRING_DATASOURCE_PASSWORD` và `MOBIGO_SEED_PASSWORD` ít nhất 12 ký tự. Build React rồi chạy bằng Maven thay cho script khởi tạo MySQL cục bộ. Lần khởi tạo đầu có tài khoản demo, vì vậy chỉ dùng schema phát triển.
 
@@ -57,7 +63,7 @@ npm.cmd test
 npm.cmd run test:server
 ```
 
-Lệnh đầu build giao diện và chạy 10 bài JUnit với Spring Boot và MySQL. Lệnh thứ hai mở máy chủ thử tại cổng 8091. Khi máy chủ đã sẵn sàng, mở terminal khác và chạy lệnh dưới đây.
+Lệnh đầu build giao diện và chạy 15 bài JUnit với Spring Boot và MySQL, bao gồm kiểm tra chữ ký và đối soát payOS bằng dữ liệu giả. Lệnh thứ hai mở máy chủ thử tại cổng 8091. Khi máy chủ đã sẵn sàng, mở terminal khác và chạy lệnh dưới đây.
 
 ```powershell
 npm.cmd run test:browser

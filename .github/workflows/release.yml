@@ -42,6 +42,8 @@ jobs:
         env:
           SPRING_DATASOURCE_PASSWORD: test-db-only
           MOBIGO_SEED_PASSWORD: ci-fixture-only
+      - name: Start the packaged application under the EC2 service restrictions
+        run: bash scripts/smoke-release.sh
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: application

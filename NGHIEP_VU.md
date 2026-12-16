@@ -32,7 +32,9 @@ API kiểm tra người dùng trong phiên và tra lại vai trò trong MySQL. �
 
 Giỏ được nhóm theo người bán. Mỗi nhóm có một đơn và một số tiền thu khi giao. Vận chuyển tiêu chuẩn dự kiến 3–5 ngày, miễn phí. Giao nhanh dự kiến 1–2 ngày, phí 50.000 đồng mỗi đơn. Mã MOBI200 giảm 200.000 đồng cho từng nhóm có tiền hàng ít nhất 10.000.000 đồng. Nếu không nhóm nào đủ điều kiện thì không nhận mã.
 
-**COD mỗi đơn = tổng số lượng × đơn giá từng dòng − giảm giá của nhóm + phí vận chuyển.**
+**Giá trị mỗi đơn = tổng số lượng × đơn giá từng dòng − giảm giá của nhóm + phí vận chuyển.**
+
+COD được thu riêng theo gian hàng. Với payOS, một mã thanh toán bao gồm tất cả đơn của lần đặt. Tiền chuyển vào tài khoản nhận của kênh MobiGo. Việc chia tiền cho gian hàng và hoàn tiền do người vận hành đối soát thủ công.
 
 Ví dụ, hai gian hàng có tiền hàng 10.000.000 và 9.000.000 đồng. Với giao nhanh và MOBI200, khách trả lần lượt 9.850.000 và 9.050.000 đồng. Tổng cộng 18.900.000 đồng.
 
@@ -42,10 +44,12 @@ Máy chủ xác nhận lại người mua, điện thoại, địa chỉ, giá v
 
 | Trạng thái hiện tại | Người thực hiện | Bước hợp lệ tiếp theo | Tồn kho và tiền |
 | --- | --- | --- | --- |
-| Chờ xác nhận | Khách, gian hàng hoặc admin | Hủy và nhập lý do | Hoàn kho đúng một lần |
+| Chờ thanh toán | Hệ thống | Chữ ký, mã, số tiền và liên kết payOS hợp lệ | Chuyển cả nhóm sang chờ xác nhận, giữ nguyên tồn |
+| Chờ thanh toán | Hệ thống | Chưa mở được liên kết sau 15 phút hoặc payOS xác nhận đã hủy, hết hạn, thất bại và số đã thu bằng 0 | Hủy nhóm và hoàn kho đúng một lần |
+| Chờ xác nhận | Khách, gian hàng hoặc admin | Hủy đơn COD và nhập lý do | Hoàn kho đúng một lần |
 | Chờ xác nhận | Gian hàng hoặc admin | Xác nhận | Giữ số lượng đã trừ |
-| Đã xác nhận | Gian hàng hoặc admin | Giao hàng hoặc hủy kèm lý do | Hủy thì hoàn kho |
-| Đang giao | Gian hàng hoặc admin | Xác nhận đã giao và thu COD | Ghi nhận tiền đã thu |
+| Đã xác nhận | Gian hàng hoặc admin | Giao hàng hoặc hủy COD kèm lý do | Hủy thì hoàn kho |
+| Đang giao | Gian hàng hoặc admin | Xác nhận giao và thu tiền nếu là COD | Không thu thêm với payOS |
 | Đang giao | Gian hàng hoặc admin | Xác nhận giao thất bại và đã nhận lại máy | Hoàn kho, không thu COD |
 | Đã giao | Khách | Yêu cầu trả toàn đơn trong 7 ngày | Chờ gian hàng kiểm tra |
 | Đang yêu cầu trả | Gian hàng hoặc admin | Từ chối kèm lý do hoặc xác nhận đã hoàn tiền kèm mã đối soát | Hoàn tiền bằng nghiệp vụ ngoài hệ thống. Kiểm định máy trước khi nhập kho thủ công |
@@ -56,7 +60,7 @@ Mỗi bước có lịch sử thời gian, người thực hiện và lý do n�
 
 | Nhóm | Kết quả trên máy phát triển |
 | --- | --- |
-| Spring Boot và MySQL | 10 bài đạt. Có tranh mua máy cuối bằng hai giao dịch, lặp yêu cầu, giá giả, mã sai, kho thiếu, đơn nhiều shop, quyền truy cập, cập nhật kho cũ, hủy lặp, giao thất bại, giới hạn trả hàng, đánh giá, địa chỉ và đổi mật khẩu |
+| Spring Boot và MySQL | 15 bài đạt. Có tranh mua máy cuối bằng hai giao dịch, lặp yêu cầu, giá giả, mã sai, kho thiếu, đơn nhiều shop, quyền truy cập, cập nhật kho cũ, hủy lặp, giao thất bại, giới hạn trả hàng, đánh giá, địa chỉ, đổi mật khẩu, chữ ký webhook, đối soát và hoàn kho payOS |
 | Chrome và API | Đạt luồng tìm kiếm, lọc, so sánh, yêu thích, đăng ký, giao nhanh, mã giảm, hai đơn, xử lý COD, hủy, đánh giá, yêu cầu trả, lưu địa chỉ, đổi mật khẩu, mua ngay không thay đổi giỏ, duyệt gian hàng và đăng bán |
 | Hiển thị | Kiểm tra trang chủ ở 320, 390, 768, 1024 và 1440 pixel. Kiểm tra luồng đặt hàng ở 390 pixel |
 
@@ -64,4 +68,4 @@ Mỗi bước có lịch sử thời gian, người thực hiện và lý do n�
 
 Đây là môi trường phát triển một máy. Cần thay dữ liệu mẫu bằng danh mục, ảnh có quyền sử dụng, thông số và giá đã xác minh. Tách tài khoản mẫu khỏi môi trường thật, bổ sung xác thực liên hệ, khôi phục mật khẩu, giới hạn tần suất, HTTPS, quản lý bí mật, theo dõi, sao lưu và thử phục hồi. Cần đánh giá chịu tải, phân trang danh mục và đơn, di chuyển lược đồ theo phiên bản và kiểm thử bảo mật trước khi mở truy cập ngoài máy.
 
-Cần chốt thỏa thuận người bán, xác minh gian hàng, trách nhiệm bảo hành, khiếu nại, dữ liệu cá nhân, thuế, hóa đơn, quy trình pháp lý và đối soát tiền. Phần mềm hiện chưa kết nối vận chuyển, cổng thanh toán trực tuyến, gửi SMS/email, chia hoa hồng, tự động hoàn tiền hay tính công nợ. COD và xác nhận hoàn tiền hiện do người bán hoặc quản trị ghi nhận thủ công.
+Cần chốt thỏa thuận người bán, xác minh gian hàng, trách nhiệm bảo hành, khiếu nại, dữ liệu cá nhân, thuế, hóa đơn, quy trình pháp lý và đối soát tiền. Phần mềm hiện chưa kết nối vận chuyển, gửi SMS/email, chia hoa hồng, tự động hoàn tiền hay tính công nợ. COD và xác nhận hoàn tiền hiện do người bán hoặc quản trị ghi nhận thủ công. Nếu thanh toán thiếu, thừa, đến muộn, hoặc một đơn trả trước giao thất bại, cần kiểm tra trực tiếp trên payOS trước khi xử lý tiền.

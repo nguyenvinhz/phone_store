@@ -1,0 +1,36 @@
+#!/usr/bin/env bash
+# Disposable Linux CI runner and MySQL service only. No AWS or payOS secrets.
+set -euo pipefail
+[[ "$GITHUB_ACTIONS" == true && "$RUNNER_ENVIRONMENT" == github-hosted ]]
+dir=/opt/mobigo-smoke
+unit=mobigo-smoke
+sudo install -d -m 0711 "$dir"
+sudo install -m 0644 target/mobigo-*.jar "$dir/app.jar"
+cat <<'ENV' | sudo tee "$dir/test.env" >/dev/null
+SPRING_DATASOURCE_URL=jdbc:mysql://127.0.0.1:33317/mobigo_test?characterEncoding=UTF-8&connectionTimeZone=Asia/Ho_Chi_Minh
+SPRING_DATASOURCE_PASSWORD=test-db-only
+MOBIGO_SEED_PASSWORD=ci-fixture-only
+MOBIGO_PUBLIC_URL=https://example.test
+SPRING_APPLICATION_JSON='{"payos.client-id":"test","payos.api-key":"test","payos.checksum-key":"test"}'
+MOBIGO_REVISION=smoke
+MOBIGO_SKIP_REGISTRATION=true
+SERVER_SERVLET_SESSION_COOKIE_SECURE=true
+SPRING_DATASOURCE_HIKARI_MAXIMUM_POOL_SIZE=5
+ENV
+sudo chmod 0600 "$dir/test.env"
+sudo systemd-run --unit "$unit" --uid=nobody --working-directory="$dir" \
+  -p "EnvironmentFile=$dir/test.env" -p PrivateTmp=yes -p ProtectSystem=strict \
+  -p NoNewPrivileges=yes -p ProtectHome=yes -p IPAddressDeny=169.254.169.254 \
+  "$JAVA_HOME/bin/java" -Xmx272m -Xss512k -XX:+UseSerialGC -Duser.timezone=Asia/Ho_Chi_Minh -jar app.jar
+trap 'sudo systemctl stop "$unit" || true' EXIT
+for attempt in {1..45}; do
+  if curl -fsS --max-time 3 http://127.0.0.1:8080/api/health 2>/dev/null | jq -e '.revision=="smoke" and .payos==true and .webhook==false'; then
+    curl -fsS http://127.0.0.1:8080/ | grep -q 'MobiGo'
+    curl -fsS http://127.0.0.1:8080/api/catalog | jq -e '.models | length > 0'
+    exit 0
+  fi
+  sudo systemctl is-active --quiet "$unit" || break
+  sleep 1
+done
+sudo journalctl --no-pager -u "$unit" -n 80
+exit 1

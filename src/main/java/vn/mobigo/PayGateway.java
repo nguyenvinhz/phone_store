@@ -38,7 +38,8 @@ class PayGateway {
     @EventListener(ApplicationReadyEvent.class)
     void registerWebhook() {
         // Only our dedicated AWS channel is enrolled. Local/test clients must never replace a live URL.
-        if(!enabled() || System.getenv("MOBIGO_REVISION")==null) return;
+        if(!enabled() || System.getenv("MOBIGO_REVISION")==null ||
+           "true".equals(System.getenv("MOBIGO_SKIP_REGISTRATION"))) return;
         String url=callback.replace("/payos/return","/api/payos/webhook");
         Thread.startVirtualThread(()->{
             for(int attempt=0;attempt<4;attempt++){
