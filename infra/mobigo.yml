@@ -143,7 +143,8 @@ Resources:
             dnf -y install java-21-amazon-corretto-headless docker
             systemctl enable --now docker
             id mobigo >/dev/null 2>&1 || useradd --system --no-create-home --shell /sbin/nologin mobigo
-            chmod 711 /opt/mobigo
+            chgrp mobigo /opt/mobigo
+            chmod 750 /opt/mobigo
             touch installed
           fi
           if ! test -f db.env; then
@@ -201,12 +202,13 @@ Resources:
           mobigo-status "Downloading $revision"
           aws s3api get-object --bucket "$bucket" --key "releases/$digest.jar" incoming.jar >/dev/null
           echo "$digest  incoming.jar" | sha256sum -c -
-          chmod 644 incoming.jar
+          chgrp mobigo incoming.jar
+          chmod 640 incoming.jar
           keys=$(aws ssm get-parameter --name /mobigo/payos --with-decryption --query Parameter.Value --output text)
           echo "SPRING_APPLICATION_JSON='$keys'" >incoming.env
           echo "MOBIGO_REVISION=$revision" >>incoming.env
           if test -e app.jar; then
-            cp app.jar previous.jar
+            cp -p app.jar previous.jar
             cp release.env previous.env
           fi
           mv incoming.jar app.jar

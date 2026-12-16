@@ -4,8 +4,9 @@ set -euo pipefail
 [[ "$GITHUB_ACTIONS" == true && "$RUNNER_ENVIRONMENT" == github-hosted ]]
 dir=/opt/mobigo-smoke
 unit=mobigo-smoke
-sudo install -d -m 0711 "$dir"
-sudo install -m 0644 target/mobigo-*.jar "$dir/app.jar"
+group=$(id -gn nobody)
+sudo install -d -g "$group" -m 0750 "$dir"
+sudo install -g "$group" -m 0640 target/mobigo-*.jar "$dir/app.jar"
 cat <<'ENV' | sudo tee "$dir/test.env" >/dev/null
 SPRING_DATASOURCE_URL=jdbc:mysql://127.0.0.1:33317/mobigo_test?characterEncoding=UTF-8&connectionTimeZone=Asia/Ho_Chi_Minh
 SPRING_DATASOURCE_PASSWORD=test-db-only
