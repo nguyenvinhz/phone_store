@@ -48,6 +48,20 @@ CREATE TABLE IF NOT EXISTS checkouts(
  PRIMARY KEY(buyer,token),
  FOREIGN KEY(buyer) REFERENCES accounts(id)
 );
+CREATE TABLE IF NOT EXISTS payos_payments(
+ order_code BIGINT PRIMARY KEY,
+ buyer BIGINT NOT NULL,
+ token CHAR(36) NOT NULL,
+ amount BIGINT NOT NULL CHECK(amount>0),
+ state VARCHAR(16) NOT NULL DEFAULT 'PENDING',
+ link_id VARCHAR(100) UNIQUE,
+ checkout_url VARCHAR(500),
+ expires BIGINT NOT NULL,
+ checked_at BIGINT NOT NULL DEFAULT 0,
+ UNIQUE(buyer,token),
+ INDEX(state,checked_at),
+ FOREIGN KEY(buyer,token) REFERENCES checkouts(buyer,token)
+);
 CREATE TABLE IF NOT EXISTS orders(
  code CHAR(15) PRIMARY KEY,
  buyer BIGINT NOT NULL,

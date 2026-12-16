@@ -1,8 +1,9 @@
-import {useState} from 'react'
+import {useState,useEffect} from 'react'
 import {Store,Package,Plus,RefreshCw,Pencil,ChevronRight,Star} from 'lucide-react'
 import {useStore,money,size,go,api,Phone,Modal,Empty,Heading,Fail,Busy,Field,formData,useQuery,normalize,sum} from './ui'
 
-const names={NEW:'Chờ xác nhận',CONFIRMED:'Đã xác nhận',SHIPPING:'Đang giao',DELIVERED:'Đã giao',CANCELLED:'Đã hủy',UNDELIVERED:'Giao thất bại',RETURN_REQUESTED:'Yêu cầu trả hàng',REFUNDED:'Đã hoàn tiền',REJECTED:'Từ chối trả hàng'}
+const names={AWAITING_PAYMENT:'Chờ thanh toán',NEW:'Chờ xác nhận',CONFIRMED:'Đã xác nhận',SHIPPING:'Đang giao',DELIVERED:'Đã giao',CANCELLED:'Đã hủy',UNDELIVERED:'Giao thất bại',RETURN_REQUESTED:'Yêu cầu trả hàng',REFUNDED:'Đã hoàn tiền',REJECTED:'Từ chối trả hàng'}
+const actionTitle=(s,online)=>online&&s==='DELIVERED'?'Đã giao hàng':actions[s]
 const actions={CONFIRMED:'Xác nhận đơn',SHIPPING:'Bắt đầu giao',DELIVERED:'Đã giao và thu COD',CANCELLED:'Hủy đơn',UNDELIVERED:'Đã nhận lại hàng giao thất bại',RETURN_REQUESTED:'Yêu cầu trả hàng',REFUNDED:'Đã nhận hàng và hoàn tiền',REJECTED:'Từ chối trả hàng'}
 const next={NEW:['CONFIRMED','CANCELLED'],CONFIRMED:['SHIPPING','CANCELLED'],SHIPPING:['DELIVERED','UNDELIVERED'],RETURN_REQUESTED:['REFUNDED','REJECTED']}
 const date=time=>new Date(time).toLocaleString('vi-VN')
@@ -20,7 +21,7 @@ function OrderDialog({data,close,done}){
       done()
     }catch(e){fail(e.message)}finally{setBusy(false)}
   }
-  return <Modal title={item?'Đánh giá sản phẩm':actions[status]} close={close}>
+  return <Modal title={item?'Đánh giá sản phẩm':actionTitle(status,data.online)} close={close}>
     <form className="stack" onSubmit={submit}>
       <b>{item?.label||code}</b>
       {item?<><label className="field">Số sao<select name="rating">{[5,4,3,2,1].map(x=><option value={x} key={x}>{x} sao</option>)}</select></label>
@@ -34,13 +35,26 @@ export function Orders({sales=false}){
   const {refresh,notify}=useStore()
   const [orders,reload,error]=useQuery('orders?sales='+sales)
   const [filter,set]=useState(''),[modal,open]=useState(null),[query,search]=useState('')
+  const [paying,setPaying]=useState(false)
+  const pending=orders?.some(o=>o.payment==='PENDING')
+  useEffect(()=>{
+    if(!pending||sales)return
+    const interval=setInterval(()=>{if(!document.hidden)reload()},8000)
+    return ()=>clearInterval(interval)
+  },[pending,sales])
+  async function resume(order){
+    setPaying(true)
+    try{const {url}=await api('payos/'+order+'/link',{}); location.assign(url)}
+    catch(err){notify(err.message);reload();setPaying(false)}
+  }
   if(error)return <Empty title={error} label="Tải lại" action={()=>location.reload()}/>
   if(!orders)return <Busy/>
   const visible=orders.filter(o=>(!filter||filter===o.status)&&normalize(o.code+o.phone+o.shop+o.recipient+o.items.map(i=>i.label)).includes(normalize(query)))
   return <><Heading title={sales?'Đơn bán':'Đơn hàng của tôi'} back={sales?'management':'home'}>
     <button className="icon" aria-label="Tải lại" onClick={reload}><RefreshCw/></button></Heading>
     <div className="stack">
-      {sales&&<div className="box row between"><b>{orders.length} đơn</b><span>COD đã thu sau hoàn tiền <b>{money(sum(orders.filter(o=>['DELIVERED','REJECTED','RETURN_REQUESTED'].includes(o.status)),o=>o.total))}</b></span></div>}
+      {sales&&<div className="box row between"><b>{orders.length} đơn</b><span>COD đã thu sau hoàn tiền <b>{money(sum(orders.filter(o=>o.payment==='COD'&&['DELIVERED','REJECTED','RETURN_REQUESTED'].includes(o.status)),o=>o.total))}</b></span></div>}
+      {pending&&!sales&&<p role="status" className="hint">Đang chờ xác nhận từ payOS. Các đơn đặt cùng lúc dùng chung một mã QR. Nếu đã chuyển tiền, vui lòng đợi cập nhật và không thanh toán lại.</p>}
       <div className="row orderfilter"><input type="search" placeholder="Tìm mã đơn, điện thoại, gian hàng…" value={query} onChange={e=>search(e.target.value)}/>
         <select aria-label="Trạng thái" value={filter} onChange={e=>set(e.target.value)}><option value="">Tất cả trạng thái</option>
         {Object.entries(names).map(([k,v])=><option value={k} key={k}>{v}</option>)}</select>
@@ -48,6 +62,9 @@ export function Orders({sales=false}){
       {!visible.length&&<Empty title="Chưa có đơn phù hợp"/>}
       {visible.map(o=>{
         let steps=sales?next[o.status]||[]:o.status==='NEW'?['CANCELLED']:o.status==='DELIVERED'&&+o.returnable?['RETURN_REQUESTED']:[]
+        const online=o.payment!=='COD'
+        if(online)steps=steps.filter(s=>s!=='CANCELLED')
+        const method=!online?'COD':o.status==='REFUNDED'?'payOS · Đã hoàn tiền':o.payment==='PAID'?'payOS · Đã thanh toán':o.payment==='PENDING'?'payOS · Chưa thanh toán':'payOS · Đã hủy'
         return <article className="box stack order" key={o.code}>
           <div className="row between"><h3 className="row"><Store/>{o.shop}</h3><span className="badge">{names[o.status]}</span></div>
           <small>{o.code} · {date(o.created)}</small>
@@ -62,8 +79,9 @@ export function Orders({sales=false}){
             <p>{o.shipping?'Giao nhanh':'Tiêu chuẩn'} · {money(o.shipping)} &nbsp; Giảm giá · {money(o.discount)}</p>
             {o.events.map((ev,i)=><p key={i}>{date(ev.created)} · <b>{names[ev.status]}</b> {ev.reason}</p>)}
           </details>
-          <div className="row between wraprow"><div>Giá trị đơn · COD <strong>{money(o.total)}</strong></div><div className="row wraprow">
-            {steps.map((s,i)=><button key={s} className={i||!sales?'outline':'primary'} onClick={()=>open({status:s,code:o.code})}>{actions[s]}</button>)}</div>
+          <div className="row between wraprow"><div>{method} <strong>{money(o.total)}</strong></div><div className="row wraprow">
+            {!sales&&o.payment==='PENDING'&&<button className="primary" disabled={paying} onClick={()=>resume(o.code)}>Mở payOS · {money(o.paymentTotal)}</button>}
+            {steps.map((s,i)=><button key={s} className={i||!sales?'outline':'primary'} onClick={()=>open({status:s,code:o.code,online})}>{actionTitle(s,online)}</button>)}</div>
           </div>
         </article>
       })}

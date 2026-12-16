@@ -10,11 +10,13 @@ import org.springframework.dao.*;
 import org.springframework.http.*;
 import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.stereotype.Component;
+import org.springframework.scheduling.annotation.EnableScheduling;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.bind.ServletRequestBindingException;
 import org.springframework.web.filter.OncePerRequestFilter;
 
 @SpringBootApplication
+@EnableScheduling
 public class MobiGo {
     public static void main(String[] args) {
         SpringApplication.run(MobiGo.class, args);
@@ -31,7 +33,8 @@ class RequestFilter extends OncePerRequestFilter {
         res.setHeader("Content-Security-Policy","default-src 'self'; img-src 'self' https: data:; style-src 'self' 'unsafe-inline'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'");
         res.setHeader("Referrer-Policy","no-referrer");
         if (req.getRequestURI().startsWith("/api/")) res.setHeader("Cache-Control","no-store");
-        if (!"GET".equals(req.getMethod()) && !"HEAD".equals(req.getMethod()) &&
+        boolean webhook="POST".equals(req.getMethod()) && "/api/payos/webhook".equals(req.getRequestURI());
+        if (!webhook && !"GET".equals(req.getMethod()) && !"HEAD".equals(req.getMethod()) &&
                 (!"1".equals(req.getHeader("X-MobiGo")) || "cross-site".equals(req.getHeader("Sec-Fetch-Site")))) {
             res.sendError(403);
             return;

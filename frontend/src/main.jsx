@@ -121,10 +121,10 @@ function InfoDialog({kind,close}){
       <button className="primary">Gửi yêu cầu</button></form>}
   </Modal>
   return <Modal title="Hướng dẫn mua hàng" close={close}><div className="stack">
-    <b>Đặt hàng và thanh toán</b><p>Chọn mẫu, dung lượng, màu và gian hàng. Đăng nhập để đặt đơn. Mỗi gian hàng giao và thu tiền riêng khi bạn nhận máy.</p>
+    <b>Đặt hàng và thanh toán</b><p>Mỗi gian hàng giao một đơn riêng. Với COD, trả tiền khi nhận từng đơn. Khi có payOS, bạn có thể quét một mã QR cho cả giỏ hàng.</p>
     <b>Vận chuyển</b><p>Tiêu chuẩn miễn phí, dự kiến 3–5 ngày. Giao nhanh 50.000₫ mỗi gian hàng, dự kiến 1–2 ngày.</p>
-    <b>Hủy đơn, đổi trả và bảo hành</b><p>Bạn có thể hủy trước khi người bán xác nhận. Trong 7 ngày sau khi nhận, vào Đơn hàng để gửi yêu cầu trả toàn bộ đơn nếu máy bị lỗi hoặc giao sai. Gian hàng đối soát và hoàn tiền trực tiếp sau khi kiểm tra. Bảo hành tại hãng 12 tháng theo điều kiện của từng hãng.</p>
-    <b>Về bản chạy thử</b><p>Giá, tồn kho, hình ảnh, thông số và chính sách dùng để minh họa. Không giao hàng hoặc thu tiền thật. Vui lòng dùng thông tin thử nghiệm.</p>
+    <b>Hủy đơn, đổi trả và bảo hành</b><p>Bạn có thể hủy đơn COD trước khi người bán xác nhận. Với payOS, hủy tại trang thanh toán trước khi chuyển tiền. Đơn đã trả tiền cần liên hệ gian hàng để đối soát. Trong 7 ngày sau khi nhận, vào Đơn hàng để yêu cầu trả hàng.</p>
+    <b>Về bản chạy thử</b><p>Giá và tồn kho để minh họa. Không giao hàng thật. Vui lòng dùng thông tin giả. QR payOS có thể nhận tiền thật, không chuyển tiền khi dùng thử.</p>
   </div></Modal>
 }
 const path=()=>location.hash.slice(1)||'home'

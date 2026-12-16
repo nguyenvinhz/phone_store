@@ -47,6 +47,8 @@ export function Checkout({direct}){
   const {user,changeCart,notify,refresh}=useStore()
   const lines=useLines(direct)
   const [saved,,addressError]=useQuery("address")
+  const [options]=useQuery("health")
+  const [online,setOnline]=useState(false)
   const product=lines[0]?.offer
   const back=direct?(product?'phone/'+product.model+'/'+direct.id:'home'):'cart'
   const [coupon,apply]=useState(''),[code,type]=useState(''),[express,toggle]=useState(false)
@@ -70,8 +72,18 @@ export function Checkout({direct}){
     const data=formData(e)
     lock.current=true;setBusy(true);fail('')
     try{
-      const result=await api('checkout',{...request,token,...data,phone:data.phone.trim()})
+      const result=await api(online?'checkout/payos':'checkout',{...request,token,...data,phone:data.phone.trim()})
       if(!direct)changeCart([])
+      if(online){
+        try{
+          const {url}=await api('payos/'+result[0]+'/link',{})
+          location.replace(url)
+        }catch{
+          location.replace('#orders')
+          setTimeout(()=>notify('Đã giữ hàng. Hãy thử lại payOS trong Đơn hàng.'),100)
+        }
+        return
+      }
       sessionStorage.setItem('mg-success-'+user.id,result.join(','))
       location.replace('#success/'+result.join(','))
       refresh()
@@ -92,8 +104,12 @@ export function Checkout({direct}){
         <div className="stack box"><h2 className="row"><Truck/>Vận chuyển</h2>
           <label className="row"><input type="radio" checked={!express} disabled={busy} onChange={()=>toggle(false)}/>Tiêu chuẩn · 3–5 ngày · Miễn phí</label>
           <label className="row"><input type="radio" checked={express} disabled={busy} onChange={()=>toggle(true)}/>Giao nhanh · 1–2 ngày · 50.000₫/gian hàng</label>
-          <h3 className="row"><Banknote/> Thanh toán khi nhận hàng (COD)</h3>
-          <p>Mỗi gian hàng giao một đơn riêng. Kiểm tra tên máy, màu và dung lượng trước khi xác nhận.</p>
+        </div>
+        <div className="stack box"><h2 className="row"><Banknote/>Phương thức thanh toán</h2>
+          <label className="row"><input type="radio" checked={!online} disabled={busy} onChange={()=>setOnline(false)}/>Thanh toán khi nhận hàng (COD)</label>
+          {options?.payos&&<label className="row"><input type="radio" checked={online} disabled={busy} onChange={()=>setOnline(true)}/>Chuyển khoản bằng mã QR qua payOS</label>}
+          {online?<p className="hint">Thanh toán một lần cho tất cả gian hàng. Giữ hàng 15 phút. Đây là bản thử nghiệm dùng tài khoản nhận tiền thật. Không chuyển tiền khi dùng thử.</p>:
+          <p>Mỗi gian hàng giao và thu tiền riêng. Kiểm tra tên máy, màu và dung lượng trước khi xác nhận.</p>}
         </div>
       </div>
       <div className="box stack summary"><h2>Chi tiết thanh toán</h2>
@@ -107,10 +123,10 @@ export function Checkout({direct}){
           {p.lines.map(l=><p key={l.id}>{l.qty} × {l.label} · {money(l.price)}</p>)}
           <div className="row between"><span>Phí giao</span>{money(p.shipping)}</div>
           {p.discount>0&&<div className="row between accent"><span>Giảm giá</span>−{money(p.discount)}</div>}
-          <div className="row between"><b>Trả khi nhận</b><b>{money(p.total)}</b></div></div>)}
+          <div className="row between"><b>{online?'Giá trị đơn':'Trả khi nhận'}</b><b>{money(p.total)}</b></div></div>)}
         {parcels&&<div className="row between"><b>Tổng cộng</b><strong>{money(sum(parcels,p=>p.total))}</strong></div>}
         <Fail message={error}/>
-        <button className="primary" disabled={busy||!parcels||(!saved&&!addressError)}>{busy?'Đang đặt hàng…':'Xác nhận đặt hàng'}</button>
+        <button className="primary" disabled={busy||!parcels||(!saved&&!addressError)}>{busy?'Đang đặt hàng…':online?'Tiếp tục đến payOS':'Xác nhận đặt hàng'}</button>
         <a href={'#'+back} className="link">{direct?'Quay lại sản phẩm':'Quay lại giỏ hàng'}</a>
       </div>
     </form></>

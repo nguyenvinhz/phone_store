@@ -22,10 +22,12 @@ class Orders {
         var rows=db.queryForList("""
             SELECT t.code,t.recipient,t.phone,t.address,t.note,t.subtotal,t.shipping,t.discount,
                 t.subtotal+t.shipping-t.discount AS total,t.status,t.created,a.shop,
-                IFNULL(t.delivered>=NOW()-INTERVAL 7 DAY,0) AS returnable
+                IFNULL(t.delivered>=NOW()-INTERVAL 7 DAY,0) AS returnable,
+                COALESCE(p.state,'COD') AS payment,IF(?,NULL,p.amount) AS paymentTotal
             FROM orders t JOIN accounts a ON a.id=t.seller
+            LEFT JOIN payos_payments p ON p.buyer=t.buyer AND p.token=t.token
             WHERE (? OR t.seller=?) AND (? OR t.buyer=?) ORDER BY t.created DESC,t.code
-            """,!sales||user.admin(),user.id(),sales,user.id());
+            """,sales,!sales||user.admin(),user.id(),sales,user.id());
         if(rows.isEmpty()) return rows;
         var codes=rows.stream().map(row->row.get("code")).toArray();
         String keys=String.join(",",Collections.nCopies(codes.length,"?"));
@@ -58,6 +60,10 @@ class Orders {
         boolean buyer=t.buyer==u.id(), staff=(t.seller==u.id()&&u.seller())||u.admin();
         allow(buyer||staff);
         String next=clean(c.status,2,30,"Trạng thái");
+        if(next.equals("CANCELLED") && db.queryForObject("""
+            SELECT COUNT(*) FROM orders o JOIN payos_payments p ON p.buyer=o.buyer AND p.token=o.token
+            WHERE o.code=?
+            """,Integer.class,code)>0) throw new Problem(409,"Đơn payOS phải được đối soát trước khi hủy.");
         boolean canReturn=buyer && next.equals("RETURN_REQUESTED") && t.status.equals("DELIVERED") && t.withinWeek;
         boolean canCancel=buyer && next.equals("CANCELLED") && t.status.equals("NEW");
         boolean canProcess=staff && !buyer && STEPS.getOrDefault(t.status,Set.of()).contains(next);

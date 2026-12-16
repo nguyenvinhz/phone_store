@@ -14,7 +14,11 @@ import static vn.mobigo.Problem.*;
 class Checkout {
     private final JdbcTemplate db;
     private final Accounts accounts;
-    Checkout(JdbcTemplate db, Accounts accounts) {this.db=db; this.accounts=accounts;}
+    private final PayGateway gateway;
+    private static final SecureRandom random=new SecureRandom();
+    Checkout(JdbcTemplate db, Accounts accounts,PayGateway gateway) {
+        this.db=db; this.accounts=accounts; this.gateway=gateway;
+    }
 
     record Item(long offer,int qty,long price) {}
     record Request(UUID token,String recipient,String phone,String address,String note,
@@ -67,11 +71,21 @@ class Checkout {
     @PostMapping("/checkout")
     @Transactional
     List<String> checkout(@RequestBody Request r,HttpSession session) throws NoSuchAlgorithmException {
+        return place(r,session,false);
+    }
+    @PostMapping("/checkout/payos")
+    @Transactional
+    List<String> online(@RequestBody Request r,HttpSession session) throws NoSuchAlgorithmException {
+        if(!gateway.enabled()) throw new Problem(503,"Thanh toán payOS chưa được bật.");
+        return place(r,session,true);
+    }
+    private List<String> place(Request r,HttpSession session,boolean online) throws NoSuchAlgorithmException {
         long buyer=accounts.current(session).id();
         check(r.token!=null,"Thiếu mã phiên thanh toán.");
         String token=r.token.toString(), note=clean(r.note,0,300,"Ghi chú");
         var delivery=Accounts.validateDelivery(r.recipient,r.phone,r.address);
         var digest=MessageDigest.getInstance("SHA-256");
+        if(online) digest.update("PAYOS:".getBytes(StandardCharsets.UTF_8));
         String hash=HexFormat.of().formatHex(digest.digest(r.toString().getBytes(StandardCharsets.UTF_8)));
         // Serialize retries for the same buyer. A retry returns the original codes even after a stock change.
         db.queryForObject("SELECT id FROM accounts WHERE id=? FOR UPDATE",Long.class,buyer);
@@ -82,19 +96,27 @@ class Checkout {
         }
         var parcels=calculate(r,buyer,true);
         db.update("INSERT INTO checkouts VALUES(?,?,?)",buyer,token,hash);
+        String status=online?"AWAITING_PAYMENT":"NEW";
+        if(online) {
+            long amount=parcels.stream().mapToLong(Parcel::total).sum();
+            db.update("""
+                INSERT INTO payos_payments(order_code,buyer,token,amount,expires)
+                VALUES(?,?,?,?,UNIX_TIMESTAMP()+900)
+                """,random.nextLong(1_000_000_000_000L,9_000_000_000_000L),buyer,token,amount);
+        }
         var codes=new TreeMap<Long,String>();
         for(var p:parcels) {
             String code="MG"+UUID.randomUUID().toString().replace("-","").substring(0,13).toUpperCase(Locale.ROOT);
             db.update("""
                 INSERT INTO orders(code,buyer,seller,token,recipient,phone,address,note,subtotal,discount,shipping,status)
-                VALUES(?,?,?,?,?,?,?,?,?,?,?,'NEW')
-                """,code,buyer,p.seller,token,delivery.recipient(),delivery.phone(),delivery.address(),note,p.subtotal,p.discount,p.shipping);
+                VALUES(?,?,?,?,?,?,?,?,?,?,?,?)
+                """,code,buyer,p.seller,token,delivery.recipient(),delivery.phone(),delivery.address(),note,p.subtotal,p.discount,p.shipping,status);
             for(var l:p.lines) {
                 if(db.update("UPDATE offers SET stock=stock-?,version=version+1 WHERE id=? AND stock>=?",
                     l.qty,l.id,l.qty)!=1) throw new Problem(409,"Sản phẩm vừa hết hàng.");
                 db.update("INSERT INTO order_lines VALUES(?,?,?,?,?)",code,l.id,l.label,l.price,l.qty);
             }
-            db.update("INSERT INTO order_events(code,status,actor,reason) VALUES(?,'NEW',?,'')",code,buyer);
+            db.update("INSERT INTO order_events(code,status,actor,reason) VALUES(?,?,?,'')",code,status,buyer);
             codes.put(p.seller,code);
         }
         return List.copyOf(codes.values());
