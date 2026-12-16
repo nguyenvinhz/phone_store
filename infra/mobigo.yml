@@ -1,0 +1,282 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Description: MobiGo - single-host demo with GitHub OIDC, private releases and payOS via Parameter Store
+Parameters:
+  GitHubSubject:
+    Type: String
+    Default: 'repo:nguyenvinhz@180622198/phone_store@1499520171:ref:refs/heads/main'
+    AllowedPattern: 'repo:[A-Za-z0-9_.@-]+/[A-Za-z0-9_.@-]+:ref:refs/heads/main'
+  Image:
+    Type: AWS::SSM::Parameter::Value<AWS::EC2::Image::Id>
+    Default: /aws/service/ami-amazon-linux-latest/al2023-ami-kernel-default-arm64
+Resources:
+  Releases:
+    Type: AWS::S3::Bucket
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
+    Properties:
+      PublicAccessBlockConfiguration:
+        BlockPublicAcls: true
+        BlockPublicPolicy: true
+        IgnorePublicAcls: true
+        RestrictPublicBuckets: true
+      BucketEncryption:
+        ServerSideEncryptionConfiguration:
+          - ServerSideEncryptionByDefault: {SSEAlgorithm: AES256}
+  GitHub:
+    Type: AWS::IAM::OIDCProvider
+    Properties:
+      Url: https://token.actions.githubusercontent.com
+      ClientIdList: [sts.amazonaws.com]
+  Publisher:
+    Type: AWS::IAM::Role
+    Properties:
+      AssumeRolePolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Effect: Allow
+            Principal: {Federated: !Ref GitHub}
+            Action: sts:AssumeRoleWithWebIdentity
+            Condition:
+              StringEquals:
+                token.actions.githubusercontent.com:aud: sts.amazonaws.com
+                token.actions.githubusercontent.com:sub: !Ref GitHubSubject
+      Policies:
+        - PolicyName: PublishOnly
+          PolicyDocument:
+            Version: '2012-10-17'
+            Statement:
+              - Effect: Allow
+                Action: s3:PutObject
+                Resource: !Sub '${Releases.Arn}/releases/*'
+  MachineRole:
+    Type: AWS::IAM::Role
+    Properties:
+      AssumeRolePolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Effect: Allow
+            Principal: {Service: ec2.amazonaws.com}
+            Action: sts:AssumeRole
+      Policies:
+        - PolicyName: MobiGo
+          PolicyDocument:
+            Version: '2012-10-17'
+            Statement:
+              - Effect: Allow
+                Action: s3:GetObject
+                Resource: !Sub '${Releases.Arn}/releases/*'
+              - Effect: Allow
+                Action: ssm:GetParameter
+                Resource: !Sub 'arn:${AWS::Partition}:ssm:${AWS::Region}:${AWS::AccountId}:parameter/mobigo/payos'
+              - Effect: Allow
+                Action: ssm:PutParameter
+                Resource: !Sub 'arn:${AWS::Partition}:ssm:${AWS::Region}:${AWS::AccountId}:parameter/mobigo/status'
+              - Effect: Allow
+                Action: ssm:PutParameter
+                Resource: !Sub 'arn:${AWS::Partition}:ssm:${AWS::Region}:${AWS::AccountId}:parameter/mobigo/initial-password'
+                Condition:
+                  Bool: {'ssm:Overwrite': 'false'}
+  InstanceProfile:
+    Type: AWS::IAM::InstanceProfile
+    Properties:
+      Roles: [!Ref MachineRole]
+  Web:
+    Type: AWS::EC2::SecurityGroup
+    Properties:
+      GroupDescription: MobiGo public HTTP redirect and HTTPS only
+      SecurityGroupIngress:
+        - {IpProtocol: tcp, FromPort: 80, ToPort: 80, CidrIp: 0.0.0.0/0}
+        - {IpProtocol: tcp, FromPort: 443, ToPort: 443, CidrIp: 0.0.0.0/0}
+  Address:
+    Type: AWS::EC2::EIP
+    Properties:
+      Domain: vpc
+  Bind:
+    Type: AWS::EC2::EIPAssociation
+    Properties:
+      InstanceId: !Ref Server
+      AllocationId: !GetAtt Address.AllocationId
+  Server:
+    Type: AWS::EC2::Instance
+    Properties:
+      ImageId: !Ref Image
+      InstanceType: t4g.micro
+      IamInstanceProfile: !Ref InstanceProfile
+      SecurityGroupIds: [!GetAtt Web.GroupId]
+      MetadataOptions:
+        HttpTokens: required
+        HttpPutResponseHopLimit: 1
+      BlockDeviceMappings:
+        - DeviceName: /dev/xvda
+          Ebs: {VolumeSize: 12, VolumeType: gp3, Encrypted: true, DeleteOnTermination: true}
+      Tags: [{Key: Name, Value: MobiGo}]
+      UserData:
+        Fn::Base64: !Sub |
+          #!/bin/bash
+          set -eu
+          umask 077
+          mkdir -p /opt/mobigo
+          cd /opt/mobigo
+          cat > /usr/local/bin/mobigo-status <<'STATUS'
+          #!/bin/bash
+          echo "MobiGo: $1" >/dev/console
+          aws --region ${AWS::Region} ssm put-parameter --name /mobigo/status --type String --value "$1" --overwrite >/dev/null || true
+          STATUS
+          chmod 700 /usr/local/bin/mobigo-status
+          cat > /opt/mobigo/sync <<'SYNC'
+          #!/bin/bash
+          set -euo pipefail
+          export AWS_DEFAULT_REGION=${AWS::Region}
+          umask 077
+          cd /opt/mobigo
+          bucket=${Releases}
+          trap 'mobigo-status "Failed at sync line $LINENO"' ERR
+          if ! test -e /swapfile; then
+            fallocate -l 2G /swapfile
+            chmod 600 /swapfile
+            mkswap /swapfile
+            swapon /swapfile
+            echo '/swapfile none swap sw 0 0' >>/etc/fstab
+          fi
+          if ! test -e installed; then
+            mobigo-status 'Installing Java and Docker'
+            dnf -y install java-21-amazon-corretto-headless docker
+            systemctl enable --now docker
+            id mobigo >/dev/null 2>&1 || useradd --system --no-create-home --shell /sbin/nologin mobigo
+            chmod 711 /opt/mobigo
+            touch installed
+          fi
+          if ! test -f db.env; then
+            password=$(openssl rand -hex 24)
+            cat > db.env <<DB
+          MYSQL_DATABASE=mobigo
+          MYSQL_USER=mobigo
+          MYSQL_PASSWORD=$password
+          MYSQL_ROOT_PASSWORD=$(openssl rand -hex 32)
+          DB
+            echo "SPRING_DATASOURCE_PASSWORD=$password" >service.env
+            echo "MOBIGO_SEED_PASSWORD=$(openssl rand -hex 18)" >>service.env
+            echo 'MOBIGO_PUBLIC_URL=https://mobigo.${Address}.sslip.io' >>service.env
+          fi
+          if ! test -f seeded; then
+            mobigo-status 'Saving the initial password'
+            aws ssm put-parameter --name /mobigo/initial-password --value "$(sed -n 's/^MOBIGO_SEED_PASSWORD=//p' service.env)" --type SecureString --no-overwrite >/dev/null
+            touch seeded
+          fi
+          pull() {
+            if docker pull "public.ecr.aws/docker/library/$1"; then
+              docker tag "public.ecr.aws/docker/library/$1" "$1"
+            else
+              docker pull "$1"
+            fi
+          }
+          if ! docker inspect db >/dev/null 2>&1; then
+            mobigo-status 'Starting MySQL'
+            pull mysql:8.4
+            docker run -d --restart unless-stopped --name db --env-file db.env \
+              -p 127.0.0.1:33317:3306 -v mobigo-mysql:/var/lib/mysql mysql:8.4 \
+              --performance-schema=OFF --innodb-buffer-pool-size=64M --max-connections=20 --skip-log-bin
+          fi
+          if ! docker inspect tls >/dev/null 2>&1; then
+            mobigo-status 'Starting HTTPS'
+            pull caddy:2-alpine
+            cat > Caddyfile <<'CADDY'
+          mobigo.${Address}.sslip.io {
+            encode gzip
+            request_body {
+              max_size 128KB
+            }
+            reverse_proxy 127.0.0.1:8080
+          }
+          CADDY
+            docker run -d --restart unless-stopped --name tls --network host \
+              -v mobigo-https:/data -v /opt/mobigo/Caddyfile:/etc/caddy/Caddyfile:ro caddy:2-alpine
+            mobigo-status 'Waiting for GitHub'
+          fi
+          aws s3api get-object --bucket "$bucket" --key releases/current manifest >/dev/null 2>&1 || exit 0
+          read -r revision digest <manifest
+          [[ "$revision" =~ ^[0-9a-f]{40}$ && "$digest" =~ ^[0-9a-f]{64}$ ]] || exit 1
+          if cmp -s manifest active && systemctl is-active --quiet mobigo; then exit 0; fi
+          if cmp -s manifest rejected; then exit 0; fi
+          mobigo-status "Downloading $revision"
+          aws s3api get-object --bucket "$bucket" --key "releases/$digest.jar" incoming.jar >/dev/null
+          echo "$digest  incoming.jar" | sha256sum -c -
+          chmod 644 incoming.jar
+          keys=$(aws ssm get-parameter --name /mobigo/payos --with-decryption --query Parameter.Value --output text)
+          echo "SPRING_APPLICATION_JSON='$keys'" >incoming.env
+          echo "MOBIGO_REVISION=$revision" >>incoming.env
+          if test -e app.jar; then
+            cp app.jar previous.jar
+            cp release.env previous.env
+          fi
+          mv incoming.jar app.jar
+          mv incoming.env release.env
+          systemctl enable mobigo
+          systemctl restart mobigo
+          for attempt in $(seq 1 45); do
+            if curl --max-time 3 -fsS http://127.0.0.1:8080/api/health 2>/dev/null | grep -Fq "$revision"; then
+              cp manifest active
+              mobigo-status "Active $revision"
+              exit 0
+            fi
+            sleep 3
+          done
+          if test -e previous.jar; then
+            mv previous.jar app.jar
+            mv previous.env release.env
+            systemctl restart mobigo
+            cp manifest rejected
+          fi
+          mobigo-status "Unhealthy $revision"
+          exit 1
+          SYNC
+          chmod 700 sync
+          cat >/etc/systemd/system/mobigo.service <<'UNIT'
+          [Unit]
+          After=docker.service network-online.target
+          Requires=docker.service
+          [Service]
+          User=mobigo
+          WorkingDirectory=/opt/mobigo
+          EnvironmentFile=/opt/mobigo/service.env
+          EnvironmentFile=/opt/mobigo/release.env
+          Environment=SERVER_SERVLET_SESSION_COOKIE_SECURE=true
+          Environment=SPRING_DATASOURCE_HIKARI_MAXIMUM_POOL_SIZE=5
+          ExecStart=/usr/bin/java -Xmx272m -Xss512k -XX:+UseSerialGC -Duser.timezone=Asia/Ho_Chi_Minh -jar app.jar
+          Restart=on-failure
+          RestartSec=10
+          NoNewPrivileges=true
+          PrivateTmp=true
+          ProtectHome=true
+          ProtectSystem=strict
+          IPAddressDeny=169.254.169.254
+          [Install]
+          WantedBy=multi-user.target
+          UNIT
+          cat >/etc/systemd/system/mobigo-sync.service <<'UNIT'
+          [Unit]
+          After=network-online.target
+          Wants=network-online.target
+          [Service]
+          Type=oneshot
+          ExecStart=/opt/mobigo/sync
+          UNIT
+          cat >/etc/systemd/system/mobigo-sync.timer <<'UNIT'
+          [Timer]
+          OnBootSec=15
+          OnUnitInactiveSec=45
+          AccuracySec=3
+          [Install]
+          WantedBy=timers.target
+          UNIT
+          systemctl daemon-reload
+          systemctl enable --now mobigo-sync.timer
+Outputs:
+  DeployRole:
+    Value: !GetAtt Publisher.Arn
+  Bucket:
+    Value: !Ref Releases
+  Site:
+    Value: !Sub 'https://mobigo.${Address}.sslip.io'
+  Region:
+    Value: !Ref AWS::Region

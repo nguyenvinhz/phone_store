@@ -9,12 +9,18 @@ import org.springframework.dao.DuplicateKeyException;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.mock.web.MockHttpSession;
 import org.springframework.mock.web.MockHttpServletRequest;
+import org.springframework.mock.web.MockHttpServletResponse;
+import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
 import org.springframework.transaction.annotation.*;
 import static org.junit.jupiter.api.Assertions.*;
+import static org.mockito.Mockito.*;
+import vn.payos.model.v2.paymentRequests.PaymentLinkStatus;
 
 @SpringBootTest(webEnvironment=SpringBootTest.WebEnvironment.NONE,properties={
     "spring.datasource.url=jdbc:mysql://127.0.0.1:33317/mobigo_test?characterEncoding=UTF-8",
-    "spring.datasource.username=mobigo"
+    "spring.datasource.username=mobigo",
+    "payos.client-id=test-only","payos.api-key=test-only","payos.checksum-key=local-test-key",
+    "mobigo.public-url=https://example.test"
 })
 @Transactional
 class CommerceTest {
@@ -23,6 +29,8 @@ class CommerceTest {
     @Autowired Orders orders;
     @Autowired Catalog catalog;
     @Autowired Accounts accounts;
+    @Autowired Payments payments;
+    @MockitoSpyBean PayGateway gateway;
     long first,second;
     MockHttpSession buyer=session(4), seller=session(2), other=session(3);
 
@@ -91,6 +99,94 @@ class CommerceTest {
         assertEquals(1,stock(first));
         var changed=new Checkout.Request(r.token(),r.recipient(),r.phone(),r.address(),"Sửa ghi chú","",true,r.items());
         assertThrows(Problem.class,()->checkout.checkout(changed,buyer));
+    }
+    long paymentCode(Checkout.Request r) {
+        return db.queryForObject("SELECT order_code FROM payos_payments WHERE buyer=4 AND token=?",Long.class,r.token().toString());
+    }
+    String webhook(long code,long amount,String id) throws Exception {
+        var data=new TreeMap<String,Object>();
+        data.put("orderCode",code); data.put("amount",amount);
+        data.put("currency","VND"); data.put("paymentLinkId",id);
+        data.put("code","00"); data.put("desc","success");
+        data.put("accountNumber","test"); data.put("description","MG");
+        data.put("reference","sample"); data.put("transactionDateTime","2026-01-01 00:00:00");
+        String payload=String.join("&",data.entrySet().stream().map(Object::toString).toList());
+        var mac=javax.crypto.Mac.getInstance("HmacSHA256");
+        mac.init(new javax.crypto.spec.SecretKeySpec("local-test-key".getBytes(),"HmacSHA256"));
+        String signature=HexFormat.of().formatHex(mac.doFinal(payload.getBytes()));
+        return new tools.jackson.databind.ObjectMapper().writeValueAsString(
+            Map.of("code","00","success",true,"desc","success","data",data,"signature",signature));
+    }
+    @Test void prepaidSplitAndSignedWebhook() throws Exception {
+        var r=request("MOBI200",item(),new Checkout.Item(second,1,9000000));
+        var codes=checkout.online(r,buyer);
+        assertEquals(codes,checkout.online(r,buyer));
+        assertThrows(Problem.class,()->checkout.checkout(r,buyer));
+        long id=paymentCode(r);
+        String order=codes.getFirst();
+        assertThrows(Problem.class,()->move(order,"CONFIRMED"));
+        assertThrows(Problem.class,()->orders.transition(order,new Orders.Change("CANCELLED","Hủy thử"),buyer));
+        assertThrows(org.springframework.dao.EmptyResultDataAccessException.class,()->payments.link(order,other));
+        doReturn(new PayGateway.Link("L1","https://pay.payos.vn/web/L1")).when(gateway).create(eq(id),eq(18900000L),anyLong());
+        assertEquals(payments.link(order,buyer),payments.link(codes.getLast(),buyer));
+        verify(gateway,times(1)).create(eq(id),eq(18900000L),anyLong());
+        var signed=webhook(id,18900000,"L1");
+        assertThrows(Problem.class,()->payments.webhook(signed.replace("sample","forged")));
+        assertThrows(Problem.class,()->payments.webhook(webhook(id,1,"L1")));
+        assertThrows(Problem.class,()->payments.webhook(webhook(id,18900000,"wrong")));
+        assertEquals(303,payments.back().getStatusCode().value());
+        assertEquals(2,db.queryForObject("SELECT COUNT(*) FROM orders WHERE token=? AND status='AWAITING_PAYMENT'",Integer.class,r.token().toString()));
+        payments.webhook(signed);
+        payments.webhook(signed);
+        for(String c:codes)assertEquals(1,db.queryForObject("SELECT COUNT(*) FROM order_events WHERE code=? AND status='NEW'",Integer.class,c));
+        assertEquals(1,stock(first));
+        assertThrows(Problem.class,()->move(order,"CANCELLED"));
+        move(order,"CONFIRMED");
+    }
+    @Test void payosPollingAndRestock() throws Exception {
+        var r=request("",item());
+        var order=checkout.online(r,buyer).getFirst();
+        long id=paymentCode(r);
+        db.update("UPDATE payos_payments SET link_id='L2' WHERE order_code=?",id);
+        doReturn(new PayGateway.Status("L2",id,10050000,1,PaymentLinkStatus.UNDERPAID),
+                 new PayGateway.Status("L2",id,10050000,0,PaymentLinkStatus.EXPIRED)).when(gateway).query("L2");
+        payments.refresh(id);
+        assertEquals(1,stock(first));
+        payments.refresh(id);
+        payments.refresh(id);
+        assertEquals(2,stock(first));
+        assertEquals("CANCELLED",db.queryForObject("SELECT status FROM orders WHERE code=?",String.class,order));
+        payments.webhook(webhook(id,10050000,"L2"));
+        assertEquals("CANCELLED",db.queryForObject("SELECT status FROM orders WHERE code=?",String.class,order));
+    }
+    @Test void payosRecoversMissingWebhook() throws Exception {
+        var r=request("",item());
+        String order=checkout.online(r,buyer).getFirst();
+        long id=paymentCode(r);
+        db.update("UPDATE payos_payments SET link_id='L3' WHERE order_code=?",id);
+        doReturn(new PayGateway.Status("L3",id,10050000,10050000,PaymentLinkStatus.PAID)).when(gateway).query("L3");
+        payments.refresh(id);
+        assertEquals("PAID",db.queryForObject("SELECT state FROM payos_payments WHERE order_code=?",String.class,id));
+        move(order,"CONFIRMED");
+    }
+    @Test void payosDisabledAndAbandoned() throws Exception {
+        var r=request("",item());
+        doReturn(false).when(gateway).enabled();
+        assertThrows(Problem.class,()->checkout.online(r,buyer));
+        assertEquals(2,stock(first));
+        doReturn(true).when(gateway).enabled();
+        checkout.online(r,buyer);
+        long id=paymentCode(r);
+        db.update("UPDATE payos_payments SET expires=0 WHERE order_code=?",id);
+        payments.refresh(id);
+        assertEquals(2,stock(first));
+    }
+    @Test void onlyWebhookBypassesCustomHeader() throws Exception {
+        for(String path:List.of("/api/payos/webhook","/api/checkout/payos","/api/payos/webhook/","/api/payos/MG/link")){
+            var res=new MockHttpServletResponse();
+            new RequestFilter().doFilter(new MockHttpServletRequest("POST",path),res,(req,response)->{});
+            assertEquals(path.equals("/api/payos/webhook")?200:403,res.getStatus());
+        }
     }
     @Test void validationAndOwnership() {
         assertThrows(Problem.class,()->checkout.quote(request("",item()),new MockHttpSession()));
