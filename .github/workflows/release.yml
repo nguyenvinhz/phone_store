@@ -86,7 +86,7 @@ jobs:
       - name: Verify live revision over HTTPS
         run: |
           for i in {1..60}; do
-            if curl --max-time 6 -fsS "$SITE/api/health" | jq -e --arg sha "$GITHUB_SHA" '.revision==$sha and .payos==true'; then
+            if curl --max-time 6 -fsS "$SITE/api/health" | jq -e --arg sha "$GITHUB_SHA" '.revision==$sha and .payos==true and .webhook==true'; then
               echo "Deployed [$GITHUB_SHA]($SITE)" >> "$GITHUB_STEP_SUMMARY"
               exit 0
             fi

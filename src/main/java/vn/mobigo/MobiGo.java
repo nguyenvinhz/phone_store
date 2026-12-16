@@ -18,8 +18,43 @@ import org.springframework.web.filter.OncePerRequestFilter;
 @SpringBootApplication
 @EnableScheduling
 public class MobiGo {
-    public static void main(String[] args) {
-        SpringApplication.run(MobiGo.class, args);
+    public static void main(String[] args) throws Exception {
+        boolean deployed=System.getenv("MOBIGO_REVISION")!=null;
+        if(deployed) {
+            System.setProperty("spring.config.location","classpath:/application.properties");
+            System.setProperty("spring.profiles.active","aws");
+        }
+        try {
+            SpringApplication.run(MobiGo.class, args);
+        } catch(Throwable cause) {
+            if(deployed) unavailable(cause);
+            throw cause;
+        }
+    }
+    private static void unavailable(Throwable cause) throws Exception {
+        // Report only a coarse error category, never messages, SQL, user data or credentials.
+        String category="startup";
+        for(Throwable e=cause;e!=null;e=e.getCause()){
+            if(e instanceof java.sql.SQLException s) category="database-"+s.getErrorCode();
+            if(e instanceof java.net.ConnectException) category="connection";
+            if(e instanceof java.nio.file.AccessDeniedException) category="directory";
+            if(e instanceof java.io.IOException && category.equals("startup")) category="io";
+            if(e instanceof IllegalStateException && String.valueOf(e.getMessage()).contains("payOS")) category="payment-config";
+            if(e instanceof IllegalStateException && String.valueOf(e.getMessage()).contains("MOBIGO_SEED")) category="seed-config";
+            if(e instanceof OutOfMemoryError) category="capacity";
+        }
+        var body=category.getBytes(java.nio.charset.StandardCharsets.US_ASCII);
+        var server=com.sun.net.httpserver.HttpServer.create(new java.net.InetSocketAddress("127.0.0.1",8080),8);
+        server.createContext("/api/health",exchange->{
+            try(exchange){
+                exchange.getResponseHeaders().add("Cache-Control","no-store");
+                exchange.sendResponseHeaders(503,body.length);
+                exchange.getResponseBody().write(body);
+            }
+        });
+        server.start();
+        Thread.sleep(20000);
+        server.stop(0);
     }
 }
 

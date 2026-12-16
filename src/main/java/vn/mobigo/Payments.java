@@ -28,7 +28,7 @@ class Payments {
     @GetMapping("/api/health")
     Object health() {
         db.queryForObject("SELECT 1",Integer.class);
-        return Map.of("revision",revision,"payos",gateway.enabled());
+        return Map.of("revision",revision,"payos",gateway.enabled(),"webhook",gateway.webhookReady());
     }
 
     // Redirect query parameters are untrusted. Only a signed notification or API response can settle a payment.

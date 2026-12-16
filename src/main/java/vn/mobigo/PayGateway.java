@@ -4,6 +4,8 @@ import java.net.URI;
 import java.util.Objects;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
+import org.springframework.boot.context.event.ApplicationReadyEvent;
+import org.springframework.context.event.EventListener;
 import vn.payos.PayOS;
 import vn.payos.core.ClientOptions;
 import vn.payos.exception.PayOSException;
@@ -14,6 +16,7 @@ import vn.payos.model.webhooks.WebhookData;
 class PayGateway {
     private final PayOS client;
     private final String callback;
+    private volatile boolean webhookReady;
 
     PayGateway(@Value("${payos.client-id:}") String id,@Value("${payos.api-key:}") String key,
                @Value("${payos.checksum-key:}") String checksum,@Value("${mobigo.public-url:}") String url) {
@@ -30,6 +33,27 @@ class PayGateway {
     }
 
     boolean enabled(){return client!=null;}
+    boolean webhookReady(){return webhookReady;}
+
+    @EventListener(ApplicationReadyEvent.class)
+    void registerWebhook() {
+        // Only our dedicated AWS channel is enrolled. Local/test clients must never replace a live URL.
+        if(!enabled() || System.getenv("MOBIGO_REVISION")==null) return;
+        String url=callback.replace("/payos/return","/api/payos/webhook");
+        Thread.startVirtualThread(()->{
+            for(int attempt=0;attempt<4;attempt++){
+                try {
+                    var response=client.webhooks().confirm(url);
+                    webhookReady=url.equals(response.getWebhookUrl());
+                    if(webhookReady)return;
+                } catch(RuntimeException e) {
+                    org.slf4j.LoggerFactory.getLogger(PayGateway.class).warn("payOS registration failed ({})",e.getClass().getSimpleName());
+                }
+                try {Thread.sleep(15000);}
+                catch(InterruptedException ex){Thread.currentThread().interrupt();return;}
+            }
+        });
+    }
     record Link(String id,String url){}
     record Status(String id,long code,long amount,long paid,PaymentLinkStatus state){}
 
