@@ -47,3 +47,9 @@ Trong GitHub → Settings → Secrets and variables → Actions → Variables, �
 | `AWS_DEPLOY_ROLE` | DeployRole |
 
 Workflow chỉ cập nhật ứng dụng. Thay đổi mẫu CloudFormation cần xem trước change set, đặc biệt nếu thay đổi có thể thay thế máy hoặc IP. User data chỉ khởi tạo khi máy được tạo lần đầu.
+
+### Máy đã khởi tạo bằng bản cũ
+
+Nếu máy được dựng từ bản có quyền thư mục `0711`, JDK có thể dừng ngay khi mở `app.jar` và Caddy trả về 502. Kiểm tra nhật ký `mobigo.service` và `mobigo-sync.service`. Khi đã xác định đúng lỗi, chạy [repair-service.sh](repair-service.sh) một lần bằng quyền quản trị trên máy MobiGo thông qua kênh quản trị AWS được ủy quyền. Script đợi lượt đồng bộ hiện tại kết thúc, đặt thư mục về `0750` và JAR về `0640` cho nhóm dịch vụ, khóa các tệp môi trường ở `0600`, cập nhật cách giữ quyền khi hoàn tác và thử lại bản mới nhất. Không in nội dung các tệp môi trường.
+
+Sau khi máy nhận bản mới, kiểm tra `/api/health` qua HTTPS. Đối chiếu mã commit với GitHub và chờ cả `payos` lẫn `webhook` thành `true`. Không dùng chức năng tạo lại máy để cập nhật hai tệp này.
