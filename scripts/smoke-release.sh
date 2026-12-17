@@ -2,6 +2,7 @@
 # Disposable Linux CI runner and MySQL service only. No AWS or payOS secrets.
 set -euo pipefail
 [[ "$GITHUB_ACTIONS" == true && "$RUNNER_ENVIRONMENT" == github-hosted ]]
+bash scripts/test-domain.sh
 dir=/opt/mobigo-smoke
 unit=mobigo-smoke
 group=$(id -gn nobody)

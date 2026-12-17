@@ -53,3 +53,12 @@ Workflow chỉ cập nhật ứng dụng. Thay đổi mẫu CloudFormation cần
 Nếu máy được dựng từ bản có quyền thư mục `0711`, JDK có thể dừng ngay khi mở `app.jar` và Caddy trả về 502. Kiểm tra nhật ký `mobigo.service` và `mobigo-sync.service`. Khi đã xác định đúng lỗi, chạy [repair-service.sh](repair-service.sh) một lần bằng quyền quản trị trên máy MobiGo thông qua kênh quản trị AWS được ủy quyền. Script đợi lượt đồng bộ hiện tại kết thúc, đặt thư mục về `0750` và JAR về `0640` cho nhóm dịch vụ, khóa các tệp môi trường ở `0600`, cập nhật cách giữ quyền khi hoàn tác và thử lại bản mới nhất. Không in nội dung các tệp môi trường.
 
 Sau khi máy nhận bản mới, kiểm tra `/api/health` qua HTTPS. Đối chiếu mã commit với GitHub và chờ cả `payos` lẫn `webhook` thành `true`. Không dùng chức năng tạo lại máy để cập nhật hai tệp này.
+
+### Tên miền riêng
+
+Máy Sydney hiện có gọi [enable-domain.sh](enable-domain.sh) từ bộ đồng bộ bản phát hành dưới tên `/opt/mobigo/enable-domain`. Bước này chỉ áp dụng trên máy đã cài tệp đó. Không thay máy bằng CloudFormation để đổi tên miền.
+
+1. Bản ghi A cho tên miền gốc `craveshop.id.vn` cần trỏ duy nhất tới Elastic IP của MobiGo. Giữ nguyên NS, MX, TXT và dịch vụ email. Kênh payOS `crave` dùng DuckDNS riêng.
+2. Khi DNS khớp, Caddy thêm tên miền gốc và giữ địa chỉ HTTPS cũ. Nếu tải lại lỗi, script phục hồi tệp cấu hình trước đó. Nếu chứng chỉ chưa sẵn sàng, ứng dụng vẫn dùng URL cũ.
+3. Chỉ sau khi HTTPS trả đúng dạng mã bản phát hành, script mới cập nhật `MOBIGO_PUBLIC_URL` cho lần khởi động ứng dụng tiếp theo. Đợi một lượt đồng bộ rồi phát hành một commit mới trên `main` hoặc khởi động lại dịch vụ. Chạy lại workflow cùng mã commit sẽ không kích hoạt lại dịch vụ đang chạy. Kiểm tra `/api/health` trên cả hai địa chỉ và URL webhook của riêng kênh MobiGo. Các phiên đăng nhập của hai tên miền độc lập.
+4. Nếu cần gỡ tên miền, dừng bước kích hoạt tên miền trước, khôi phục URL cũ trong `service.env` rồi khởi động lại ứng dụng và xác nhận webhook. Phục hồi nội dung `Caddyfile.before-domain` vào đúng tệp Caddy đang gắn, tải lại cấu hình và kiểm tra HTTPS trước khi đổi DNS.
