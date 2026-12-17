@@ -1,6 +1,6 @@
 import {useState,useEffect,useRef} from 'react'
 import {Store,Trash2,ArrowRight,Truck,CheckCircle2,TicketPercent,Banknote} from 'lucide-react'
-import {useStore,api,money,go,sum,size,unique,Phone,Heading,Empty,Field,Fail,Busy,formData,useQuery,DeliveryFields,getLocal} from './ui'
+import {useStore,api,money,go,sum,size,Phone,Heading,Empty,Field,Fail,Busy,formData,useQuery,DeliveryFields,getLocal} from './ui'
 import {Quantity} from './catalog'
 
 function useLines(direct){
@@ -19,9 +19,9 @@ export function Cart(){
   }
   return <><Heading title={'Giỏ hàng ('+sum(cart,l=>l.qty)+')'}/>
     {!lines.length?<Empty title="Giỏ hàng của bạn đang trống"/>:<div className="split"><div className="stack">
-      {unique(lines.map(l=>l.offer?.shop)).map(shop=><div key={shop||'-'} className="box">
-        <h3 className="row"><Store size={18}/>{shop||'Ngừng kinh doanh'}</h3>
-        {lines.filter(l=>l.offer?.shop===shop).map(l=>{
+      <div className="box">
+        <h3 className="row"><Store size={18}/>MobiGo</h3>
+        {lines.map(l=>{
           let o=l.offer
           return <div className="cartline" key={l.id}>
             {o?<><Phone image={o.image}/><div className="lineinfo"><a href={'#phone/'+o.model+'/'+o.id}><b>{o.name}</b></a>
@@ -31,12 +31,12 @@ export function Cart(){
             <button className="icon" aria-label="Xóa sản phẩm" onClick={()=>update(l,0)}><Trash2 size={19}/></button>
           </div>
         })}
-      </div>)}
+      </div>
       <button className="link" onClick={home}>Tiếp tục mua sắm</button>
     </div><div className="stack box summary">
       <h2>Tóm tắt đơn hàng</h2>
       <div className="row between"><span>Tạm tính</span><strong>{money(total)}</strong></div>
-      <div className="hint"><TicketPercent/> Nhập MOBI200 khi thanh toán để giảm 200.000₫ cho mỗi gian hàng từ 10 triệu đồng.</div>
+      <div className="hint"><TicketPercent/> Nhập MOBI200 khi thanh toán để giảm 200.000₫ cho đơn từ 10 triệu đồng.</div>
       <p>Phí vận chuyển và ưu đãi sẽ được tính khi thanh toán.</p>
       <button className="primary" disabled={invalid} onClick={()=>go('checkout')}>Thanh toán <ArrowRight size={18}/></button>
       {invalid&&<Fail message="Vui lòng cập nhật các sản phẩm không đủ hàng."/>}
@@ -151,23 +151,23 @@ export function Checkout({direct}){
         </div>
         <div className="stack box"><h2 className="row"><Truck/>Vận chuyển</h2>
           <label className="row"><input type="radio" checked={!express} disabled={busy} onChange={()=>toggle(false)}/>Tiêu chuẩn · 3–5 ngày · Miễn phí</label>
-          <label className="row"><input type="radio" checked={express} disabled={busy} onChange={()=>toggle(true)}/>Giao nhanh · 1–2 ngày · 50.000₫/gian hàng</label>
+          <label className="row"><input type="radio" checked={express} disabled={busy} onChange={()=>toggle(true)}/>Giao nhanh · 1–2 ngày · 50.000₫ cho cả đơn</label>
         </div>
         <div className="stack box"><h2 className="row"><Banknote/>Phương thức thanh toán</h2>
           <label className="row"><input type="radio" checked={!online} disabled={busy} onChange={()=>setOnline(false)}/>Thanh toán khi nhận hàng (COD)</label>
           {options?.payos&&<label className="row"><input type="radio" checked={online} disabled={busy} onChange={()=>setOnline(true)}/>Chuyển khoản bằng mã QR qua payOS</label>}
-          {online?<p className="hint">Thanh toán một lần cho tất cả gian hàng. Giữ hàng 15 phút. Đây là bản thử nghiệm dùng tài khoản nhận tiền thật. Không chuyển tiền khi dùng thử.</p>:
-          <p>Mỗi gian hàng giao và thu tiền riêng. Kiểm tra tên máy, màu và dung lượng trước khi xác nhận.</p>}
+          {online?<p className="hint">Thanh toán một lần cho cả đơn. Giữ hàng 15 phút. Đây là bản thử nghiệm dùng tài khoản nhận tiền thật. Không chuyển tiền khi dùng thử.</p>:
+          <p>Trả tiền cho toàn bộ đơn khi nhận hàng. Kiểm tra tên máy, màu và dung lượng trước khi xác nhận.</p>}
         </div>
       </div>
       <div className="box stack summary"><h2>Chi tiết thanh toán</h2>
         <div className="row voucher"><input aria-label="Mã giảm giá" placeholder="Mã giảm giá" value={code} disabled={busy||!!coupon} onChange={e=>type(e.target.value)}
           onKeyDown={e=>{if(e.key==='Enter'){e.preventDefault();apply(code.trim())}}}/>
           <button type="button" className="outline" disabled={busy||!code.trim()} onClick={()=>apply(coupon?'':code.trim())}>{coupon?'Gỡ mã':'Áp dụng'}</button></div>
-        {!coupon&&<button type="button" className="link" disabled={busy} onClick={()=>{apply('MOBI200');type('MOBI200')}}>Dùng MOBI200 · Giảm 200.000₫ từ 10 triệu/shop</button>}
+        {!coupon&&<button type="button" className="link" disabled={busy} onClick={()=>{apply('MOBI200');type('MOBI200')}}>Dùng MOBI200 · Giảm 200.000₫ từ 10 triệu</button>}
         {!error&&!parcels&&<Busy/>}
-        {parcels?.map(p=><div className="parcel" key={p.seller}>
-          <h3>{p.shop}</h3>
+        {parcels?.map(p=><div className="parcel" key="order">
+          <h3>MobiGo</h3>
           {p.lines.map(l=><p key={l.id}>{l.qty} × {l.label} · {money(l.price)}</p>)}
           <div className="row between"><span>Phí giao</span>{money(p.shipping)}</div>
           {p.discount>0&&<div className="row between accent"><span>Giảm giá</span>−{money(p.discount)}</div>}

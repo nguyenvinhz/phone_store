@@ -16,12 +16,13 @@ class Seed implements ApplicationRunner {
     }
     @Override @Transactional
     public void run(ApplicationArguments args) {
-        if(db.queryForObject("SELECT COUNT(*) FROM accounts",Integer.class)>0) return;
+        if(db.queryForObject("SELECT COUNT(*) FROM accounts",Integer.class)>0) {
+            migrateDemoInventory();
+            return;
+        }
         if(password.length()<12) throw new IllegalStateException("Set MOBIGO_SEED_PASSWORD (12+ characters) before first run.");
-        account(1,"admin","Quản trị","ADMIN",null);
-        account(2,"shop","An Phát","SELLER","An Phát Mobile");
-        account(3,"store","Minh Khôi","SELLER","Minh Khôi Store");
-        account(4,"buyer","Ngọc Anh","BUYER",null);
+        account(1,"admin","Chủ cửa hàng","ADMIN");
+        account(4,"buyer","Ngọc Anh","BUYER");
         phone(1,"Apple","iPhone 17 Pro Max","6.9″ OLED · 120 Hz","Apple A19 Pro","48 + 48 + 48 MP",256,34990,37990,6000,"Cam vũ trụ","Bạc","Xanh đậm");
         phone(2,"Samsung","Samsung Galaxy S25 Ultra","6.9″ AMOLED · 120 Hz","Snapdragon 8 Elite","200 + 50 + 50 + 10 MP",256,25990,33990,3500,"Xám titan","Đen titan","Xanh titan");
         phone(3,"Apple","iPhone 17","6.3″ OLED · 120 Hz","Apple A19","48 + 48 MP",256,21990,24990,5500,"Tím oải hương","Trắng","Đen");
@@ -35,22 +36,41 @@ class Seed implements ApplicationRunner {
         phone(11,"Apple","iPhone 15","6.1″ OLED · 60 Hz","Apple A16 Bionic","48 + 12 MP",128,15490,19990,3000,"Hồng","Xanh","Đen");
         phone(12,"Samsung","Samsung Galaxy S25","6.2″ AMOLED · 120 Hz","Snapdragon 8 Elite","50 + 12 + 10 MP",256,16490,22990,3000,"Xanh mint","Xanh navy","Bạc");
     }
-    private void account(int id,String email,String name,String role,String shop) {
-        db.update("INSERT INTO accounts(id,email,name,role,shop,password_hash) VALUES(?,?,?,?,?,?)",
-            id,email+"@mobigo.vn",name,role,shop,Accounts.hash(password));
+    // Reuse one existing demo SKU per variant. Keep IDs referenced by old orders,
+    // never add the two sets of sample stock, and never overwrite an owner SKU.
+    void migrateDemoInventory() {
+        db.update("""
+            UPDATE offers target
+            JOIN (
+                SELECT o.id,ROW_NUMBER() OVER (
+                    PARTITION BY o.model,o.storage,o.color
+                    ORDER BY o.active DESC,(o.stock>0) DESC,o.price,o.id
+                ) AS preference
+                FROM offers o JOIN accounts a ON a.id=o.seller
+                WHERE a.role='SELLER' AND ((a.id=2 AND a.email='shop@mobigo.vn')
+                    OR (a.id=3 AND a.email='store@mobigo.vn'))
+            ) demo ON demo.id=target.id AND demo.preference=1
+            JOIN accounts owner ON owner.id=? AND owner.role='ADMIN'
+            LEFT JOIN offers existing ON existing.seller=owner.id AND existing.model=target.model
+                AND existing.storage=target.storage AND existing.color=target.color
+            SET target.seller=owner.id,target.version=target.version+1
+            WHERE existing.id IS NULL
+            """,Accounts.OWNER);
+    }
+    private void account(int id,String email,String name,String role) {
+        db.update("INSERT INTO accounts(id,email,name,role,password_hash) VALUES(?,?,?,?,?)",
+            id,email+"@mobigo.vn",name,role,Accounts.hash(password));
     }
     private void phone(int id,String brand,String name,String screen,String cpu,String camera,
             int base,int price,int original,int extra,String... colors) {
         db.update("INSERT INTO models VALUES(?,?,?,?,?,?,?,?,1)",
             id,brand,name,""+(id-1),screen,cpu,camera,brand.equals("Apple")?"iOS":"Android");
-        for(int seller=2;seller<=3;seller++) {
-            for(int level=0;level<=(extra==0?0:1);level++) {
-                for(int i=0;i<colors.length;i++){
-                    long markup=level*extra+(i*100L)+(seller==(id%2==1?2:3)?0:250);
-                    db.update("INSERT INTO offers(model,seller,color,storage,price,original,stock) VALUES(?,?,?,?,?,?,?)",
-                        id,seller,colors[i],base<<level,(price+markup)*1000,(original+markup)*1000,
-                        i==2 && level==1 ? 0 : 5+(id+seller+i)%12);
-                }
+        for(int level=0;level<=(extra==0?0:1);level++) {
+            for(int i=0;i<colors.length;i++){
+                long markup=level*extra+i*100L;
+                db.update("INSERT INTO offers(model,seller,color,storage,price,original,stock) VALUES(?,?,?,?,?,?,?)",
+                    id,Accounts.OWNER,colors[i],base<<level,(price+markup)*1000,(original+markup)*1000,
+                    i==2 && level==1 ? 0 : 5+(id+(id%2==1?2:3)+i)%12);
             }
         }
     }

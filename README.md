@@ -1,6 +1,6 @@
 # MobiGo
 
-Sàn điện thoại nhiều người bán bằng Spring Boot 4.2, Java 21, Spring JDBC, MySQL 8.4 và React 18. Giao diện tiếng Việt dùng esbuild và Lucide. Spring Boot phục vụ cả React và API cùng nguồn.
+Cửa hàng điện thoại do chủ cửa hàng trực tiếp quản lý, dùng Spring Boot 4.2, Java 21, Spring JDBC, MySQL 8.4 và React 18. Giao diện tiếng Việt dùng esbuild và Lucide. Spring Boot phục vụ cả React và API cùng nguồn.
 
 ## Bản thử nghiệm trên AWS
 
@@ -28,16 +28,14 @@ Mở [MobiGo trên máy](http://127.0.0.1:8080). Nếu trang đã chạy thì c�
 | Vai trò | Email mẫu | Nơi thao tác |
 | --- | --- | --- |
 | Khách hàng | buyer@mobigo.vn | Chọn điện thoại, đặt hàng, theo dõi đơn |
-| Người bán An Phát Mobile | shop@mobigo.vn | Tên tài khoản → Quản lý gian hàng, Đơn bán |
-| Người bán Minh Khôi Store | store@mobigo.vn | Xem riêng kho và đơn của Minh Khôi |
-| Quản trị | admin@mobigo.vn | Tên tài khoản → Quản trị sàn → Mẫu máy, Gian hàng |
+| Chủ cửa hàng | admin@mobigo.vn | Tên tài khoản → Quản lý cửa hàng → Kho hàng, Mẫu máy, Đơn bán |
 
-Mật khẩu ban đầu dùng chung của bốn tài khoản demo được tạo ngẫu nhiên cho máy này, nằm trong [tệp tài khoản cục bộ](.local/demo.txt) hoặc dòng `mobigo.seed-password` của `.local/settings.properties`. Sau khi đổi mật khẩu, giá trị ban đầu không còn hiệu lực cho tài khoản đó. Người dùng cũng có thể tự đăng ký. Mở các hồ sơ trình duyệt khác nhau để đăng nhập đồng thời.
+Mật khẩu ban đầu dùng chung của hai tài khoản demo được tạo ngẫu nhiên cho máy này, nằm trong [tệp tài khoản cục bộ](.local/demo.txt) hoặc dòng `mobigo.seed-password` của `.local/settings.properties`. Sau khi đổi mật khẩu, giá trị ban đầu không còn hiệu lực cho tài khoản đó. Người dùng cũng có thể tự đăng ký. Mở các hồ sơ trình duyệt khác nhau để đăng nhập đồng thời.
 
-1. Chọn iPhone 17 Pro Max của An Phát và Galaxy S25 Ultra của Minh Khôi. Thêm cả hai vào giỏ.
-2. Đăng nhập khi thanh toán. Dùng `MOBI200` và giao nhanh. Mỗi gian hàng đủ điều kiện giảm 200.000 đồng và thu 50.000 đồng phí giao. Kiểm tra hai số tiền COD trước khi đặt.
-3. Đăng nhập vào một gian hàng, vào **Đơn bán**, xác nhận, chuyển sang đang giao và xác nhận đã giao kèm thu COD. Khách có thể hủy đơn còn lại nếu chưa được xác nhận.
-4. Trở lại tài khoản khách, tải lại **Đơn hàng**, xem lịch sử, đánh giá hoặc yêu cầu trả hàng. Thử mở gian hàng từ menu tài khoản, duyệt bằng admin rồi đăng nhập lại hoặc tải lại trang của người bán.
+1. Chọn iPhone 17 Pro Max và Galaxy S25 Ultra, thêm cả hai vào giỏ.
+2. Đăng nhập khi thanh toán. Dùng `MOBI200` và giao nhanh. Kiểm tra một đơn có hai sản phẩm, một lần giảm 200.000 đồng và 50.000 đồng phí giao.
+3. Đăng nhập tài khoản chủ cửa hàng, vào **Đơn bán** để xác nhận, giao hàng và ghi nhận thu COD.
+4. Trở lại tài khoản khách để xem lịch sử, đánh giá hoặc yêu cầu trả hàng. Hãy dùng một đơn COD mới chưa xác nhận để thử hủy.
 
 Giá, màu, ảnh minh họa, thông số và chính sách là dữ liệu mẫu. Mật khẩu trong `.local` chỉ áp dụng trên máy cá nhân.
 
@@ -69,7 +67,7 @@ Lệnh đầu build giao diện và chạy các bài JUnit với Spring Boot và
 npm.cmd run test:browser
 ```
 
-Bộ thử trình duyệt dùng Chrome và Playwright Core. Máy hiện tại có sẵn gói trong `.local/package`. Trên máy mới, cài bằng `npm.cmd install --no-save playwright-core`. Hai bộ thử sử dụng schema `mobigo_test` riêng. Kịch bản trình duyệt tạo dữ liệu mẫu thực trong schema thử, gồm tài khoản, đơn, đánh giá và gian hàng. Không đặt biến môi trường chuyển nguồn dữ liệu thử sang cơ sở dữ liệu đang dùng.
+Bộ thử trình duyệt dùng Chrome và Playwright Core. Máy hiện tại có sẵn gói trong `.local/package`. Trên máy mới, cài bằng `npm.cmd install --no-save playwright-core`. Hai bộ thử sử dụng schema `mobigo_test` riêng. Kịch bản trình duyệt tạo dữ liệu mẫu thực trong schema thử, gồm tài khoản, đơn, đánh giá và phiên bản máy. Không đặt biến môi trường chuyển nguồn dữ liệu thử sang cơ sở dữ liệu đang dùng.
 
 ## Cấu trúc
 

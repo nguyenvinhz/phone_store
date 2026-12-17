@@ -58,11 +58,9 @@ else {
 
 Tài khoản thử nghiệm trên máy này
 Người mua             buyer@mobigo.vn
-An Phát Mobile        shop@mobigo.vn
-Minh Khôi Store       store@mobigo.vn
-Quản trị sàn          admin@mobigo.vn
+Chủ cửa hàng          admin@mobigo.vn
 
-Mật khẩu ban đầu dùng chung cho 4 tài khoản
+Mật khẩu ban đầu dùng chung cho 2 tài khoản
 ${pass}
 
 Chỉ sử dụng cục bộ. Không đưa tệp này lên Git hoặc dùng tài khoản mẫu cho hệ thống thật.

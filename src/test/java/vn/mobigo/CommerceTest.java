@@ -29,12 +29,13 @@ class CommerceTest {
     @Autowired Checkout checkout;
     @Autowired Orders orders;
     @Autowired Catalog catalog;
+    @Autowired Seed seed;
     @Autowired Accounts accounts;
     @Autowired Payments payments;
     @Autowired TransactionTemplate tx;
     @MockitoSpyBean PayGateway gateway;
     long first,second;
-    MockHttpSession buyer=session(4), seller=session(2), other=session(3);
+    MockHttpSession buyer=session(4), owner=session(1), other;
 
     static MockHttpSession session(long id) {
         var session=new MockHttpSession();
@@ -49,11 +50,13 @@ class CommerceTest {
     }
     @BeforeEach void setup(){
         assertEquals("mobigo_test",db.queryForObject("SELECT DATABASE()",String.class));
-        for(var session:List.of(buyer,seller,other)){
+        db.update("INSERT IGNORE INTO accounts(name,email,password_hash) SELECT 'Khách khác','other@fixture.test',password_hash FROM accounts WHERE id=4");
+        other=session(db.queryForObject("SELECT id FROM accounts WHERE email='other@fixture.test'",Long.class));
+        for(var session:List.of(buyer,owner,other)){
             session.setAttribute("loginVersion",loginVersion((Long)session.getAttribute("user")));
         }
-        first=offer(2,10000000,2);
-        second=offer(3,9000000,3);
+        first=offer(1,10000000,2);
+        second=offer(1,9000000,3);
     }
     String loginVersion(long id){
         return db.queryForObject("SELECT LEFT(password_hash,32) FROM accounts WHERE id=?",String.class,id);
@@ -82,21 +85,23 @@ class CommerceTest {
     }
     Checkout.Item item(){return new Checkout.Item(first,1,10000000);}
     String buy() throws Exception {return checkout.checkout(request("",item()),buyer).getFirst();}
-    void move(String code,String step){orders.transition(code,new Orders.Change(step,"Kiểm thử"),seller);}
+    void move(String code,String step){orders.transition(code,new Orders.Change(step,"Kiểm thử"),owner);}
     void deliver(String code){move(code,"CONFIRMED");move(code,"SHIPPING");move(code,"DELIVERED");}
 
-    @Test void splitAndPriceByShop() throws Exception {
+    @Test void oneOrderOneShippingFeeAndOneDiscount() throws Exception {
         var r=request("MOBI200",item(),new Checkout.Item(second,1,9000000));
         var quote=checkout.quote(r,buyer);
-        assertEquals(2,quote.size());
-        assertEquals(9850000,quote.getFirst().total());
-        assertEquals(9050000,quote.getLast().total());
+        assertEquals(1,quote.size());
+        assertEquals(18850000,quote.getFirst().total());
+        assertEquals(50000,quote.getFirst().shipping());
+        assertEquals(200000,quote.getFirst().discount());
+        assertEquals(2,quote.getFirst().lines().size());
         assertEquals(2,stock(first));
         var codes=checkout.checkout(r,buyer);
-        assertEquals(2,codes.size());
+        assertEquals(1,codes.size());
         assertEquals(1,stock(first));
         assertEquals(2,stock(second));
-        assertEquals(18900000,db.queryForObject("SELECT SUM(subtotal-discount+shipping) FROM orders WHERE token=?",Long.class,r.token().toString()));
+        assertEquals(18850000,db.queryForObject("SELECT SUM(subtotal-discount+shipping) FROM orders WHERE token=?",Long.class,r.token().toString()));
         assertEquals(codes,checkout.checkout(r,buyer));
         assertEquals(1,stock(first));
         var changed=new Checkout.Request(r.token(),r.recipient(),r.phone(),r.address(),"Sửa ghi chú","",true,r.items());
@@ -113,9 +118,8 @@ class CommerceTest {
         assertEquals(1,stock(first));
         assertEquals(2,stock(second));
     }
-    @Test void orderHistoryKeepsEachShopsItemsAndEventsSeparate() throws Exception {
-        var r=request("",item(),new Checkout.Item(second,1,9000000));
-        var codes=checkout.checkout(r,buyer);
+    @Test void separatePurchasesKeepTheirOwnHistory() throws Exception {
+        var codes=List.of(buy(),checkout.checkout(request("",new Checkout.Item(second,1,9000000)),buyer).getFirst());
         move(codes.getFirst(),"CONFIRMED");
         var rows=orders.list(false,buyer).stream().filter(row->codes.contains(row.get("code"))).toList();
         assertEquals(2,rows.size());
@@ -130,7 +134,8 @@ class CommerceTest {
             assertEquals(row.get("status"),((Map<?,?>)events.getLast()).get("status"));
             for(Object event:events)assertEquals(code,((Map<?,?>)event).get("code"));
         }
-        assertTrue(orders.list(true,seller).stream().noneMatch(row->codes.getLast().equals(row.get("code"))));
+        assertEquals(2,orders.list(true,owner).stream().filter(row->codes.contains(row.get("code"))).count());
+        assertThrows(Problem.class,()->orders.list(true,other));
     }
     long paymentCode(Checkout.Request r) {
         return db.queryForObject("SELECT order_code FROM payos_payments WHERE buyer=4 AND token=?",Long.class,r.token().toString());
@@ -149,7 +154,7 @@ class CommerceTest {
         return new tools.jackson.databind.ObjectMapper().writeValueAsString(
             Map.of("code","00","success",true,"desc","success","data",data,"signature",signature));
     }
-    @Test void prepaidSplitAndSignedWebhook() throws Exception {
+    @Test void prepaidCartAndSignedWebhook() throws Exception {
         var r=request("MOBI200",item(),new Checkout.Item(second,1,9000000));
         var codes=checkout.online(r,buyer);
         assertEquals(codes,checkout.online(r,buyer));
@@ -159,15 +164,15 @@ class CommerceTest {
         assertThrows(Problem.class,()->move(order,"CONFIRMED"));
         assertThrows(Problem.class,()->orders.transition(order,new Orders.Change("CANCELLED","Hủy thử"),buyer));
         assertThrows(org.springframework.dao.EmptyResultDataAccessException.class,()->payments.link(order,other));
-        doReturn(new PayGateway.Link("L1","https://pay.payos.vn/web/L1")).when(gateway).create(eq(id),eq(18900000L),anyLong());
+        doReturn(new PayGateway.Link("L1","https://pay.payos.vn/web/L1")).when(gateway).create(eq(id),eq(18850000L),anyLong());
         assertEquals(payments.link(order,buyer),payments.link(codes.getLast(),buyer));
-        verify(gateway,times(1)).create(eq(id),eq(18900000L),anyLong());
-        var signed=webhook(id,18900000,"L1");
+        verify(gateway,times(1)).create(eq(id),eq(18850000L),anyLong());
+        var signed=webhook(id,18850000,"L1");
         assertThrows(Problem.class,()->payments.webhook(signed.replace("sample","forged")));
         assertThrows(Problem.class,()->payments.webhook(webhook(id,1,"L1")));
-        assertThrows(Problem.class,()->payments.webhook(webhook(id,18900000,"wrong")));
+        assertThrows(Problem.class,()->payments.webhook(webhook(id,18850000,"wrong")));
         assertEquals(303,payments.back().getStatusCode().value());
-        assertEquals(2,db.queryForObject("SELECT COUNT(*) FROM orders WHERE token=? AND status='AWAITING_PAYMENT'",Integer.class,r.token().toString()));
+        assertEquals(1,db.queryForObject("SELECT COUNT(*) FROM orders WHERE token=? AND status='AWAITING_PAYMENT'",Integer.class,r.token().toString()));
         payments.webhook(signed);
         payments.webhook(signed);
         for(String c:codes)assertEquals(1,db.queryForObject("SELECT COUNT(*) FROM order_events WHERE code=? AND status='NEW'",Integer.class,c));
@@ -222,7 +227,7 @@ class CommerceTest {
     }
     @Test void validationAndOwnership() {
         assertThrows(Problem.class,()->checkout.quote(request("",item()),new MockHttpSession()));
-        assertThrows(Problem.class,()->checkout.quote(request("",item()),seller));
+        assertThrows(Problem.class,()->checkout.quote(request("",item()),owner));
         assertThrows(Problem.class,()->checkout.checkout(request("FAKE",item()),buyer));
         assertThrows(Problem.class,()->checkout.checkout(request("MOBI200",new Checkout.Item(second,1,9000000)),buyer));
         assertThrows(Problem.class,()->checkout.checkout(request("",item(),item()),buyer));
@@ -238,9 +243,9 @@ class CommerceTest {
         assertThrows(Problem.class,()->catalog.save(edit,other));
         assertThrows(Problem.class,()->catalog.save(edit,buyer));
         buy();
-        assertThrows(Problem.class,()->catalog.save(edit,seller));
+        assertThrows(Problem.class,()->catalog.save(edit,owner));
         assertEquals(1,stock(first));
-        catalog.save(new Catalog.Offer(first,1,"Xanh",256,10000000,10000000,1,false,1),seller);
+        catalog.save(new Catalog.Offer(first,1,"Xanh",256,10000000,10000000,1,false,1),owner);
         assertThrows(Problem.class,()->checkout.checkout(request("",item()),buyer));
     }
     @Test void cancellationRestocksOnceOnly() throws Exception {
@@ -270,7 +275,7 @@ class CommerceTest {
     Map<String,Object> orderRow(String code,boolean sales,MockHttpSession viewer) {
         return orders.list(sales,viewer).stream().filter(row->code.equals(row.get("code"))).findFirst().orElseThrow();
     }
-    @Test void failedPrepaidParcelNeedsOneExternalRefundWithoutRestockingTwice() throws Exception {
+    @Test void failedPrepaidOrderNeedsOneExternalRefundWithoutRestockingTwice() throws Exception {
         var admin=session(1);
         admin.setAttribute("loginVersion",loginVersion(1));
         var r=request("MOBI200",item(),new Checkout.Item(second,1,9000000));
@@ -278,7 +283,7 @@ class CommerceTest {
         var code=codes.getFirst();
         long id=paymentCode(r);
         db.update("UPDATE payos_payments SET link_id='TEST_FAILED_DELIVERY' WHERE order_code=?",id);
-        payments.webhook(webhook(id,18900000,"TEST_FAILED_DELIVERY"));
+        payments.webhook(webhook(id,18850000,"TEST_FAILED_DELIVERY"));
         move(code,"CONFIRMED");
         move(code,"SHIPPING");
         move(code,"UNDELIVERED");
@@ -286,21 +291,20 @@ class CommerceTest {
         assertEquals(2,stock(first));
         var summary=orderRow(code,true,admin);
         assertEquals(true,summary.get("canRecordRefund"));
-        assertEquals(9850000L,((Number)summary.get("total")).longValue());
+        assertEquals(18850000L,((Number)summary.get("total")).longValue());
         assertEquals(true,orderRow(code,false,buyer).get("refundDue"));
-        assertEquals(false,orderRow(code,true,seller).get("canRecordRefund"));
-        for(var viewer:List.of(buyer,seller,other))assertThrows(Problem.class,()->orders.transition(code,proof,viewer));
+        assertThrows(Problem.class,()->orderRow(code,true,other));
+        for(var viewer:List.of(buyer,other))assertThrows(Problem.class,()->orders.transition(code,proof,viewer));
         assertThrows(Problem.class,()->orders.transition(code,new Orders.Change("REFUNDED","chưa hoàn"),admin));
         orders.transition(code,proof,admin);
         assertThrows(Problem.class,()->orders.transition(code,proof,admin));
         assertThrows(Problem.class,()->orders.review(code,new Orders.Review(first,5,"Chưa nhận"),buyer));
         assertEquals(false,orderRow(code,false,buyer).get("refundDue"));
         assertEquals("REFUNDED",orderRow(code,false,buyer).get("status"));
-        assertEquals("NEW",orderRow(codes.getLast(),false,buyer).get("status"));
         assertEquals("PAID",orderRow(codes.getLast(),false,buyer).get("payment"));
         assertEquals(1,db.queryForObject("SELECT COUNT(*) FROM order_events WHERE code=? AND status='REFUNDED' AND actor=1 AND reason='RF-TEST-07'",Integer.class,code));
         assertEquals(2,stock(first));
-        assertEquals(2,stock(second));
+        assertEquals(3,stock(second));
     }
     @Test void returnAndReview() throws Exception {
         String code=buy();
@@ -321,20 +325,58 @@ class CommerceTest {
         db.update("UPDATE orders SET delivered=NOW()-INTERVAL 8 DAY WHERE code=?",code);
         assertThrows(Problem.class,()->orders.transition(code,new Orders.Change("RETURN_REQUESTED","Sai màu"),buyer));
     }
-    @Test void approvalIsAdminOnly(){
-        String name="shop"+UUID.randomUUID();
-        var request=new Accounts.Application(name);
-        accounts.apply(request,buyer);
-        var decision=new Accounts.Decision(true);
-        assertThrows(Problem.class,()->accounts.decide(4,decision,seller));
-        assertFalse(accounts.current(buyer).seller());
-        var admin=session(1);
-        admin.setAttribute("loginVersion",loginVersion(1));
-        accounts.decide(4,decision,admin);
-        assertTrue(accounts.current(buyer).seller());
-        assertEquals(name,accounts.current(buyer).shop());
+    @Test void onlyOwnerCanPublishAndForeignOffersAreNeverSold() throws Exception {
+        var sku=new Catalog.Offer(null,1,"Test "+UUID.randomUUID(),256,1000000,1200000,3,true,0);
+        assertThrows(Problem.class,()->catalog.save(sku,buyer));
+        assertThrows(Problem.class,()->catalog.inventory(other));
+        catalog.save(sku,owner);
+        assertEquals(1L,db.queryForObject("SELECT seller FROM offers WHERE color=?",Long.class,sku.color()));
+        long foreign=offer(accounts.current(other).id(),1000000,3);
+        assertThrows(Problem.class,()->checkout.checkout(request("",new Checkout.Item(foreign,1,1000000)),buyer));
+        assertEquals(3,stock(foreign));
+        var rows=catalog.catalog().get("offers");
+        assertTrue(rows.stream().noneMatch(row->row.containsKey("shop") || row.containsKey("seller") ||
+            ((Number)row.get("id")).longValue()==foreign));
     }
-
+    @Test void migrateOnlyOneDemoSkuAndNeverOverwriteTheOwnersChanges() {
+        for(int id=2;id<=3;id++){
+            db.update("INSERT IGNORE INTO accounts(id,name,email,password_hash,role) VALUES(?,?,?,?,?)",
+                id,"Legacy",id==2?"shop@mobigo.vn":"store@mobigo.vn","disabled","SELLER");
+        }
+        String color=UUID.randomUUID().toString();
+        for(int id=2;id<=3;id++)db.update("INSERT INTO offers(model,seller,color,storage,price,original,stock) VALUES(1,?,?,256,?,2000000,?)",
+            id,color,id*500000,id==2?0:7);
+        seed.migrateDemoInventory();
+        long sku=db.queryForObject("SELECT id FROM offers WHERE seller=1 AND color=?",Long.class,color);
+        assertEquals(7,stock(sku));
+        db.update("UPDATE offers SET stock=2,active=false WHERE id=?",sku);
+        seed.migrateDemoInventory();
+        assertEquals(2,stock(sku));
+        assertEquals(1,db.queryForObject("SELECT COUNT(*) FROM offers WHERE color=? AND seller=1 AND active=false",Integer.class,color));
+        assertEquals(2,db.queryForObject("SELECT COUNT(*) FROM offers WHERE color=?",Integer.class,color));
+    }
+    @Test void oldOrderSurvivesMigrationAndOnlyOwnerCanFulfillIt() throws Exception {
+        db.update("INSERT IGNORE INTO accounts(id,name,email,password_hash,role) VALUES(2,'Legacy','shop@mobigo.vn',?,'SELLER')",Accounts.hash("Legacy-123"));
+        String code=buy();
+        db.update("UPDATE offers SET seller=2 WHERE id=?",first);
+        db.update("UPDATE orders SET seller=2 WHERE code=?",code);
+        var previous=session(2);
+        previous.setAttribute("loginVersion",loginVersion(2));
+        seed.migrateDemoInventory();
+        assertThrows(Problem.class,()->orders.list(true,previous));
+        assertThrows(Problem.class,()->orders.transition(code,new Orders.Change("CONFIRMED",""),previous));
+        assertEquals("NEW",orderRow(code,false,buyer).get("status"));
+        assertEquals(1,((List<?>)orderRow(code,true,owner).get("items")).size());
+        move(code,"CONFIRMED");
+        assertEquals("CONFIRMED",orderRow(code,false,buyer).get("status"));
+        assertEquals(1,stock(first));
+    }
+    @Test void discountUsesTheWholeBasket() {
+        long third=offer(1,1000000,1);
+        var quote=checkout.quote(request("MOBI200",new Checkout.Item(third,1,1000000),new Checkout.Item(second,1,9000000)),buyer);
+        assertEquals(1,quote.size());
+        assertEquals(9850000,quote.getFirst().total());
+    }
     @Test @Transactional(propagation=Propagation.NOT_SUPPORTED)
     void concurrentRetryReadsCommittedOrderEvenWithAnOlderSnapshot() {
         var r=request("MOBI200",item(),new Checkout.Item(second,1,9000000));
@@ -346,13 +388,13 @@ class CommerceTest {
                 var firstRequest=pool.submit(()->checkout.checkout(r,buyer));
                 try {
                     var expected=firstRequest.get(10,TimeUnit.SECONDS);
-                    assertEquals(2,expected.size());
+                    assertEquals(1,expected.size());
                     assertEquals(expected,checkout.checkout(r,buyer));
                 } catch(Exception e) {throw new AssertionError(e);}
             });
             assertEquals(1,stock(first));
             assertEquals(2,stock(second));
-            assertEquals(2,db.queryForObject("SELECT COUNT(*) FROM orders WHERE token=?",Integer.class,token));
+            assertEquals(1,db.queryForObject("SELECT COUNT(*) FROM orders WHERE token=?",Integer.class,token));
         } finally {
             deleteCheckout(token);
             db.update("DELETE FROM offers WHERE id IN (?,?)",first,second);

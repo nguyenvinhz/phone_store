@@ -18,16 +18,16 @@ class Orders {
     @Transactional(readOnly=true)
     List<Map<String,Object>> list(@RequestParam(defaultValue="false") boolean sales,HttpSession session) {
         var user=accounts.current(session);
-        if(sales) allow(user.seller()||user.admin());
+        if(sales) allow(user.admin());
         var rows=db.queryForList("""
             SELECT t.code,t.recipient,t.phone,t.address,t.note,t.subtotal,t.shipping,t.discount,
-                t.subtotal+t.shipping-t.discount AS total,t.status,t.created,a.shop,
+                t.subtotal+t.shipping-t.discount AS total,t.status,t.created,
                 IFNULL(t.delivered>=NOW()-INTERVAL 7 DAY,0) AS returnable,t.delivered IS NOT NULL AS received,
                 COALESCE(p.state,'COD') AS payment,IF(?,NULL,p.amount) AS paymentTotal,t.buyer AS buyerId
-            FROM orders t JOIN accounts a ON a.id=t.seller
+            FROM orders t
             LEFT JOIN payos_payments p ON p.buyer=t.buyer AND p.token=t.token
-            WHERE (? OR t.seller=?) AND (? OR t.buyer=?) ORDER BY t.created DESC,t.code
-            """,sales,!sales||user.admin(),user.id(),sales,user.id());
+            WHERE (? OR t.buyer=?) ORDER BY t.created DESC,t.code
+            """,sales,sales,user.id());
         if(rows.isEmpty()) return rows;
         var codes=rows.stream().map(row->row.get("code")).toArray();
         String keys=String.join(",",Collections.nCopies(codes.length,"?"));
@@ -61,15 +61,15 @@ class Orders {
         "SHIPPING",Set.of("DELIVERED","UNDELIVERED"),
         "RETURN_REQUESTED",Set.of("REFUNDED","REJECTED"));
     record Change(String status,String reason) {}
-    record State(long buyer,long seller,String status,boolean withinWeek) {}
+    record State(long buyer,String status,boolean withinWeek) {}
     @PostMapping("/{code}")
     @Transactional
     void transition(@PathVariable String code,@RequestBody Change c,HttpSession session) {
         var u=accounts.current(session);
         var t=db.queryForObject("""
-            SELECT buyer,seller,status,delivered>=NOW()-INTERVAL 7 DAY FROM orders WHERE code=? FOR UPDATE
-            """,(rs,i)->new State(rs.getLong(1),rs.getLong(2),rs.getString(3),rs.getBoolean(4)),code);
-        boolean buyer=t.buyer==u.id(), staff=(t.seller==u.id()&&u.seller())||u.admin();
+            SELECT buyer,status,delivered>=NOW()-INTERVAL 7 DAY FROM orders WHERE code=? FOR UPDATE
+            """,(rs,i)->new State(rs.getLong(1),rs.getString(2),rs.getBoolean(3)),code);
+        boolean buyer=t.buyer==u.id(), staff=u.admin();
         allow(buyer||staff);
         String next=clean(c.status,2,30,"Trạng thái");
         boolean failedDeliveryRefund=next.equals("REFUNDED") && t.status.equals("UNDELIVERED");

@@ -42,9 +42,9 @@ function Header(){
         <b>{user.name}</b><small>{user.email}</small>
         <a href="#profile"><UserRound/>Tài khoản của tôi</a>
         <a href="#orders"><Package/>Đơn mua của tôi</a>
-        {['SELLER','ADMIN'].includes(user.role)?<>
-          <a href="#management"><Shop/>{user.role==='ADMIN'?'Quản trị sàn':'Quản lý gian hàng'}</a>
-          <a href="#sales"><Package/>Đơn bán</a></>:<button onClick={()=>setDialog('shop')}><Shop/>{user.role==='PENDING'?'Đang chờ duyệt':'Mở gian hàng'}</button>}
+        {user.role==='ADMIN'&&<>
+          <a href="#management"><Shop/>Quản lý cửa hàng</a>
+          <a href="#sales"><Package/>Đơn bán</a></>}
         <button onClick={logout}><LogOut/>Đăng xuất</button>
       </div>}
     </div></nav>
@@ -108,22 +108,11 @@ function Profile(){
       </form>
     </div></>
 }
-function InfoDialog({kind,close}){
-  const {user,signIn,notify}=useStore()
-  const [error,fail]=useState('')
-  if(kind==='shop')return <Modal title="Mở gian hàng" close={close}>
-    {user.role==='PENDING'?<p>Gian hàng {user.shop} đang chờ quản trị viên xét duyệt. Hãy tải lại trang để kiểm tra kết quả.</p>:
-      <form className="stack" onSubmit={async e=>{
-        e.preventDefault()
-        try{signIn(await api('shops',formData(e)));close();notify('Đã gửi yêu cầu mở gian hàng')}catch(e){fail(e.message)}
-      }}><p>Sau khi được duyệt, bạn có thể đăng bán các mẫu điện thoại trong danh mục và xử lý đơn của mình.</p>
-      <Field label="Tên gian hàng" name="shop" minLength="3" maxLength="80"/><Fail message={error}/>
-      <button className="primary">Gửi yêu cầu</button></form>}
-  </Modal>
+function InfoDialog({close}){
   return <Modal title="Hướng dẫn mua hàng" close={close}><div className="stack">
-    <b>Đặt hàng và thanh toán</b><p>Mỗi gian hàng giao một đơn riêng. Với COD, trả tiền khi nhận từng đơn. Khi có payOS, bạn có thể quét một mã QR cho cả giỏ hàng.</p>
-    <b>Vận chuyển</b><p>Tiêu chuẩn miễn phí, dự kiến 3–5 ngày. Giao nhanh 50.000₫ mỗi gian hàng, dự kiến 1–2 ngày.</p>
-    <b>Hủy đơn, đổi trả và bảo hành</b><p>Bạn có thể hủy đơn COD trước khi người bán xác nhận. Với payOS, hủy tại trang thanh toán trước khi chuyển tiền. Đơn đã trả tiền cần liên hệ gian hàng để đối soát. Trong 7 ngày sau khi nhận, vào Đơn hàng để yêu cầu trả hàng.</p>
+    <b>Đặt hàng và thanh toán</b><p>MobiGo bán và giao trực tiếp. Mỗi lần đặt tạo một đơn. Bạn có thể trả tiền khi nhận hàng hoặc quét mã QR qua payOS.</p>
+    <b>Vận chuyển</b><p>Tiêu chuẩn miễn phí, dự kiến 3–5 ngày. Giao nhanh 50.000₫ cho cả đơn, dự kiến 1–2 ngày.</p>
+    <b>Hủy đơn, đổi trả và bảo hành</b><p>Bạn có thể hủy đơn COD trước khi MobiGo xác nhận. Với payOS, hủy tại trang thanh toán trước khi chuyển tiền. Đơn đã trả tiền cần liên hệ MobiGo để đối soát. Trong 7 ngày sau khi nhận, vào Đơn hàng để yêu cầu trả hàng.</p>
     <b>Về bản chạy thử</b><p>Giá và tồn kho để minh họa. Không giao hàng thật. Vui lòng dùng thông tin giả. QR payOS có thể nhận tiền thật, không chuyển tiền khi dùng thử.</p>
   </div></Modal>
 }
@@ -185,7 +174,7 @@ function App(){
     else setCompare([...compare,id])
   }
   function add(o,qty=1,buy=false){
-    if(o.seller===user?.id)return notify('Hãy chọn gian hàng khác để mua.')
+    if(user?.role==='ADMIN')return notify('Vui lòng dùng tài khoản khách hàng để mua sản phẩm.')
     if(buy){go('buy/'+o.id+'/'+qty);return}
     let current=cart.find(x=>x.id===o.id),next=(current?.qty||0)+qty
     if(next>Math.min(o.stock,10))return notify('Vượt số lượng có thể mua. Vui lòng kiểm tra giỏ hàng.')
@@ -201,7 +190,7 @@ function App(){
   }).filter(m=>m.best)
   const model=models.find(m=>m.id===+id)
   const required=!user&&['profile','checkout','buy','orders','management','sales','success'].includes(route)
-  const staff=['ADMIN','SELLER'].includes(user?.role)
+  const staff=user?.role==='ADMIN'
   let content
   switch(route){
     case 'home': content=<Home key={reset}/>;break
@@ -227,7 +216,7 @@ function App(){
       <small>© 2026 MobiGo · Bản thử nghiệm</small>
     </div></footer>
     {(auth||required)&&<Auth required={required}/>}
-    {dialog&&<InfoDialog kind={dialog} close={()=>setDialog('')}/>}
+    {dialog&&<InfoDialog close={()=>setDialog('')}/>}
     {toast&&<div className="toast row" role="status"><CheckCircle2 size={18}/>{toast}</div>}
   </Store.Provider>
 }

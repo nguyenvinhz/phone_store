@@ -16,31 +16,31 @@ class Catalog {
 
     @GetMapping("/catalog")
     @Transactional(readOnly=true)
-    Map<String,Object> catalog() {
+    Map<String,List<Map<String,Object>>> catalog() {
         return Map.of("models",db.queryForList("""
             SELECT id,brand,name,image,screen,cpu,camera,system_name AS os FROM models
             WHERE active=1 ORDER BY id
             """),
             "offers",db.queryForList("""
-            SELECT o.id,model,seller,shop,color,storage,price,original,stock FROM offers o
-            JOIN models m ON m.id=o.model JOIN accounts a ON a.id=o.seller
-            WHERE o.active AND m.active ORDER BY price,o.id
-            """),
+            SELECT o.id,model,color,storage,price,original,stock FROM offers o
+            JOIN models m ON m.id=o.model
+            WHERE o.seller=? AND o.active AND m.active ORDER BY price,o.id
+            """,Accounts.OWNER),
             "reviews",db.queryForList("""
-            SELECT o.model,a.name,r.rating,r.body,s.shop FROM reviews r
+            SELECT o.model,a.name,r.rating,r.body FROM reviews r
             JOIN orders t ON r.code=t.code JOIN accounts a ON a.id=t.buyer
-            JOIN offers o ON o.id=r.offer JOIN accounts s ON s.id=o.seller ORDER BY r.created DESC
+            JOIN offers o ON o.id=r.offer JOIN models m ON m.id=o.model
+            WHERE m.active AND t.delivered IS NOT NULL ORDER BY r.created DESC
             """));
     }
     @GetMapping("/inventory")
     Object inventory(HttpSession session) {
-        var u=accounts.current(session);
-        allow(u.seller()||u.admin());
+        allow(accounts.current(session).admin());
         return Map.of("models",db.queryForList("SELECT id,name,brand,active FROM models ORDER BY id"),
             "offers",db.queryForList("""
-                SELECT o.*,m.name,a.shop FROM offers o JOIN models m ON m.id=o.model
-                JOIN accounts a ON a.id=o.seller WHERE ? OR o.seller=? ORDER BY o.id DESC
-                """,u.admin(),u.id()));
+                SELECT o.id,o.model,o.color,o.storage,o.price,o.original,o.stock,o.active,o.version,m.name
+                FROM offers o JOIN models m ON m.id=o.model WHERE o.seller=? ORDER BY o.id DESC
+                """,Accounts.OWNER));
     }
     record Model(String brand,String name,String image,String screen,String cpu,String camera,String os) {}
     @PostMapping("/models")
@@ -62,12 +62,11 @@ class Catalog {
     @PostMapping("/inventory")
     void save(@RequestBody Offer o,HttpSession session) {
         var u=accounts.current(session);
-        allow(u.seller()||u.admin());
+        allow(u.admin());
         check(o.price>=100000 && o.price<=o.original && o.original<=500000000,
                 "Giá từ 100.000 đến 500 triệu đồng và không vượt giá niêm yết.");
         check(o.stock>=0 && o.stock<=100000,"Tồn kho phải từ 0 đến 100.000.");
         if(o.id==null) {
-            allow(u.seller());
             check(Set.of(64,128,256,512,1024,2048).contains(o.storage),"Dung lượng không hợp lệ.");
             check(db.update("""
                 INSERT INTO offers(model,seller,color,storage,price,original,stock,active)
@@ -77,8 +76,8 @@ class Catalog {
         } else {
             int n=db.update("""
                 UPDATE offers SET price=?,original=?,stock=?,active=?,version=version+1
-                WHERE id=? AND (seller=? OR ?) AND version=?
-                """,o.price,o.original,o.stock,o.active,o.id,u.id(),u.admin(),o.version);
+                WHERE id=? AND seller=? AND version=?
+                """,o.price,o.original,o.stock,o.active,o.id,u.id(),o.version);
             if(n==0) throw new Problem(409,"Phiên bản không hợp lệ hoặc tồn kho vừa thay đổi. Hãy tải lại kho.");
         }
     }

@@ -163,14 +163,11 @@ del{font-size:14px;color:#858b95}
 .comparison h3{margin-bottom:12px}
 .comparison .primary{margin-top:14px;width:100%}
 .comparison .icon{float:right}
-.stack h3+.choices,.shops{margin-top:12px;gap:8px}
+.stack h3+.choices{margin-top:12px;gap:8px}
 .product{display:grid;grid-template-columns:1fr 1.1fr;gap:20px;align-items:stretch}
 .product .prices b{font-size:28px}
 .visual{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px}
 .visual .phone{width:min(86%,390px)}
-.shops{display:grid}
-.shops .choice{justify-content:start;white-space:normal;text-align:left;min-height:45px}
-.shops b{margin-left:auto}
 .terms{font-size:13px;color:var(--gray);gap:7px;flex-wrap:wrap}
 .qty{display:inline-flex;align-items:center;border:1px solid var(--border);border-radius:10px}
 .qty b{min-width:24px;text-align:center;font-size:14px}

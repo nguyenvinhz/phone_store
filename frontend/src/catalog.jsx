@@ -1,5 +1,5 @@
 import {useState} from 'react'
-import {ArrowRight,ArrowUpDown,ChevronDown,ChevronLeft,ChevronRight,LayoutGrid,SlidersHorizontal,Heart,ShoppingCart,ArrowLeftRight,Store,Truck,ShieldCheck,Star,Check,X,Plus,Minus} from 'lucide-react'
+import {ArrowRight,ArrowUpDown,ChevronDown,ChevronLeft,ChevronRight,LayoutGrid,SlidersHorizontal,Heart,ShoppingCart,ArrowLeftRight,Truck,ShieldCheck,Star,Check,X,Plus,Minus} from 'lucide-react'
 import {useStore,money,size,unique,normalize,go,sum,Price,Phone,Like,CheckOption,Modal,Empty,Heading,Discount} from './ui'
 
 function Apple(){
@@ -33,7 +33,7 @@ function Hero(){
 
 const bands=['Mọi mức giá','Dưới 10 triệu','10 – 20 triệu','20 – 30 triệu','Từ 30 triệu']
 const ranges=[[0,Infinity],[0,10],[10,20],[20,30],[30,Infinity]]
-const defaults={brand:'',price:0,storage:0,os:'',shop:'',stock:false}
+const defaults={brand:'',price:0,storage:0,os:'',stock:false}
 function Filters({filters,apply,close,models,all}){
   const [f,set]=useState(filters)
   const opts=(key,label,values,format=x=>x)=><div><h3>{label}</h3><div className="choices">
@@ -44,7 +44,6 @@ function Filters({filters,apply,close,models,all}){
     {opts('price','Mức giá',[1,2,3,4],x=>bands[x])}
     {opts('storage','Dung lượng',unique(all.flatMap(m=>m.offers.map(o=>o.storage))).sort((a,b)=>a-b),size)}
     {opts('os','Hệ điều hành',unique(all.map(m=>m.os)))}
-    {opts('shop','Gian hàng',unique(all.flatMap(m=>m.offers.map(o=>o.shop))))}
     <label className="row"><input type="checkbox" checked={f.stock} onChange={e=>set({...f,stock:e.target.checked})}/> Chỉ hiện máy còn hàng</label>
     <div className="row actions"><button className="outline" onClick={()=>set(defaults)}>Đặt lại</button>
       <button className="primary" onClick={()=>{apply(f);close()}}>Xem {filterProducts(models,f).length} sản phẩm</button></div>
@@ -53,7 +52,7 @@ function Filters({filters,apply,close,models,all}){
 function filterProducts(models,f){
   const [min,max]=ranges[f.price]
   return models.filter(m=>(!f.brand||f.brand===m.brand)&&(!f.os||f.os===m.os)).flatMap(m=>{
-    let offers=m.offers.filter(o=>(!f.shop||f.shop===o.shop)&&(!f.storage||o.storage===f.storage)&&
+    let offers=m.offers.filter(o=>(!f.storage||o.storage===f.storage)&&
       (!f.stock||o.stock>0)&&o.price>=min*1e6&&o.price<max*1e6)
     if(!offers.length)return []
     return [{...m,best:offers.find(o=>o.stock)||offers[0]}]
@@ -76,7 +75,7 @@ function Grid({items}){
         <h3>{m.name}</h3>
         <div className="specs"><span>{size(o.storage)}</span><span>{m.screen.split(' ')[0]}</span>{m.reviews.length>0&&<span><Star size={13} fill="#ffac18" stroke="none"/>{(sum(m.reviews,r=>r.rating)/m.reviews.length).toFixed(1)}</span>}</div>
         <Price offer={o}/>
-        <div className="muted variant">{o.stock?o.color+' · '+o.shop:'Tạm hết hàng'}</div>
+        <div className="muted variant">{o.stock?o.color+' · Còn hàng':'Tạm hết hàng'}</div>
       </a>
       <div className="row between cardfoot"><CompareButton id={m.id}/><button className="quick" disabled={!o.stock} aria-label={'Thêm '+m.name+' vào giỏ'} onClick={()=>add(o)}><ShoppingCart size={18}/></button></div>
     </article>
@@ -116,7 +115,7 @@ export function Home(){
         </label>
       </div>
     </div>
-    {count>0&&<div className="choices applied">{[f.os,f.shop,f.storage&&size(f.storage),f.price&&bands[f.price],f.stock&&'Còn hàng'].filter(Boolean).map(x=><span className="badge" key={x}>{x}</span>)}<button className="link" onClick={()=>set(defaults)}>Xóa bộ lọc</button></div>}
+    {count>0&&<div className="choices applied">{[f.os,f.storage&&size(f.storage),f.price&&bands[f.price],f.stock&&'Còn hàng'].filter(Boolean).map(x=><span className="badge" key={x}>{x}</span>)}<button className="link" onClick={()=>set(defaults)}>Xóa bộ lọc</button></div>}
     {results.length?<Grid items={results}/>:<Empty title="Không tìm thấy điện thoại" text="Thử thay đổi từ khóa hoặc bộ lọc." action={home} label="Xem tất cả"/>}
     {modal&&<Filters filters={f} models={matched} all={models} apply={set} close={()=>show(false)}/>}
     <CompareBar/>
@@ -153,7 +152,7 @@ export function Product({model:m,offerId}){
     let choices=m.offers.filter(x=>x[key]===value)
     const other=key==='color'?'storage':'color'
     if(choices.some(x=>x[other]===o[other]))choices=choices.filter(x=>x[other]===o[other])
-    const chosen=choices.find(x=>x.seller===o.seller&&x.stock)||choices.find(x=>x.stock)||choices[0]
+    const chosen=choices.find(x=>x.stock)||choices[0]
     set(chosen.id);setQty(1)
   }
   return <><Heading title={m.name}/><div className="product">
@@ -164,8 +163,6 @@ export function Product({model:m,offerId}){
       <div><h3>Dung lượng</h3><div className="choices">{unique(m.offers.map(x=>x.storage)).sort((a,b)=>a-b).map(s=><CheckOption key={s} active={s===o.storage} onClick={()=>select('storage',s)}>{size(s)}</CheckOption>)}</div></div>
       <div><h3>Màu sắc</h3><div className="choices">{unique(m.offers.filter(x=>x.storage===o.storage).map(x=>x.color)).map(c=>
         <CheckOption key={c} active={c===o.color} onClick={()=>select('color',c)}>{c}</CheckOption>)}</div></div>
-      <div><h3>Chọn gian hàng</h3><div className="shops">{m.offers.filter(x=>x.storage===o.storage&&x.color===o.color).map(x=>
-        <CheckOption key={x.id} active={x.id===o.id} onClick={()=>{set(x.id);setQty(1)}}><Store size={16}/>{x.shop}<b>{x.stock?money(x.price):'Hết hàng'}</b></CheckOption>)}</div></div>
       <div className="row"><Quantity value={qty} onChange={setQty} max={o.stock}/><small>Còn {o.stock} máy</small></div>
       <div className="row actions"><button className="outline" disabled={!o.stock} onClick={()=>add(o,qty)}><ShoppingCart size={18}/>Thêm vào giỏ</button>
         <button className="primary" disabled={!o.stock} onClick={()=>add(o,qty,true)}>Mua ngay</button></div>
@@ -174,6 +171,6 @@ export function Product({model:m,offerId}){
     <div className="box"><h2>Thông số kỹ thuật</h2><Specs m={m}/></div>
     <div className="box stack"><h2>Đánh giá ({m.reviews.length})</h2>
       {!m.reviews.length&&<p>Chưa có đánh giá từ người mua.</p>}
-      {m.reviews.map((r,i)=><div key={i}><b>{r.name} · {'★'.repeat(r.rating)}</b><p>{r.body}</p><small>Đã mua tại {r.shop}</small></div>)}
+      {m.reviews.map((r,i)=><div key={i}><b>{r.name} · {'★'.repeat(r.rating)}</b><p>{r.body}</p><small>Đã mua tại MobiGo</small></div>)}
     </div></div><CompareBar/></>
 }

@@ -15,13 +15,11 @@ import static vn.mobigo.Problem.*;
 class Accounts {
     private final JdbcTemplate db;
     Accounts(JdbcTemplate db) { this.db=db; }
-    record User(long id, String name, String email, String role, String shop) {
-        boolean admin() {return role.equals("ADMIN");}
-        boolean seller() {return role.equals("SELLER");}
+    static final long OWNER=1;
+    record User(long id, String name, String email, String role) {
+        boolean admin() {return id==OWNER && role.equals("ADMIN");}
     }
     record Credentials(String name,String email,String password) {}
-    record Application(String shop) {}
-    record Decision(boolean approve) {}
     record Delivery(String recipient,String phone,String address) {}
     record Password(String currentPassword,String newPassword) {}
 
@@ -43,11 +41,14 @@ class Accounts {
     User current(HttpSession s) {
         Long id=(Long)s.getAttribute("user");
         if(id==null) throw new Problem(401,"Vui lòng đăng nhập để tiếp tục.");
-        return db.queryForObject("SELECT id,name,email,role,shop,password_hash FROM accounts WHERE id=?",
+        return db.queryForObject("SELECT id,name,email,role,password_hash FROM accounts WHERE id=?",
             (r,i)->{
-                if(!r.getString(6).substring(0,32).equals(s.getAttribute("loginVersion")))
+                if((id==2 || id==3) && "SELLER".equals(r.getString(4)))
+                    throw new Problem(401,"Tài khoản bán hàng mẫu đã ngừng hoạt động.");
+                if(!r.getString(5).substring(0,32).equals(s.getAttribute("loginVersion")))
                     throw new Problem(401,"Phiên đăng nhập đã hết hạn.");
-                return new User(r.getLong(1),r.getString(2),r.getString(3),r.getString(4),r.getString(5));
+                String role=id==OWNER && "ADMIN".equals(r.getString(4))?"ADMIN":"BUYER";
+                return new User(r.getLong(1),r.getString(2),r.getString(3),role);
             },id);
     }
     @GetMapping("/me")
@@ -116,29 +117,11 @@ class Accounts {
     }
     @PostMapping("/login")
     User login(@RequestBody Credentials c,HttpServletRequest req) {
-        var rows=db.queryForList("SELECT id,password_hash FROM accounts WHERE email=?",email(c));
+        var rows=db.queryForList("SELECT id,password_hash FROM accounts WHERE email=? AND NOT (id IN (2,3) AND role='SELLER')",email(c));
         if(rows.isEmpty() || !matches(c.password,(String)rows.getFirst().get("password_hash")))
             throw new Problem(401,"Email hoặc mật khẩu chưa đúng.");
         return signIn(req,(Long)rows.getFirst().get("id"),(String)rows.getFirst().get("password_hash"));
     }
     @PostMapping("/logout")
     void logout(HttpSession s) {s.invalidate();}
-    @PostMapping("/shops")
-    User apply(@RequestBody Application a,HttpSession s) {
-        var u=current(s);
-        allow(db.update("UPDATE accounts SET shop=?,role='PENDING' WHERE id=? AND role='BUYER'",
-                clean(a.shop,3,80,"Tên gian hàng"),u.id)==1);
-        return current(s);
-    }
-    @GetMapping("/shops")
-    Object pending(HttpSession s) {
-        allow(current(s).admin());
-        return db.queryForList("SELECT id,name,email,shop,role FROM accounts WHERE role IN ('PENDING','SELLER') ORDER BY id DESC");
-    }
-    @PostMapping("/shops/{id}")
-    void decide(@PathVariable long id,@RequestBody Decision d,HttpSession s) {
-        allow(current(s).admin());
-        check(db.update("UPDATE accounts SET role=?,shop=IF(?,shop,NULL) WHERE id=? AND role='PENDING'",
-            d.approve?"SELLER":"BUYER",d.approve,id)==1,"Yêu cầu đã được xử lý.");
-    }
 }
