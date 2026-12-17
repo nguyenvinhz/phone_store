@@ -12,6 +12,7 @@ import org.springframework.mock.web.MockHttpServletRequest;
 import org.springframework.mock.web.MockHttpServletResponse;
 import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
 import org.springframework.transaction.annotation.*;
+import org.springframework.transaction.support.TransactionTemplate;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.*;
 import vn.payos.model.v2.paymentRequests.PaymentLinkStatus;
@@ -30,6 +31,7 @@ class CommerceTest {
     @Autowired Catalog catalog;
     @Autowired Accounts accounts;
     @Autowired Payments payments;
+    @Autowired TransactionTemplate tx;
     @MockitoSpyBean PayGateway gateway;
     long first,second;
     MockHttpSession buyer=session(4), seller=session(2), other=session(3);
@@ -99,6 +101,36 @@ class CommerceTest {
         assertEquals(1,stock(first));
         var changed=new Checkout.Request(r.token(),r.recipient(),r.phone(),r.address(),"Sửa ghi chú","",true,r.items());
         assertThrows(Problem.class,()->checkout.checkout(changed,buyer));
+    }
+    @Test void recoveredReceiptIsPrivateAndCannotReorder() throws Exception {
+        var r=request("",item(),new Checkout.Item(second,1,9000000));
+        assertTrue(checkout.receipt(r.token(),buyer).isEmpty());
+        var codes=checkout.checkout(r,buyer);
+        assertThrows(Problem.class,()->checkout.receipt(r.token(),new MockHttpSession()));
+        assertTrue(checkout.receipt(r.token(),other).isEmpty());
+        assertTrue(checkout.receipt(UUID.randomUUID(),buyer).isEmpty());
+        assertEquals(codes,checkout.receipt(r.token(),buyer));
+        assertEquals(1,stock(first));
+        assertEquals(2,stock(second));
+    }
+    @Test void orderHistoryKeepsEachShopsItemsAndEventsSeparate() throws Exception {
+        var r=request("",item(),new Checkout.Item(second,1,9000000));
+        var codes=checkout.checkout(r,buyer);
+        move(codes.getFirst(),"CONFIRMED");
+        var rows=orders.list(false,buyer).stream().filter(row->codes.contains(row.get("code"))).toList();
+        assertEquals(2,rows.size());
+        for(var row:rows) {
+            var code=row.get("code");
+            var items=(List<?>)row.get("items");
+            var events=(List<?>)row.get("events");
+            assertEquals(1,items.size());
+            assertEquals(code,((Map<?,?>)items.getFirst()).get("code"));
+            assertEquals(codes.getFirst().equals(code)?2:1,events.size());
+            assertEquals("NEW",((Map<?,?>)events.getFirst()).get("status"));
+            assertEquals(row.get("status"),((Map<?,?>)events.getLast()).get("status"));
+            for(Object event:events)assertEquals(code,((Map<?,?>)event).get("code"));
+        }
+        assertTrue(orders.list(true,seller).stream().noneMatch(row->codes.getLast().equals(row.get("code"))));
     }
     long paymentCode(Checkout.Request r) {
         return db.queryForObject("SELECT order_code FROM payos_payments WHERE buyer=4 AND token=?",Long.class,r.token().toString());
@@ -265,6 +297,35 @@ class CommerceTest {
     }
 
     @Test @Transactional(propagation=Propagation.NOT_SUPPORTED)
+    void concurrentRetryReadsCommittedOrderEvenWithAnOlderSnapshot() {
+        var r=request("MOBI200",item(),new Checkout.Item(second,1,9000000));
+        String token=r.token().toString();
+        try(var pool=Executors.newVirtualThreadPerTaskExecutor()) {
+            tx.executeWithoutResult(ignored->{
+                // Start the retry's InnoDB snapshot before the original request commits.
+                accounts.current(buyer);
+                var firstRequest=pool.submit(()->checkout.checkout(r,buyer));
+                try {
+                    var expected=firstRequest.get(10,TimeUnit.SECONDS);
+                    assertEquals(2,expected.size());
+                    assertEquals(expected,checkout.checkout(r,buyer));
+                } catch(Exception e) {throw new AssertionError(e);}
+            });
+            assertEquals(1,stock(first));
+            assertEquals(2,stock(second));
+            assertEquals(2,db.queryForObject("SELECT COUNT(*) FROM orders WHERE token=?",Integer.class,token));
+        } finally {
+            deleteCheckout(token);
+            db.update("DELETE FROM offers WHERE id IN (?,?)",first,second);
+        }
+    }
+    void deleteCheckout(String token){
+        db.update("DELETE e FROM order_events e JOIN orders t ON t.code=e.code WHERE t.token=?",token);
+        db.update("DELETE l FROM order_lines l JOIN orders t ON t.code=l.code WHERE t.token=?",token);
+        db.update("DELETE FROM orders WHERE token=?",token);
+        db.update("DELETE FROM checkouts WHERE token=?",token);
+    }
+    @Test @Transactional(propagation=Propagation.NOT_SUPPORTED)
     void lastDeviceRace() throws Exception {
         // Separate transactions must commit to make MySQL locks visible to both threads.
         db.update("UPDATE offers SET stock=1 WHERE id=?",first);
@@ -278,13 +339,7 @@ class CommerceTest {
             assertEquals(0,stock(first));
             assertEquals(1,db.queryForObject("SELECT COUNT(*) FROM order_lines WHERE offer=?",Integer.class,first));
         } finally {
-            for(var r:List.of(left,right)){
-                String token=r.token().toString();
-                db.update("DELETE e FROM order_events e JOIN orders t ON t.code=e.code WHERE t.token=?",token);
-                db.update("DELETE l FROM order_lines l JOIN orders t ON t.code=l.code WHERE t.token=?",token);
-                db.update("DELETE FROM orders WHERE token=?",token);
-                db.update("DELETE FROM checkouts WHERE token=?",token);
-            }
+            for(var r:List.of(left,right))deleteCheckout(r.token().toString());
             db.update("DELETE FROM offers WHERE id IN (?,?)",first,second);
         }
     }

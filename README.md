@@ -63,7 +63,7 @@ npm.cmd test
 npm.cmd run test:server
 ```
 
-Lệnh đầu build giao diện và chạy 15 bài JUnit với Spring Boot và MySQL, bao gồm kiểm tra chữ ký và đối soát payOS bằng dữ liệu giả. Lệnh thứ hai mở máy chủ thử tại cổng 8091. Khi máy chủ đã sẵn sàng, mở terminal khác và chạy lệnh dưới đây.
+Lệnh đầu build giao diện và chạy các bài JUnit với Spring Boot và MySQL, bao gồm kiểm tra chữ ký và đối soát payOS bằng dữ liệu giả. Lệnh thứ hai mở máy chủ thử tại cổng 8091. Khi máy chủ đã sẵn sàng, mở terminal khác và chạy lệnh dưới đây.
 
 ```powershell
 npm.cmd run test:browser

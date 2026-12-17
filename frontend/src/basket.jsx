@@ -1,6 +1,6 @@
 import {useState,useEffect,useRef} from 'react'
 import {Store,Trash2,ArrowRight,Truck,CheckCircle2,TicketPercent,Banknote} from 'lucide-react'
-import {useStore,api,money,go,sum,size,unique,Phone,Heading,Empty,Field,Fail,Busy,formData,useQuery,DeliveryFields} from './ui'
+import {useStore,api,money,go,sum,size,unique,Phone,Heading,Empty,Field,Fail,Busy,formData,useQuery,DeliveryFields,getLocal} from './ui'
 import {Quantity} from './catalog'
 
 function useLines(direct){
@@ -43,6 +43,14 @@ export function Cart(){
     </div></div>}
   </>
 }
+const cartKey=lines=>JSON.stringify(lines.map(({id,qty})=>[id,qty]))
+function pendingCheckout(key){
+  try{
+    const saved=JSON.parse(sessionStorage.getItem(key))
+    if(/^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/.test(saved?.token))return saved
+  }catch{}
+  return null
+}
 export function Checkout({direct}){
   const {user,changeCart,notify,refresh}=useStore()
   const lines=useLines(direct)
@@ -53,27 +61,54 @@ export function Checkout({direct}){
   const back=direct?(product?'phone/'+product.model+'/'+direct.id:'home'):'cart'
   const [coupon,apply]=useState(''),[code,type]=useState(''),[express,toggle]=useState(false)
   const [quote,setQuote]=useState(null),[error,fail]=useState(''),[busy,setBusy]=useState(false)
-  const [token]=useState(()=>crypto.randomUUID())
+  const pendingKey='mg-pending-'+user.id
+  const [pending,setPending]=useState(()=>pendingCheckout(pendingKey))
+  const [token]=useState(()=>pending?.token||crypto.randomUUID())
+  const [retry,setRetry]=useState(0),[unverified,setUnverified]=useState(false)
   const lock=useRef(false)
+  function clearPurchasedCart(snapshot){
+    if(snapshot && cartKey(getLocal('cart'+user.id))===snapshot)changeCart([])
+  }
+  useEffect(()=>{
+    if(!pending)return
+    let active=true
+    setUnverified(false)
+    api('checkouts/'+pending.token).then(codes=>{
+      if(!active)return
+      if(!Array.isArray(codes))throw new Error()
+      sessionStorage.removeItem(pendingKey)
+      if(!codes.length){setPending(null);return}
+      clearPurchasedCart(pending.cart)
+      location.replace('#orders')
+      notify('Đã tìm thấy đơn hàng vừa đặt. Bạn không cần đặt lại.')
+      refresh()
+    }).catch(()=>{if(active)setUnverified(true)})
+    return ()=>{active=false}
+  },[pending,retry])
   const items=lines.map(l=>({offer:l.id,qty:l.qty,price:l.offer?.price||0}))
   const request={items,coupon,express}
   const fingerprint=JSON.stringify(request)
   useEffect(()=>{
-    if(!items.length)return
+    if(!items.length||pending)return
     let active=true
     fail('');setQuote(null)
     api('quote',request).then(result=>{if(active)setQuote({result,fingerprint})}).catch(e=>{if(active)fail(e.message)})
     return ()=>{active=false}
-  },[fingerprint])
+  },[fingerprint,pending])
   const parcels=quote?.fingerprint===fingerprint?quote.result:null
   async function place(e){
     e.preventDefault()
-    if(lock.current||!parcels)return
+    if(lock.current||!parcels||pending)return
     const data=formData(e)
+    const attempt={token,cart:direct?null:cartKey(lines)}
     lock.current=true;setBusy(true);fail('')
     try{
+      // Persist only the retry ID and product quantities, never the delivery form.
+      sessionStorage.setItem(pendingKey,JSON.stringify(attempt))
       const result=await api(online?'checkout/payos':'checkout',{...request,token,...data,phone:data.phone.trim()})
-      if(!direct)changeCart([])
+      if(!Array.isArray(result)||!result.length)throw new Error()
+      sessionStorage.removeItem(pendingKey)
+      clearPurchasedCart(attempt.cart)
       if(online){
         try{
           const {url}=await api('payos/'+result[0]+'/link',{})
@@ -88,11 +123,24 @@ export function Checkout({direct}){
       location.replace('#success/'+result.join(','))
       refresh()
     }catch(err){
+      if(!err.status||err.status>=500){
+        fail('Chưa nhận được phản hồi đặt hàng. Hãy kiểm tra đơn trước khi đặt lại.')
+        setPending(attempt)
+        return
+      }
+      sessionStorage.removeItem(pendingKey)
       if(err.status===401){notify(err.message);location.reload();return}
       fail(err.message)
       if(err.status===409)setQuote(null)
     }finally{lock.current=false;setBusy(false)}
   }
+  if(pending)return <div className="box empty">
+    {unverified?<><h2>Chưa thể kiểm tra đơn vừa gửi</h2>
+      <p>Hãy kết nối lại mạng để kiểm tra trước khi đặt thêm đơn.</p>
+      <button className="primary" onClick={()=>setRetry(n=>n+1)}>Kiểm tra lại</button></>:
+      <p role="status">Đang kiểm tra đơn vừa gửi…</p>}
+    <a className="link" href="#orders">Xem đơn hàng của tôi</a>
+  </div>
   if(!lines.length)return <Empty title="Giỏ hàng trống"/>
   return <><Heading title="Thanh toán" back={back}/>
     <form className="split" onSubmit={place}>

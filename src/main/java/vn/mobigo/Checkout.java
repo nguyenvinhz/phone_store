@@ -7,6 +7,7 @@ import java.util.*;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.annotation.Isolation;
 import static vn.mobigo.Problem.*;
 
 @RestController
@@ -68,13 +69,24 @@ class Checkout {
         check(!coupon||parcels.stream().anyMatch(p->p.discount>0),"Mã yêu cầu tối thiểu 10 triệu đồng tại một gian hàng.");
         return parcels;
     }
+    @GetMapping("/checkouts/{token}")
+    @Transactional(isolation=Isolation.READ_COMMITTED)
+    List<String> receipt(@PathVariable UUID token,HttpSession session) {
+        long buyer=accounts.current(session).id();
+        // Wait for a checkout already holding this buyer's lock. Never replay a purchase here.
+        db.queryForObject("SELECT id FROM accounts WHERE id=? FOR SHARE",Long.class,buyer);
+        return codesFor(buyer,token.toString());
+    }
+    private List<String> codesFor(long buyer,String token) {
+        return db.queryForList("SELECT code FROM orders WHERE buyer=? AND token=? ORDER BY seller FOR SHARE",String.class,buyer,token);
+    }
     @PostMapping("/checkout")
-    @Transactional
+    @Transactional(isolation=Isolation.READ_COMMITTED)
     List<String> checkout(@RequestBody Request r,HttpSession session) throws NoSuchAlgorithmException {
         return place(r,session,false);
     }
     @PostMapping("/checkout/payos")
-    @Transactional
+    @Transactional(isolation=Isolation.READ_COMMITTED)
     List<String> online(@RequestBody Request r,HttpSession session) throws NoSuchAlgorithmException {
         if(!gateway.enabled()) throw new Problem(503,"Thanh toán payOS chưa được bật.");
         return place(r,session,true);
@@ -89,10 +101,12 @@ class Checkout {
         String hash=HexFormat.of().formatHex(digest.digest(r.toString().getBytes(StandardCharsets.UTF_8)));
         // Serialize retries for the same buyer. A retry returns the original codes even after a stock change.
         db.queryForObject("SELECT id FROM accounts WHERE id=? FOR UPDATE",Long.class,buyer);
-        var used=db.queryForList("SELECT fingerprint FROM checkouts WHERE buyer=? AND token=?",String.class,buyer,token);
+        // Session validation may already have created a snapshot in an enclosing transaction.
+        // Both reads must see the commit of the previous owner of the buyer lock.
+        var used=db.queryForList("SELECT fingerprint FROM checkouts WHERE buyer=? AND token=? FOR SHARE",String.class,buyer,token);
         if(!used.isEmpty()) {
             if(!hash.equals(used.getFirst())) throw new Problem(409,"Phiên thanh toán đã được sử dụng.");
-            return db.queryForList("SELECT code FROM orders WHERE buyer=? AND token=? ORDER BY seller",String.class,buyer,token);
+            return codesFor(buyer,token);
         }
         var parcels=calculate(r,buyer,true);
         db.update("INSERT INTO checkouts VALUES(?,?,?)",buyer,token,hash);

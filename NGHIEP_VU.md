@@ -38,7 +38,9 @@ COD được thu riêng theo gian hàng. Với payOS, một mã thanh toán bao 
 
 Ví dụ, hai gian hàng có tiền hàng 10.000.000 và 9.000.000 đồng. Với giao nhanh và MOBI200, khách trả lần lượt 9.850.000 và 9.050.000 đồng. Tổng cộng 18.900.000 đồng.
 
-Máy chủ xác nhận lại người mua, điện thoại, địa chỉ, giá và tồn. Khi đặt, máy chủ khóa các dòng theo thứ tự mã hàng, ghi đơn, lưu giá và tên phiên bản tại thời điểm mua rồi trừ kho trong cùng giao dịch. Một dòng lỗi khiến toàn bộ lần đặt thất bại. Mỗi lượt thanh toán có UUID gắn với tài khoản. Gửi lại cùng nội dung và UUID nhận lại mã đơn cũ, dùng UUID cũ cho nội dung khác bị từ chối. Nếu mất kết nối sau khi gửi rồi tải lại trang, cần kiểm tra lịch sử trước khi tạo lượt mới.
+Máy chủ xác nhận lại người mua, điện thoại, địa chỉ, giá và tồn. Khi đặt, máy chủ khóa các dòng theo thứ tự mã hàng, ghi đơn, lưu giá và tên phiên bản tại thời điểm mua rồi trừ kho trong cùng giao dịch. Một dòng lỗi khiến toàn bộ lần đặt thất bại. Mỗi lượt thanh toán có UUID gắn với tài khoản. Gửi lại cùng nội dung và UUID nhận lại mã đơn cũ, dùng UUID cũ cho nội dung khác bị từ chối.
+
+Nếu mất phản hồi, trang thanh toán tra cứu các mã đơn của chính người mua theo UUID. Tải lại trong cùng thẻ vẫn khôi phục được lượt vừa gửi. Trình duyệt chỉ lưu mã lượt và danh sách mã hàng kèm số lượng của giỏ, không lưu biểu mẫu giao hàng trong dữ liệu khôi phục. Nếu tìm thấy đơn, trang chuyển sang lịch sử để khách kiểm tra và tiếp tục payOS nếu cần. Chỉ xóa giỏ khi nội dung vẫn trùng khớp với giỏ đã gửi. Khi đổi thiết bị hoặc đóng thẻ, hãy xem lịch sử trước khi mua lại.
 
 ## Vòng đời đơn
 
@@ -60,8 +62,8 @@ Mỗi bước có lịch sử thời gian, người thực hiện và lý do n�
 
 | Nhóm | Kết quả trên máy phát triển |
 | --- | --- |
-| Spring Boot và MySQL | 15 bài đạt. Có tranh mua máy cuối bằng hai giao dịch, lặp yêu cầu, giá giả, mã sai, kho thiếu, đơn nhiều shop, quyền truy cập, cập nhật kho cũ, hủy lặp, giao thất bại, giới hạn trả hàng, đánh giá, địa chỉ, đổi mật khẩu, chữ ký webhook, đối soát và hoàn kho payOS |
-| Chrome và API | Đạt luồng tìm kiếm, lọc, so sánh, yêu thích, đăng ký, giao nhanh, mã giảm, hai đơn, xử lý COD, hủy, đánh giá, yêu cầu trả, lưu địa chỉ, đổi mật khẩu, mua ngay không thay đổi giỏ, duyệt gian hàng và đăng bán |
+| Spring Boot và MySQL | 18 bài đạt. Có tranh mua máy cuối, gửi lại khi giao dịch trước vừa hoàn tất, khôi phục theo đúng người mua, tách lịch sử từng đơn, giá giả, mã sai, kho thiếu, đơn nhiều shop, quyền truy cập, cập nhật kho cũ, hủy lặp, giao thất bại, giới hạn trả hàng, đánh giá, địa chỉ, đổi mật khẩu, chữ ký webhook, đối soát và hoàn kho payOS |
+| Chrome và API | Đạt luồng tìm kiếm, lọc, so sánh, yêu thích, đăng ký, giao nhanh, mã giảm, khôi phục hai đơn khi mất phản hồi và tải lại trang, xử lý COD, hủy, đánh giá, yêu cầu trả, lưu địa chỉ, đổi mật khẩu, mua ngay không thay đổi giỏ, duyệt gian hàng và đăng bán |
 | Hiển thị | Kiểm tra trang chủ ở 320, 390, 768, 1024 và 1440 pixel. Kiểm tra luồng đặt hàng ở 390 pixel |
 
 ## Trước khi vận hành thương mại

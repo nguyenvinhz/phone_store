@@ -16,7 +16,7 @@ class Orders {
 
     @GetMapping
     @Transactional(readOnly=true)
-    Object list(@RequestParam(defaultValue="false") boolean sales,HttpSession session) {
+    List<Map<String,Object>> list(@RequestParam(defaultValue="false") boolean sales,HttpSession session) {
         var user=accounts.current(session);
         if(sales) allow(user.seller()||user.admin());
         var rows=db.queryForList("""
@@ -35,13 +35,20 @@ class Orders {
             SELECT l.*,m.image,o.model,r.rating FROM order_lines l JOIN offers o ON l.offer=o.id
             JOIN models m ON m.id=o.model LEFT JOIN reviews r ON r.code=l.code AND r.offer=l.offer
             WHERE l.code IN (
-            """+keys+")",codes);
+            """+keys+") ORDER BY l.code,l.offer",codes);
         var events=db.queryForList("SELECT code,status,reason,created FROM order_events WHERE code IN ("+keys+") ORDER BY id",codes);
+        var itemsByOrder=byOrder(lines);
+        var historyByOrder=byOrder(events);
         for(var row:rows) {
-            row.put("items",lines.stream().filter(l->l.get("code").equals(row.get("code"))).toList());
-            row.put("events",events.stream().filter(l->l.get("code").equals(row.get("code"))).toList());
+            row.put("items",itemsByOrder.getOrDefault(row.get("code"),List.of()));
+            row.put("events",historyByOrder.getOrDefault(row.get("code"),List.of()));
         }
         return rows;
+    }
+    private static Map<String,List<Map<String,Object>>> byOrder(List<Map<String,Object>> rows) {
+        var grouped=new HashMap<String,List<Map<String,Object>>>();
+        for(var row:rows)grouped.computeIfAbsent((String)row.get("code"),key->new ArrayList<>()).add(row);
+        return grouped;
     }
     private static final Map<String,Set<String>> STEPS=Map.of(
         "NEW",Set.of("CONFIRMED","CANCELLED"),

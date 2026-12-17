@@ -91,10 +91,28 @@ async function run(){
   await page.waitForSelector('.parcel')
   assert.equal(await page.locator('.parcel').count(),2)
   await shot('checkout')
+  // Lose the response after MySQL commits. Reload before receipt lookup can finish.
+  let submissions=0
+  await page.route('**/api/checkout',async route=>{
+    submissions++
+    const response=await route.fetch()
+    assert.equal(response.status(),200)
+    assert.equal((await response.json()).length,2)
+    await route.abort('failed')
+  })
+  await page.route('**/api/checkouts/*',route=>route.abort('failed'))
   await click('Xác nhận đặt hàng')
-  await link('Theo dõi đơn hàng')
+  await see('Chưa thể kiểm tra đơn vừa gửi')
+  await page.unroute('**/api/checkouts/*')
+  await page.reload()
   await page.waitForSelector('.order')
+  assert.equal(submissions,1)
   assert.equal(await page.locator('.order').count(),2)
+  await page.unroute('**/api/checkout')
+  await link('Giỏ hàng')
+  await see('Giỏ hàng của bạn đang trống')
+  await link('Đơn hàng')
+  await page.waitForSelector('.order')
   const buyer=page
   await start()
   await login('shop')
