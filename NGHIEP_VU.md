@@ -53,16 +53,19 @@ Nếu mất phản hồi, trang thanh toán tra cứu các mã đơn của chín
 | Đã xác nhận | Gian hàng hoặc admin | Giao hàng hoặc hủy COD kèm lý do | Hủy thì hoàn kho |
 | Đang giao | Gian hàng hoặc admin | Xác nhận giao và thu tiền nếu là COD | Không thu thêm với payOS |
 | Đang giao | Gian hàng hoặc admin | Xác nhận giao thất bại và đã nhận lại máy | Hoàn kho, không thu COD |
+| Giao thất bại, đã trả payOS | Quản trị viên không phải người mua | Ghi mã đối soát sau khi đã hoàn tiền bên ngoài | Chỉ ghi nhận cho đơn của gian hàng này, không hoàn kho lần hai |
 | Đã giao | Khách | Yêu cầu trả toàn đơn trong 7 ngày | Chờ gian hàng kiểm tra |
 | Đang yêu cầu trả | Gian hàng hoặc admin | Từ chối kèm lý do hoặc xác nhận đã hoàn tiền kèm mã đối soát | Hoàn tiền bằng nghiệp vụ ngoài hệ thống. Kiểm định máy trước khi nhập kho thủ công |
 
 Mỗi bước có lịch sử thời gian, người thực hiện và lý do nếu cần. Khách đã nhận được hàng mới có thể đánh giá, mỗi dòng một lần. Chính sách mẫu có bảo hành hãng 12 tháng, chưa có quản lý tiếp nhận bảo hành hay IMEI.
 
+Bộ lọc **Cần đối soát hoàn tiền** hiển thị những đơn đã trả payOS, giao thất bại và đã nhập lại hàng. Quản trị viên kiểm tra giao dịch gốc, số tiền của từng đơn và chứng từ hoàn bên ngoài trước khi ghi mã nội bộ. Mã xuất hiện trong lịch sử đơn nên không chứa dữ liệu cá nhân hoặc ngân hàng. Việc xác nhận giữ nguyên trạng thái thu tiền của lần thanh toán chung và không thay đổi đơn của gian hàng khác.
+
 ## Phạm vi kiểm thử
 
 | Nhóm | Kết quả trên máy phát triển |
 | --- | --- |
-| Spring Boot và MySQL | 18 bài đạt. Có tranh mua máy cuối, gửi lại khi giao dịch trước vừa hoàn tất, khôi phục theo đúng người mua, tách lịch sử từng đơn, giá giả, mã sai, kho thiếu, đơn nhiều shop, quyền truy cập, cập nhật kho cũ, hủy lặp, giao thất bại, giới hạn trả hàng, đánh giá, địa chỉ, đổi mật khẩu, chữ ký webhook, đối soát và hoàn kho payOS |
+| Spring Boot và MySQL | 19 bài đạt. Có tranh mua máy cuối, gửi lại khi giao dịch trước vừa hoàn tất, khôi phục theo đúng người mua, tách lịch sử từng đơn, giá giả, mã sai, kho thiếu, đơn nhiều shop, quyền truy cập, cập nhật kho cũ, hủy lặp, giao thất bại, giới hạn trả hàng, đánh giá, địa chỉ, đổi mật khẩu, chữ ký webhook, đối soát, hoàn kho và xác nhận hoàn tiền từng đơn payOS |
 | Chrome và API | Đạt luồng tìm kiếm, lọc, so sánh, yêu thích, đăng ký, giao nhanh, mã giảm, khôi phục hai đơn khi mất phản hồi và tải lại trang, xử lý COD, hủy, đánh giá, yêu cầu trả, lưu địa chỉ, đổi mật khẩu, mua ngay không thay đổi giỏ, duyệt gian hàng và đăng bán |
 | Hiển thị | Kiểm tra trang chủ ở 320, 390, 768, 1024 và 1440 pixel. Kiểm tra luồng đặt hàng ở 390 pixel |
 

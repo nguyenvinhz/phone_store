@@ -8,7 +8,7 @@ const actions={CONFIRMED:'Xác nhận đơn',SHIPPING:'Bắt đầu giao',DELIVE
 const next={NEW:['CONFIRMED','CANCELLED'],CONFIRMED:['SHIPPING','CANCELLED'],SHIPPING:['DELIVERED','UNDELIVERED'],RETURN_REQUESTED:['REFUNDED','REJECTED']}
 const date=time=>new Date(time).toLocaleString('vi-VN')
 function OrderDialog({data,close,done}){
-  const {code,status,item}=data
+  const {code,status,item,refundDue,total}=data
   const [error,fail]=useState(''),[busy,setBusy]=useState(false)
   const reason=['CANCELLED','RETURN_REQUESTED','REJECTED','REFUNDED','UNDELIVERED'].includes(status)
   async function submit(e){
@@ -26,7 +26,11 @@ function OrderDialog({data,close,done}){
       <b>{item?.label||code}</b>
       {item?<><label className="field">Số sao<select name="rating">{[5,4,3,2,1].map(x=><option value={x} key={x}>{x} sao</option>)}</select></label>
         <Field label="Nhận xét" name="body" minLength="3" maxLength="500"/></>:
-        reason?<><p>{status==='REFUNDED'?'Chỉ xác nhận sau khi đã hoàn tiền ngoài hệ thống. Máy trả về cần kiểm tra trước khi nhập lại kho.':'Thao tác áp dụng cho toàn bộ đơn của gian hàng.'}</p>
+        refundDue&&status==='REFUNDED'?<>
+          <p>Chỉ ghi nhận sau khi đã hoàn {money(total)} cho riêng đơn này bên ngoài MobiGo. Thao tác không chuyển tiền. Hàng đã được nhập kho khi giao thất bại.</p>
+          <Field label="Mã đối soát nội bộ" name="reason" minLength="3" maxLength="64" pattern="[a-zA-Z0-9][a-zA-Z0-9_.\/\-]{2,63}"/>
+          <small>Mã sẽ hiện trong lịch sử đơn. Không nhập thông tin ngân hàng hoặc thông tin cá nhân.</small>
+        </>:reason?<><p>{status==='REFUNDED'?'Chỉ xác nhận sau khi đã hoàn tiền ngoài hệ thống. Máy trả về cần kiểm tra trước khi nhập lại kho.':'Thao tác áp dụng cho toàn bộ đơn của gian hàng.'}</p>
           <Field label={status==='REFUNDED'?'Mã đối soát hoàn tiền':'Lý do'} name="reason" minLength="3" maxLength="300"/></>:<p>Bạn xác nhận chuyển đơn hàng sang trạng thái “{names[status]}”?</p>}
       <Fail message={error}/><button className="primary" disabled={busy}>Xác nhận</button>
     </form></Modal>
@@ -49,7 +53,7 @@ export function Orders({sales=false}){
   }
   if(error)return <Empty title={error} label="Tải lại" action={()=>location.reload()}/>
   if(!orders)return <Busy/>
-  const visible=orders.filter(o=>(!filter||filter===o.status)&&normalize(o.code+o.phone+o.shop+o.recipient+o.items.map(i=>i.label)).includes(normalize(query)))
+  const visible=orders.filter(o=>(!filter||filter===o.status||(filter==='REFUND_DUE'&&o.refundDue))&&normalize(o.code+o.phone+o.shop+o.recipient+o.items.map(i=>i.label)).includes(normalize(query)))
   return <><Heading title={sales?'Đơn bán':'Đơn hàng của tôi'} back={sales?'management':'home'}>
     <button className="icon" aria-label="Tải lại" onClick={reload}><RefreshCw/></button></Heading>
     <div className="stack">
@@ -57,20 +61,24 @@ export function Orders({sales=false}){
       {pending&&!sales&&<p role="status" className="hint">Đang chờ xác nhận từ payOS. Các đơn đặt cùng lúc dùng chung một mã QR. Nếu đã chuyển tiền, vui lòng đợi cập nhật và không thanh toán lại.</p>}
       <div className="row orderfilter"><input type="search" placeholder="Tìm mã đơn, điện thoại, gian hàng…" value={query} onChange={e=>search(e.target.value)}/>
         <select aria-label="Trạng thái" value={filter} onChange={e=>set(e.target.value)}><option value="">Tất cả trạng thái</option>
+        <option value="REFUND_DUE">Cần đối soát hoàn tiền</option>
         {Object.entries(names).map(([k,v])=><option value={k} key={k}>{v}</option>)}</select>
       </div>
       {!visible.length&&<Empty title="Chưa có đơn phù hợp"/>}
       {visible.map(o=>{
         let steps=sales?next[o.status]||[]:o.status==='NEW'?['CANCELLED']:o.status==='DELIVERED'&&+o.returnable?['RETURN_REQUESTED']:[]
         const online=o.payment!=='COD'
+        if(sales&&o.canProcess===false)steps=[]
+        if(sales&&o.canRecordRefund)steps=['REFUNDED']
         if(online)steps=steps.filter(s=>s!=='CANCELLED')
         const method=!online?'COD':o.status==='REFUNDED'?'payOS · Đã hoàn tiền':o.payment==='PAID'?'payOS · Đã thanh toán':o.payment==='PENDING'?'payOS · Chưa thanh toán':'payOS · Đã hủy'
         return <article className="box stack order" key={o.code}>
           <div className="row between"><h3 className="row"><Store/>{o.shop}</h3><span className="badge">{names[o.status]}</span></div>
           <small>{o.code} · {date(o.created)}</small>
+          {o.refundDue&&<p className="hint">Đã nhận lại hàng. Quản trị viên cần đối soát khoản hoàn {money(o.total)} cho đơn này. Không chuyển tiền thêm.</p>}
           {o.items.map(l=><div className="cartline" key={l.offer}><Phone image={l.image}/><div className="lineinfo">
             <b>{l.label}</b><small>{l.qty} × {money(l.price)}</small></div>
-            {!sales&&['DELIVERED','RETURN_REQUESTED','REFUNDED','REJECTED'].includes(o.status)&&
+            {!sales&&+o.received===1&&
               (l.rating?<span>{l.rating} ★</span>:<button className="outline" onClick={()=>open({code:o.code,item:l})}><Star size={15}/>Đánh giá</button>)}
           </div>)}
           <details><summary>Chi tiết và lịch sử đơn</summary>
@@ -81,7 +89,7 @@ export function Orders({sales=false}){
           </details>
           <div className="row between wraprow"><div>{method} <strong>{money(o.total)}</strong></div><div className="row wraprow">
             {!sales&&o.payment==='PENDING'&&<button className="primary" disabled={paying} onClick={()=>resume(o.code)}>Mở payOS · {money(o.paymentTotal)}</button>}
-            {steps.map((s,i)=><button key={s} className={i||!sales?'outline':'primary'} onClick={()=>open({status:s,code:o.code,online})}>{actionTitle(s,online)}</button>)}</div>
+            {steps.map((s,i)=><button key={s} className={i||!sales?'outline':'primary'} onClick={()=>open({status:s,code:o.code,online,refundDue:o.refundDue,total:o.total})}>{actionTitle(s,online)}</button>)}</div>
           </div>
         </article>
       })}

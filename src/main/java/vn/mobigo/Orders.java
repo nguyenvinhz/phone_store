@@ -22,8 +22,8 @@ class Orders {
         var rows=db.queryForList("""
             SELECT t.code,t.recipient,t.phone,t.address,t.note,t.subtotal,t.shipping,t.discount,
                 t.subtotal+t.shipping-t.discount AS total,t.status,t.created,a.shop,
-                IFNULL(t.delivered>=NOW()-INTERVAL 7 DAY,0) AS returnable,
-                COALESCE(p.state,'COD') AS payment,IF(?,NULL,p.amount) AS paymentTotal
+                IFNULL(t.delivered>=NOW()-INTERVAL 7 DAY,0) AS returnable,t.delivered IS NOT NULL AS received,
+                COALESCE(p.state,'COD') AS payment,IF(?,NULL,p.amount) AS paymentTotal,t.buyer AS buyerId
             FROM orders t JOIN accounts a ON a.id=t.seller
             LEFT JOIN payos_payments p ON p.buyer=t.buyer AND p.token=t.token
             WHERE (? OR t.seller=?) AND (? OR t.buyer=?) ORDER BY t.created DESC,t.code
@@ -40,6 +40,11 @@ class Orders {
         var itemsByOrder=byOrder(lines);
         var historyByOrder=byOrder(events);
         for(var row:rows) {
+            boolean due="UNDELIVERED".equals(row.get("status")) && "PAID".equals(row.get("payment"));
+            row.put("refundDue",due);
+            boolean own=((Number)row.remove("buyerId")).longValue()==user.id();
+            row.put("canRecordRefund",due && sales && user.admin() && !own);
+            row.put("canProcess",sales && !own);
             row.put("items",itemsByOrder.getOrDefault(row.get("code"),List.of()));
             row.put("events",historyByOrder.getOrDefault(row.get("code"),List.of()));
         }
@@ -67,6 +72,17 @@ class Orders {
         boolean buyer=t.buyer==u.id(), staff=(t.seller==u.id()&&u.seller())||u.admin();
         allow(buyer||staff);
         String next=clean(c.status,2,30,"Trạng thái");
+        boolean failedDeliveryRefund=next.equals("REFUNDED") && t.status.equals("UNDELIVERED");
+        if(failedDeliveryRefund) {
+            // Only the platform can attest an external refund for this undelivered parcel.
+            // Its inventory was already restored when the delivery failed.
+            allow(u.admin() && !buyer);
+            int paid=db.queryForObject("""
+                SELECT COUNT(*) FROM orders o JOIN payos_payments p ON p.buyer=o.buyer AND p.token=o.token
+                WHERE o.code=? AND p.state='PAID'
+                """,Integer.class,code);
+            if(paid!=1)throw new Problem(409,"Đơn giao thất bại này chưa thu tiền qua payOS.");
+        }
         if(next.equals("CANCELLED") && db.queryForObject("""
             SELECT COUNT(*) FROM orders o JOIN payos_payments p ON p.buyer=o.buyer AND p.token=o.token
             WHERE o.code=?
@@ -74,9 +90,11 @@ class Orders {
         boolean canReturn=buyer && next.equals("RETURN_REQUESTED") && t.status.equals("DELIVERED") && t.withinWeek;
         boolean canCancel=buyer && next.equals("CANCELLED") && t.status.equals("NEW");
         boolean canProcess=staff && !buyer && STEPS.getOrDefault(t.status,Set.of()).contains(next);
-        if(!canCancel && !canReturn && !canProcess) throw new Problem(409,"Không thể chuyển trạng thái này. Hãy tải lại đơn hàng.");
+        if(!canCancel && !canReturn && !canProcess && !failedDeliveryRefund) throw new Problem(409,"Không thể chuyển trạng thái này. Hãy tải lại đơn hàng.");
         boolean required=Set.of("CANCELLED","RETURN_REQUESTED","REJECTED","UNDELIVERED","REFUNDED").contains(next);
         String reason=clean(c.reason,required?3:0,300,"Lý do hoặc mã đối soát");
+        if(failedDeliveryRefund)check(reason.matches("[a-zA-Z0-9][a-zA-Z0-9_./-]{2,63}"),
+            "Nhập mã đối soát nội bộ từ 3 đến 64 ký tự, không chứa khoảng trắng.");
         db.update("UPDATE orders SET status=?,delivered=IF(?='DELIVERED',NOW(),delivered) WHERE code=?",next,next,code);
         // Customer returns require a quality inspection before manual resale.
         if(next.equals("CANCELLED")||next.equals("UNDELIVERED")) {

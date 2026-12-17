@@ -262,6 +262,45 @@ class CommerceTest {
         move(code,"UNDELIVERED");
         assertEquals(2,stock(first));
         assertThrows(Problem.class,()->move(code,"DELIVERED"));
+        var admin=session(1);
+        admin.setAttribute("loginVersion",loginVersion(1));
+        assertThrows(Problem.class,()->orders.transition(code,new Orders.Change("REFUNDED","RF-123"),admin));
+        assertEquals(2,stock(first));
+    }
+    Map<String,Object> orderRow(String code,boolean sales,MockHttpSession viewer) {
+        return orders.list(sales,viewer).stream().filter(row->code.equals(row.get("code"))).findFirst().orElseThrow();
+    }
+    @Test void failedPrepaidParcelNeedsOneExternalRefundWithoutRestockingTwice() throws Exception {
+        var admin=session(1);
+        admin.setAttribute("loginVersion",loginVersion(1));
+        var r=request("MOBI200",item(),new Checkout.Item(second,1,9000000));
+        var codes=checkout.online(r,buyer);
+        var code=codes.getFirst();
+        long id=paymentCode(r);
+        db.update("UPDATE payos_payments SET link_id='TEST_FAILED_DELIVERY' WHERE order_code=?",id);
+        payments.webhook(webhook(id,18900000,"TEST_FAILED_DELIVERY"));
+        move(code,"CONFIRMED");
+        move(code,"SHIPPING");
+        move(code,"UNDELIVERED");
+        var proof=new Orders.Change("REFUNDED","RF-TEST-07");
+        assertEquals(2,stock(first));
+        var summary=orderRow(code,true,admin);
+        assertEquals(true,summary.get("canRecordRefund"));
+        assertEquals(9850000L,((Number)summary.get("total")).longValue());
+        assertEquals(true,orderRow(code,false,buyer).get("refundDue"));
+        assertEquals(false,orderRow(code,true,seller).get("canRecordRefund"));
+        for(var viewer:List.of(buyer,seller,other))assertThrows(Problem.class,()->orders.transition(code,proof,viewer));
+        assertThrows(Problem.class,()->orders.transition(code,new Orders.Change("REFUNDED","chưa hoàn"),admin));
+        orders.transition(code,proof,admin);
+        assertThrows(Problem.class,()->orders.transition(code,proof,admin));
+        assertThrows(Problem.class,()->orders.review(code,new Orders.Review(first,5,"Chưa nhận"),buyer));
+        assertEquals(false,orderRow(code,false,buyer).get("refundDue"));
+        assertEquals("REFUNDED",orderRow(code,false,buyer).get("status"));
+        assertEquals("NEW",orderRow(codes.getLast(),false,buyer).get("status"));
+        assertEquals("PAID",orderRow(codes.getLast(),false,buyer).get("payment"));
+        assertEquals(1,db.queryForObject("SELECT COUNT(*) FROM order_events WHERE code=? AND status='REFUNDED' AND actor=1 AND reason='RF-TEST-07'",Integer.class,code));
+        assertEquals(2,stock(first));
+        assertEquals(2,stock(second));
     }
     @Test void returnAndReview() throws Exception {
         String code=buy();

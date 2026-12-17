@@ -182,6 +182,28 @@ async function run(){
   await click('Gian hàng')
   await page.getByText('QA '+email,{exact:true}).locator('../..').getByText('Duyệt',{exact:true}).click()
   await see('Đang bán')
+  // Use only an in-browser fixture for the prepaid failure dialog. Never send a refund.
+  const failed={code:'MGTESTREFUND001',shop:'Demo',recipient:'Kiểm thử',phone:'',items:[],events:[],
+    status:'UNDELIVERED',payment:'PAID',total:9850000,created:'2026-01-01T00:00:00',
+    refundDue:true,canProcess:true,canRecordRefund:true}
+  await page.route('**/api/orders?sales=true',route=>route.fulfill({json:[failed]}))
+  let recorded
+  await page.route('**/api/orders/MGTESTREFUND001',route=>{
+    recorded=route.request().postDataJSON()
+    failed.status='REFUNDED'
+    failed.refundDue=failed.canRecordRefund=false
+    return route.fulfill({status:200,body:''})
+  })
+  await page.goto(base+'#sales')
+  await page.getByLabel('Trạng thái').selectOption('REFUND_DUE')
+  await click('Đã nhận hàng và hoàn tiền')
+  await fill('reason','mã sai')
+  await page.locator('dialog .primary').click()
+  assert.equal(recorded,undefined)
+  await fill('reason','RF-TEST-07')
+  await page.locator('dialog .primary').click()
+  await see('Chưa có đơn phù hợp')
+  assert.deepEqual(recorded,{status:'REFUNDED',reason:'RF-TEST-07'})
   page=buyer
   await page.reload()
   await page.goto(base+'#management')
@@ -195,7 +217,7 @@ async function run(){
   await page.waitForSelector('td')
   assert.equal(await page.locator('tbody tr').count(),1)
   assert.deepEqual(errors,[])
-  console.log('PASS catalog, saved address, password change, direct purchase without altering cart, mobile checkout, two shops, seller, review, cancellation, return, shop approval, new offer')
+  console.log('PASS catalog, saved address, password change, direct purchase without altering cart, lost checkout response, two shops, seller, review, cancellation, return, external refund dialog (mock), shop approval, new offer')
 }
 run().catch(async e=>{
   console.error(e.message,errors)
