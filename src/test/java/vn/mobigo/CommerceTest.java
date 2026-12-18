@@ -107,6 +107,42 @@ class CommerceTest {
         var changed=new Checkout.Request(r.token(),r.recipient(),r.phone(),r.address(),"Sửa ghi chú","",true,r.items());
         assertThrows(Problem.class,()->checkout.checkout(changed,buyer));
     }
+    @Test void changedPriceRequiresANewQuoteBeforePlacingOrder() throws Exception {
+        var stale=request("",item());
+        assertEquals(10050000,checkout.quote(stale,buyer).getFirst().total());
+        db.update("UPDATE offers SET price=price-10000 WHERE id=?",first);
+        assertEquals(409,assertThrows(Problem.class,()->checkout.checkout(stale,buyer)).status);
+        assertEquals(2,stock(first));
+        assertTrue(checkout.receipt(stale.token(),buyer).isEmpty());
+        var updated=new Checkout.Request(stale.token(),stale.recipient(),stale.phone(),stale.address(),stale.note(),
+            stale.coupon(),stale.express(),List.of(new Checkout.Item(first,1,9990000)));
+        assertEquals(10040000,checkout.quote(updated,buyer).getFirst().total());
+        assertEquals(1,checkout.checkout(updated,buyer).size());
+        assertEquals(1,stock(first));
+    }
+    @Test void catalogImportPreservesOwnerChangesAndVariants() {
+        int model=db.queryForObject("SELECT id FROM models WHERE name='Google Pixel 9'",Integer.class);
+        db.update("UPDATE models SET active=0 WHERE id=?",model);
+        db.update("UPDATE offers SET stock=0 WHERE model=?",model);
+        int before=db.queryForObject("SELECT COUNT(*) FROM offers WHERE model=?",Integer.class,model);
+        db.update("DELETE FROM catalog_imports WHERE name='storefront-2026'");
+        seed.expandDemoCatalog();
+        seed.expandDemoCatalog();
+        assertTrue(before>0);
+        assertEquals(before,db.queryForObject("SELECT COUNT(*) FROM offers WHERE model=? AND stock=0",Integer.class,model));
+        assertFalse(db.queryForObject("SELECT active FROM models WHERE id=?",Boolean.class,model));
+        assertEquals(1,db.queryForObject("SELECT COUNT(*) FROM catalog_imports WHERE name='storefront-2026'",Integer.class));
+    }
+    @Test void ownerCanEditModelWithoutReplacingArtworkOrOrderLabel() throws Exception {
+        String code=buy();
+        String artwork=db.queryForObject("SELECT image FROM models WHERE id=1",String.class);
+        var edit=new Catalog.Model("Apple","iPhone 17 Pro Max kiểm thử",null,"6.9″ OLED","Apple A19 Pro","48 MP","iOS");
+        assertEquals(403,assertThrows(Problem.class,()->catalog.edit(1,edit,buyer)).status);
+        catalog.edit(1,edit,owner);
+        assertEquals(edit.name(),db.queryForObject("SELECT name FROM models WHERE id=1",String.class));
+        assertEquals(artwork,db.queryForObject("SELECT image FROM models WHERE id=1",String.class));
+        assertFalse(db.queryForObject("SELECT label FROM order_lines WHERE code=?",String.class,code).contains("Max kiểm thử"));
+    }
     @Test void recoveredReceiptIsPrivateAndCannotReorder() throws Exception {
         var r=request("",item(),new Checkout.Item(second,1,9000000));
         assertTrue(checkout.receipt(r.token(),buyer).isEmpty());

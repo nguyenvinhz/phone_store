@@ -1,5 +1,5 @@
 import {useState,useEffect,useRef} from 'react'
-import {Store,Trash2,ArrowRight,Truck,CheckCircle2,TicketPercent,Banknote} from 'lucide-react'
+import {Store,Trash2,ArrowRight,Truck,CheckCircle2,TicketPercent,Banknote,RefreshCw} from 'lucide-react'
 import {useStore,api,money,go,sum,size,Phone,Heading,Empty,Field,Fail,Busy,formData,useQuery,DeliveryFields,getLocal} from './ui'
 import {Quantity} from './catalog'
 
@@ -12,7 +12,7 @@ export function Cart(){
   const {changeCart,cart,home,refresh}=useStore()
   const lines=useLines()
   useEffect(()=>{refresh()},[])
-  const invalid=lines.some(l=>!l.offer||l.offer.stock<l.qty)
+  const invalid=lines.some(l=>!l.offer||l.offer.stock<l.qty)||lines.length>40
   const total=sum(lines,l=>(l.offer?.price||0)*l.qty)
   function update(l,qty){
     changeCart(qty?cart.map(x=>x.id===l.id?{...x,qty}:x):cart.filter(x=>x.id!==l.id))
@@ -26,8 +26,9 @@ export function Cart(){
           return <div className="cartline" key={l.id}>
             {o?<><Phone image={o.image}/><div className="lineinfo"><a href={'#phone/'+o.model+'/'+o.id}><b>{o.name}</b></a>
               <small>{size(o.storage)} · {o.color}</small>
-              <strong>{money(o.price)}</strong>{l.qty>o.stock&&<Fail message={'Chỉ còn '+o.stock+' máy'}/>}</div>
-              <Quantity value={l.qty} max={o.stock} onChange={n=>update(l,n)}/></>:<div className="lineinfo">{l.label}</div>}
+              <strong>{money(o.price)}</strong>{l.qty>o.stock&&<Fail message={o.stock?'Chỉ còn '+o.stock+' máy':'Phiên bản đã hết hàng'}/>}</div>
+              {o.stock>0&&(l.qty>o.stock?<button className="outline" onClick={()=>update(l,o.stock)}>Giảm còn {o.stock}</button>:
+                <Quantity value={l.qty} max={o.stock} onChange={n=>update(l,n)}/>)}</>:<div className="lineinfo"><b>{l.label}</b><Fail message="Phiên bản đã ngừng bán"/></div>}
             <button className="icon" aria-label="Xóa sản phẩm" onClick={()=>update(l,0)}><Trash2 size={19}/></button>
           </div>
         })}
@@ -39,7 +40,7 @@ export function Cart(){
       <div className="hint"><TicketPercent/> Nhập MOBI200 khi thanh toán để giảm 200.000₫ cho đơn từ 10 triệu đồng.</div>
       <p>Phí vận chuyển và ưu đãi sẽ được tính khi thanh toán.</p>
       <button className="primary" disabled={invalid} onClick={()=>go('checkout')}>Thanh toán <ArrowRight size={18}/></button>
-      {invalid&&<Fail message="Vui lòng cập nhật các sản phẩm không đủ hàng."/>}
+      {invalid&&<Fail message={lines.length>40?'Mỗi đơn mua tối đa 40 phiên bản. Hãy xóa bớt sản phẩm để tiếp tục.':'Vui lòng cập nhật các sản phẩm không đủ hàng.'}/>}
     </div></div>}
   </>
 }
@@ -61,6 +62,7 @@ export function Checkout({direct}){
   const back=direct?(product?'phone/'+product.model+'/'+direct.id:'home'):'cart'
   const [coupon,apply]=useState(''),[code,type]=useState(''),[express,toggle]=useState(false)
   const [quote,setQuote]=useState(null),[error,fail]=useState(''),[busy,setBusy]=useState(false)
+  const [refreshable,setRefreshable]=useState(false),[requoting,setRequoting]=useState(false),[quoteVersion,nextQuote]=useState(0)
   const pendingKey='mg-pending-'+user.id
   const [pending,setPending]=useState(()=>pendingCheckout(pendingKey))
   const [token]=useState(()=>pending?.token||crypto.randomUUID())
@@ -91,21 +93,28 @@ export function Checkout({direct}){
   useEffect(()=>{
     if(!items.length||pending)return
     let active=true
-    fail('');setQuote(null)
-    api('quote',request).then(result=>{if(active)setQuote({result,fingerprint})}).catch(e=>{if(active)fail(e.message)})
+    fail('');setQuote(null);setRefreshable(false)
+    api('quote',request).then(result=>{if(active)setQuote({result,fingerprint,quoteVersion})}).catch(e=>{
+      if(active){fail(e.message);setRefreshable(!e.status||e.status>=500||e.status===409)}
+    })
     return ()=>{active=false}
-  },[fingerprint,pending])
-  const parcels=quote?.fingerprint===fingerprint?quote.result:null
+  },[fingerprint,pending,quoteVersion])
+  const parcels=quote?.fingerprint===fingerprint&&quote.quoteVersion===quoteVersion?quote.result:null
+  async function refreshQuote(){
+    setRequoting(true)
+    if(await refresh())nextQuote(n=>n+1)
+    setRequoting(false)
+  }
   async function place(e){
     e.preventDefault()
     if(lock.current||!parcels||pending)return
-    const data=formData(e)
+    const {recipient,phone,address,note}=formData(e)
     const attempt={token,cart:direct?null:cartKey(lines)}
     lock.current=true;setBusy(true);fail('')
     try{
       // Persist only the retry ID and product quantities, never the delivery form.
       sessionStorage.setItem(pendingKey,JSON.stringify(attempt))
-      const result=await api(online?'checkout/payos':'checkout',{...request,token,...data,phone:data.phone.trim()})
+      const result=await api(online?'checkout/payos':'checkout',{...request,token,recipient,phone:phone.trim(),address,note})
       if(!Array.isArray(result)||!result.length)throw new Error()
       sessionStorage.removeItem(pendingKey)
       clearPurchasedCart(attempt.cart)
@@ -131,7 +140,7 @@ export function Checkout({direct}){
       sessionStorage.removeItem(pendingKey)
       if(err.status===401){notify(err.message);location.reload();return}
       fail(err.message)
-      if(err.status===409)setQuote(null)
+      if(err.status===409){setQuote(null);setRefreshable(true)}
     }finally{lock.current=false;setBusy(false)}
   }
   if(pending)return <div className="box empty">
@@ -150,12 +159,12 @@ export function Checkout({direct}){
           <Field name="note" label="Ghi chú (tùy chọn)" required={false} maxLength="300"/>
         </div>
         <div className="stack box"><h2 className="row"><Truck/>Vận chuyển</h2>
-          <label className="row"><input type="radio" checked={!express} disabled={busy} onChange={()=>toggle(false)}/>Tiêu chuẩn · 3–5 ngày · Miễn phí</label>
-          <label className="row"><input type="radio" checked={express} disabled={busy} onChange={()=>toggle(true)}/>Giao nhanh · 1–2 ngày · 50.000₫ cho cả đơn</label>
+          <label className="row"><input type="radio" name="shipping" value="standard" checked={!express} disabled={busy} onChange={()=>toggle(false)}/>Tiêu chuẩn · 3–5 ngày · Miễn phí</label>
+          <label className="row"><input type="radio" name="shipping" value="express" checked={express} disabled={busy} onChange={()=>toggle(true)}/>Giao nhanh · 1–2 ngày · 50.000₫ cho cả đơn</label>
         </div>
         <div className="stack box"><h2 className="row"><Banknote/>Phương thức thanh toán</h2>
-          <label className="row"><input type="radio" checked={!online} disabled={busy} onChange={()=>setOnline(false)}/>Thanh toán khi nhận hàng (COD)</label>
-          {options?.payos&&<label className="row"><input type="radio" checked={online} disabled={busy} onChange={()=>setOnline(true)}/>Chuyển khoản bằng mã QR qua payOS</label>}
+          <label className="row"><input type="radio" name="payment" value="cod" checked={!online} disabled={busy} onChange={()=>setOnline(false)}/>Thanh toán khi nhận hàng (COD)</label>
+          {options?.payos&&<label className="row"><input type="radio" name="payment" value="payos" checked={online} disabled={busy} onChange={()=>setOnline(true)}/>Chuyển khoản bằng mã QR qua payOS</label>}
           {online?<p className="hint">Thanh toán một lần cho cả đơn. Giữ hàng 15 phút. Đây là bản thử nghiệm dùng tài khoản nhận tiền thật. Không chuyển tiền khi dùng thử.</p>:
           <p>Trả tiền cho toàn bộ đơn khi nhận hàng. Kiểm tra tên máy, màu và dung lượng trước khi xác nhận.</p>}
         </div>
@@ -174,6 +183,7 @@ export function Checkout({direct}){
           <div className="row between"><b>{online?'Giá trị đơn':'Trả khi nhận'}</b><b>{money(p.total)}</b></div></div>)}
         {parcels&&<div className="row between"><b>Tổng cộng</b><strong>{money(sum(parcels,p=>p.total))}</strong></div>}
         <Fail message={error}/>
+        {refreshable&&<button type="button" className="outline" disabled={requoting} onClick={refreshQuote}><RefreshCw size={17}/>{requoting?'Đang cập nhật…':'Cập nhật giá và tồn kho'}</button>}
         <button className="primary" disabled={busy||!parcels||(!saved&&!addressError)}>{busy?'Đang đặt hàng…':online?'Tiếp tục đến payOS':'Xác nhận đặt hàng'}</button>
         <a href={'#'+back} className="link">{direct?'Quay lại sản phẩm':'Quay lại giỏ hàng'}</a>
       </div>

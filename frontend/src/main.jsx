@@ -1,42 +1,79 @@
-import {useEffect,useRef,useState} from 'react'
+import {useEffect,useMemo,useRef,useState} from 'react'
 import {createRoot} from 'react-dom/client'
-import {Heart,Search,UserRound,ShoppingCart,Package,LogOut,Store as Shop,ChevronDown,ShieldCheck,X,Info,CheckCircle2} from 'lucide-react'
-import {Store,useStore,Mark,api,go,sum,unique,Busy,Modal,Field,Fail,formData,getLocal,saveLocal,Empty,Heading,DeliveryFields,useQuery} from './ui'
+import {Heart,Search,UserRound,ShoppingCart,Package,LogOut,Store as Shop,ChevronDown,ShieldCheck,X,Info,CheckCircle2,Truck,ArrowUpRight} from 'lucide-react'
+import {Store,useStore,Mark,api,go,sum,unique,Busy,Modal,Field,Fail,formData,getLocal,saveLocal,Empty,Heading,DeliveryFields,useQuery,Phone,money,matchCatalog} from './ui'
 import {Home,Product,Favorites,Compare} from './catalog'
 import {Cart,Checkout,Success} from './basket'
 import {Orders,Management} from './work'
 import './style.css'
+import './storefront.css'
 
-function Header(){
-  const {user,setAuth,home,query,search,cart,likes,logout,setDialog,route}=useStore()
-  const [open,menu]=useState(false)
-  const panel=useRef(),input=useRef()
+function SearchBox(){
+  const {models,query,search}=useStore()
+  const [focused,setFocused]=useState(false),[index,setIndex]=useState(-1)
+  const input=useRef(null)
+  const suggestions=focused&&query.trim()?matchCatalog(models,query).slice(0,5):[]
+  const expanded=suggestions.length>0
+  function submit(e){
+    e.preventDefault()
+    const product=suggestions[index]
+    if(product)go('phone/'+product.id)
+    else search(query.trim())
+    setFocused(false)
+    input.current.blur()
+  }
+  function keys(e){
+    if(e.key==='Escape'){setFocused(false);setIndex(-1);return}
+    if(!expanded || !['ArrowDown','ArrowUp'].includes(e.key))return
+    e.preventDefault()
+    setIndex(i=>e.key==='ArrowDown'?(i+1)%suggestions.length:(i<=0?suggestions.length-1:i-1))
+  }
   useEffect(()=>{
-    const outside=e=>{if(!panel.current?.contains(e.target))menu(false)}
-    function shortcuts(e){
-      if(e.key==='Escape')menu(false)
-      if(e.key==='/'&&!['TEXTAREA','INPUT','SELECT'].includes(e.target.tagName)&&!document.querySelector('dialog[open]')){
+    const shortcut=e=>{
+      if(e.key==='/'&&!['TEXTAREA','INPUT','SELECT'].includes(e.target.tagName)&&!e.target.isContentEditable&&!document.querySelector('dialog[open]')){
         e.preventDefault();input.current?.focus()
       }
     }
+    document.addEventListener('keydown',shortcut)
+    return ()=>document.removeEventListener('keydown',shortcut)
+  },[])
+  return <form className="search" role="search" onSubmit={submit} onBlur={e=>{if(!e.currentTarget.contains(e.relatedTarget))setFocused(false)}}>
+    <Search size={20}/><input type="search" role="combobox" aria-label="Tìm kiếm điện thoại" ref={input} placeholder="Thử tìm iPhone, Galaxy, 256 GB…"
+      value={query} autoComplete="off" aria-expanded={expanded} aria-autocomplete="list" aria-controls={expanded?'search-items':undefined}
+      aria-activedescendant={expanded&&index>=0?'search-item-'+suggestions[index].id:undefined}
+      onFocus={()=>{setFocused(true);setIndex(-1)}} onKeyDown={keys} onChange={e=>{setFocused(true);setIndex(-1);search(e.target.value)}}/>
+    {query?<button type="button" className="icon" aria-label="Xóa tìm kiếm" onClick={()=>{search('');input.current.focus()}}><X size={17}/></button>:<kbd>/</kbd>}
+    {expanded&&<div className="search-items box" id="search-items" role="listbox" aria-label="Gợi ý sản phẩm">
+      {suggestions.map((m,i)=><a key={m.id} id={'search-item-'+m.id} role="option" aria-selected={index===i} href={'#phone/'+m.id} tabIndex={-1} onClick={()=>setFocused(false)}
+        onPointerMove={()=>setIndex(i)}><Phone image={m.image}/><span>{m.name}<small>{money(m.best.price)}</small></span><ArrowUpRight size={16}/></a>)}
+    </div>}
+  </form>
+}
+
+function Header(){
+  const {user,setAuth,home,cart,likes,logout,setDialog,route}=useStore()
+  const [open,menu]=useState(false)
+  const panel=useRef()
+  useEffect(()=>{
+    const outside=e=>{if(!panel.current?.contains(e.target))menu(false)}
+    const shortcuts=e=>{if(e.key==='Escape'&&panel.current?.contains(document.activeElement)){menu(false);panel.current.querySelector('.login').focus()}}
     document.addEventListener('pointerdown',outside)
     document.addEventListener('keydown',shortcuts)
     return ()=>{document.removeEventListener('pointerdown',outside);document.removeEventListener('keydown',shortcuts)}
   },[])
   function link(page,Icon,label,badge){
-    return <a className={'navitem '+(route===page?'accent':'')} href={'#'+page} aria-label={label}>
+    return <a className={'navitem '+(route===page?'accent':'')} href={'#'+page} aria-label={label} aria-current={route===page?'page':undefined}>
       <span><Icon size={22}/>{badge>0&&<sup>{badge}</sup>}</span><span>{label}</span></a>
   }
-  return <header><div className="wrap navbar">
+  return <header><div className="utilities"><div className="wrap row between">
+    <span><Truck size={14}/> Giao tiêu chuẩn miễn phí</span>
+    <button onClick={()=>setDialog('info')}><Info size={14}/> Hỗ trợ mua hàng</button>
+  </div></div><div className="wrap navbar">
     <button className="brand" onClick={home} aria-label="MobiGo trang chủ"><Mark/></button>
-    <form className="search" role="search" onSubmit={e=>{e.preventDefault();search(query.trim());input.current.blur()}}>
-      <Search size={21}/><input type="search" aria-label="Tìm kiếm điện thoại" ref={input} placeholder="Bạn muốn tìm điện thoại nào?"
-        value={query} onChange={e=>search(e.target.value)}/>
-      {query?<button type="button" className="icon" aria-label="Xóa tìm kiếm" onClick={()=>search('')}><X size={17}/></button>:<kbd>/</kbd>}
-    </form>
-    <nav>{link('favorites',Heart,'Yêu thích',likes.length)}{link('orders',Package,'Đơn hàng')}{link('cart',ShoppingCart,'Giỏ hàng',sum(cart,l=>l.qty))}
+    <SearchBox/>
+    <nav aria-label="Điều hướng cửa hàng">{link('favorites',Heart,'Yêu thích',likes.length)}{link('orders',Package,'Đơn hàng')}{link('cart',ShoppingCart,'Giỏ hàng',sum(cart,l=>l.qty))}
     <div className="account" ref={panel}>
-      <button className="login" aria-label={user?.name||'Đăng nhập'} onClick={()=>user?menu(!open):setAuth(true)}>
+      <button className="login" aria-label={user?.name||'Đăng nhập'} aria-expanded={user?open:undefined} onClick={()=>user?menu(!open):setAuth(true)}>
         <UserRound size={20}/><span>{user?user.name.split(' ').at(-1):'Đăng nhập'}</span>{user&&<ChevronDown size={15}/>}</button>
       {open&&user&&<div className="menu box" onClick={()=>menu(false)}>
         <b>{user.name}</b><small>{user.email}</small>
@@ -117,10 +154,19 @@ function InfoDialog({close}){
   </div></Modal>
 }
 const path=()=>location.hash.slice(1)||'home'
+function groupByModel(rows){
+  const grouped=new Map()
+  for(const row of rows){
+    if(!grouped.has(row.model))grouped.set(row.model,[])
+    grouped.get(row.model).push(row)
+  }
+  return grouped
+}
 function App(){
   const [url,setUrl]=useState(path),[user,setUser]=useState(null),[catalog,setCatalog]=useState(null)
   const [query,setQuery]=useState(''),[auth,setAuth]=useState(false),[dialog,setDialog]=useState('')
   const [cart,setCart]=useState([]),[likes,setLikes]=useState([]),[compare,setCompare]=useState([])
+  const [recent,setRecent]=useState(()=>getLocal('recent'))
   const [toast,tell]=useState(''),[error,fail]=useState(''),[reset,resetHome]=useState(0)
   const timer=useRef()
   const [route,id,offerId]=url.split('/')
@@ -150,10 +196,14 @@ function App(){
     catch(e){notify(e.message)}
   }
   async function refresh(){
-    try {setCatalog(await api('catalog'))}catch(e){notify(e.message)}
+    try{
+      const data=await api('catalog')
+      setCatalog(data)
+      return data
+    }catch(e){notify(e.message);return null}
   }
   useEffect(()=>{
-    function handle(){tell('');setUrl(path());if(path()!=='home')setQuery('');setDialog('');window.scrollTo(0,0)}
+    function handle(){setUrl(path());setDialog('');window.scrollTo(0,0)}
     function expired(){setUser(null);setDialog('');loadLocal('guest');setCompare([]);setAuth(true)}
     window.addEventListener('session-ended',expired)
     window.addEventListener('hashchange',handle)
@@ -163,6 +213,24 @@ function App(){
     }).catch(()=>fail('Không thể tải dữ liệu từ máy chủ.'))
     return ()=>{window.removeEventListener('hashchange',handle);window.removeEventListener('session-ended',expired)}
   },[])
+  const models=useMemo(()=>{
+    if(!catalog)return []
+    const offersByModel=groupByModel(catalog.offers),reviewsByModel=groupByModel(catalog.reviews)
+    return catalog.models.flatMap(m=>{
+      const offers=(offersByModel.get(m.id)||[]).map(o=>({...o,image:m.image,name:m.name}))
+      const best=offers.find(x=>x.stock)||offers[0]
+      return best?[{...m,offers,best,reviews:reviewsByModel.get(m.id)||[]}]:[]
+    })
+  },[catalog])
+  const model=models.find(m=>m.id===+id)
+  useEffect(()=>{
+    if(route!=='phone'||!model)return
+    const previous=getLocal('recent')
+    if(previous[0]===model.id)return
+    const next=[model.id,...previous.filter(x=>x!==model.id)].slice(0,8)
+    saveLocal('recent',next)
+    setRecent(next)
+  },[route,model?.id])
   function toggleLike(id){
     let on=likes.includes(id),next=on?likes.filter(x=>x!==id):[...likes,id]
     setLikes(next);saveLocal('likes'+key,next)
@@ -178,17 +246,13 @@ function App(){
     if(buy){go('buy/'+o.id+'/'+qty);return}
     let current=cart.find(x=>x.id===o.id),next=(current?.qty||0)+qty
     if(next>Math.min(o.stock,10))return notify('Vượt số lượng có thể mua. Vui lòng kiểm tra giỏ hàng.')
-    changeCart([...cart.filter(x=>x.id!==o.id),{id:o.id,qty:next,label:o.name+' · '+o.color+' · '+o.storage+' GB'}])
+    if(!current&&cart.length>=40)return notify('Giỏ đã có 40 phiên bản. Hãy đặt đơn hoặc xóa bớt sản phẩm.')
+    const line={id:o.id,qty:next,label:o.name+' · '+o.color+' · '+o.storage+' GB'}
+    changeCart(current?cart.map(x=>x.id===o.id?line:x):[...cart,line])
     notify('Đã thêm vào giỏ hàng')
   }
   if(error)return <Empty title={error} action={()=>location.reload()} label="Thử lại"/>
   if(!catalog)return <Busy/>
-  const models=catalog.models.map(m=>{
-    const offers=catalog.offers.filter(o=>o.model===m.id).map(o=>({...o,image:m.image,name:m.name}))
-    const reviews=catalog.reviews.filter(r=>r.model===m.id)
-    return {...m,offers,best:offers.find(x=>x.stock)||offers[0],reviews}
-  }).filter(m=>m.best)
-  const model=models.find(m=>m.id===+id)
   const required=!user&&['profile','checkout','buy','orders','management','sales','success'].includes(route)
   const staff=user?.role==='ADMIN'
   let content
@@ -207,9 +271,10 @@ function App(){
     case 'management':content=staff&&<Management/>;break
   }
   return <Store.Provider value={{user,cart,changeCart,add,likes,toggleLike,compare,toggleCompare,models,query,search,notify,
-    logout,setAuth,signIn,home,route,refresh,setDialog}}>
+    logout,setAuth,signIn,home,route,refresh,setDialog,recent}}>
+    <a className="skip" href="#store-main" onClick={e=>{e.preventDefault();document.getElementById('store-main').focus()}}>Đến nội dung chính</a>
     <Header/>
-    <main className="wrap">{required?<Busy/>:content||<Empty title="Trang không tồn tại"/>}</main>
+    <main className="wrap" id="store-main" tabIndex={-1}>{required?<Busy/>:content||<Empty title="Trang không tồn tại"/>}</main>
     <footer><div className="wrap row between"><button onClick={home}><Mark/></button>
       <button onClick={()=>setDialog('info')}><Info/> Hướng dẫn mua hàng</button>
       <button onClick={()=>setDialog('info')}><ShieldCheck/> Đổi trả và bảo hành</button>

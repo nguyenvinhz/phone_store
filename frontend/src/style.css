@@ -90,12 +90,8 @@ footer button{font-size:14px}
 footer .word{font-size:22px}
 footer .word img{width:26px}
 .hero{position:relative;isolation:isolate;border-radius:22px;overflow:hidden;height:clamp(302px,25.1vw,346px);background-color:#ffebdf;background-size:100% auto;background-repeat:no-repeat;background-position:center top}
-.slide1{background-image:url(/iphone.png)}
-.slide2,.slide3{background-image:url(/banners.png)}
-.slide2{background-position:center top;background-color:#e3edfe}
-.slide3{background-position:center bottom;background-color:#f2efff}
 .herocopy{position:absolute;left:5.1%;top:46%;transform:translateY(-50%);animation:fade .3s}
-@keyframes fade{from{opacity:.3}to{opacity:1}}
+@keyframes fade{from{opacity:.85}to{opacity:1}}
 .herocopy h1{font:bold clamp(36px,3.8vw,54px)/1.1 Arial,sans-serif;letter-spacing:-2.35px;margin:12px 0 14px;color:#151516}
 .logo{font-size:20px;letter-spacing:-.8px;font-weight:600;gap:5px;line-height:1}
 .logo.Apple{font:bold 20px Arial;letter-spacing:-.85px}
@@ -219,7 +215,6 @@ td small{margin-top:3px}
  .navbar .search input{font-size:14px}.search svg,.navitem svg{width:20px}.login{width:34px;height:34px}nav{gap:17px}
  main.wrap{margin:15px auto 35px}.grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:11px}
  .hero{height:37vw;min-height:182px;border-radius:16px;background-size:auto 100%;background-position:48% top}
- .slide2,.slide3{background-size:auto 200%}.slide3{background-position:48% bottom}
  .herocopy{left:5%;top:45%}.herocopy h1{font-size:4.5vw;max-width:41vw;letter-spacing:-1px}
  .hero .logo.Apple{font-size:16px}.hero .logo.Samsung{font-size:12px}
  .from{font-size:13px;gap:5px}.from strong{font-size:18px;letter-spacing:-.45px}
@@ -245,7 +240,7 @@ td small{margin-top:3px}
  .product,.split{gap:14px}.order .wraprow button{white-space:normal}.terms{font-size:12px}footer .wrap{align-items:flex-start;flex-direction:column;gap:14px}
 }
 @media(max-width:510px){
- .hero{height:202px;background-position:42% top}.slide3{background-position:42% bottom}.herocopy h1{font-size:clamp(22px,6vw,28px);max-width:43vw}
+ .hero{height:202px;background-position:42% top}.herocopy h1{font-size:clamp(22px,6vw,28px);max-width:43vw}
  .herocopy{top:45%}.from{font-size:12px}.from strong{font-size:16px}.hero .logo.Apple{font-size:15px}
  .hero .cta{margin-top:12px}.logo.OPPO,.logo.vivo{font-size:23px}
 }

@@ -36,7 +36,9 @@ class Catalog {
     @GetMapping("/inventory")
     Object inventory(HttpSession session) {
         allow(accounts.current(session).admin());
-        return Map.of("models",db.queryForList("SELECT id,name,brand,active FROM models ORDER BY id"),
+        return Map.of("models",db.queryForList("""
+                SELECT id,name,brand,image,screen,cpu,camera,system_name AS os,active FROM models ORDER BY id
+                """),
             "offers",db.queryForList("""
                 SELECT o.id,o.model,o.color,o.storage,o.price,o.original,o.stock,o.active,o.version,m.name
                 FROM offers o JOIN models m ON m.id=o.model WHERE o.seller=? ORDER BY o.id DESC
@@ -46,11 +48,27 @@ class Catalog {
     @PostMapping("/models")
     void add(@RequestBody Model m,HttpSession session) {
         allow(accounts.current(session).admin());
-        var image=clean(m.image,10,500,"Ảnh");
-        check(image.matches("https://[^\\s]+"),"Vui lòng nhập đường dẫn ảnh HTTPS.");
+        var data=modelData(m,false);
         db.update("INSERT INTO models(brand,name,image,screen,cpu,camera,system_name) VALUES(?,?,?,?,?,?,?)",
-            clean(m.brand,2,35,"Hãng"),clean(m.name,2,90,"Tên máy"),image,clean(m.screen,2,100,"Màn hình"),
-            clean(m.cpu,2,90,"Chip"),clean(m.camera,2,100,"Camera"),clean(m.os,2,30,"Hệ điều hành"));
+            data.brand,data.name,data.image,data.screen,data.cpu,data.camera,data.os);
+    }
+    @PostMapping("/models/{id}/details")
+    void edit(@PathVariable int id,@RequestBody Model m,HttpSession session) {
+        allow(accounts.current(session).admin());
+        var data=modelData(m,true);
+        check(db.update("""
+            UPDATE models SET brand=?,name=?,image=COALESCE(?,image),screen=?,cpu=?,camera=?,system_name=? WHERE id=?
+            """,data.brand,data.name,data.image,data.screen,data.cpu,data.camera,data.os,id)==1,"Không tìm thấy mẫu máy.");
+    }
+    private Model modelData(Model m,boolean keepBlankImage) {
+        String image=null;
+        if(!keepBlankImage||m.image!=null&&!m.image.isBlank()) {
+            image=clean(m.image,10,500,"Ảnh");
+            check(image.matches("https://[^\\s]+"),"Vui lòng nhập đường dẫn ảnh HTTPS.");
+        }
+        return new Model(clean(m.brand,2,35,"Hãng"),clean(m.name,2,90,"Tên máy"),image,
+            clean(m.screen,2,100,"Màn hình"),clean(m.cpu,2,90,"Chip"),
+            clean(m.camera,2,100,"Camera"),clean(m.os,2,30,"Hệ điều hành"));
     }
     record Visibility(boolean active) {}
     @PostMapping("/models/{id}")

@@ -1,5 +1,5 @@
 import {useState,useEffect} from 'react'
-import {Store,Package,Plus,RefreshCw,Pencil,ChevronRight,Star} from 'lucide-react'
+import {Store,Package,Plus,RefreshCw,Pencil,Star,ShoppingCart} from 'lucide-react'
 import {useStore,money,size,go,api,Phone,Modal,Empty,Heading,Fail,Busy,Field,formData,useQuery,normalize,sum} from './ui'
 
 const names={AWAITING_PAYMENT:'Chờ thanh toán',NEW:'Chờ xác nhận',CONFIRMED:'Đã xác nhận',SHIPPING:'Đang giao',DELIVERED:'Đã giao',CANCELLED:'Đã hủy',UNDELIVERED:'Giao thất bại',RETURN_REQUESTED:'Yêu cầu trả hàng',REFUNDED:'Đã hoàn tiền',REJECTED:'Từ chối trả hàng'}
@@ -36,10 +36,10 @@ function OrderDialog({data,close,done}){
     </form></Modal>
 }
 export function Orders({sales=false}){
-  const {refresh,notify}=useStore()
+  const {refresh,notify,cart,changeCart}=useStore()
   const [orders,reload,error]=useQuery('orders?sales='+sales)
   const [filter,set]=useState(''),[modal,open]=useState(null),[query,search]=useState('')
-  const [paying,setPaying]=useState(false)
+  const [paying,setPaying]=useState(false),[reordering,setReordering]=useState(false)
   const pending=orders?.some(o=>o.payment==='PENDING')
   useEffect(()=>{
     if(!pending||sales)return
@@ -50,6 +50,29 @@ export function Orders({sales=false}){
     setPaying(true)
     try{const {url}=await api('payos/'+order+'/link',{}); location.assign(url)}
     catch(err){notify(err.message);reload();setPaying(false)}
+  }
+  async function buyAgain(order){
+    setReordering(true)
+    try{
+      const current=await refresh()
+      if(!current)return
+      const next=new Map(cart.map(line=>[line.id,line]))
+      const offers=new Map(current.offers.map(o=>[o.id,o]))
+      let added=0,requested=0
+      for(const item of order.items){
+        requested+=item.qty
+        const offer=offers.get(item.offer),old=next.get(item.offer)?.qty||0
+        if(!offer||(!old&&next.size>=40))continue
+        const quantity=Math.min(item.qty,Math.min(10,offer.stock)-old)
+        if(quantity<=0)continue
+        next.set(item.offer,{id:item.offer,qty:old+quantity,label:item.label})
+        added+=quantity
+      }
+      if(!added){notify('Giỏ đã đủ số lượng hoặc các phiên bản đã hết hàng.');return}
+      changeCart([...next.values()])
+      go('cart')
+      notify(`Đã thêm ${added}/${requested} máy vào giỏ theo tồn kho hiện tại`)
+    }finally{setReordering(false)}
   }
   if(error)return <Empty title={error} label="Tải lại" action={()=>location.reload()}/>
   if(!orders)return <Busy/>
@@ -89,6 +112,7 @@ export function Orders({sales=false}){
           </details>
           <div className="row between wraprow"><div>{method} <strong>{money(o.total)}</strong></div><div className="row wraprow">
             {!sales&&o.payment==='PENDING'&&<button className="primary" disabled={paying} onClick={()=>resume(o.code)}>Mở payOS · {money(o.paymentTotal)}</button>}
+            {!sales&&['DELIVERED','CANCELLED','UNDELIVERED','REFUNDED','REJECTED'].includes(o.status)&&<button className="outline" disabled={reordering} onClick={()=>buyAgain(o)}><ShoppingCart size={16}/>Mua lại</button>}
             {steps.map((s,i)=><button key={s} className={i||!sales?'outline':'primary'} onClick={()=>open({status:s,code:o.code,online,refundDue:o.refundDue,total:o.total})}>{actionTitle(s,online)}</button>)}</div>
           </div>
         </article>
@@ -99,7 +123,7 @@ export function Orders({sales=false}){
 }
 function Edit({data,models,close,done}){
   const [error,fail]=useState(''),[busy,setBusy]=useState(false)
-  const model=data==='model'
+  const model=data==='model'||data.type==='model',existing=model&&data.id
   async function submit(e){
     e.preventDefault()
     const body=formData(e)
@@ -111,13 +135,14 @@ function Edit({data,models,close,done}){
         body.version=data.version??0
         if(data.id){body.id=data.id;body.model=data.model;body.storage=data.storage;body.color=data.color}
       }
-      await api(model?'models':'inventory',body);done()
+      await api(existing?'models/'+data.id+'/details':model?'models':'inventory',body);done()
     }catch(e){fail(e.message)}finally{setBusy(false)}
   }
-  return <Modal title={model?'Thêm mẫu máy':data.id?'Cập nhật phiên bản':'Đăng bán điện thoại'} close={close}>
+  return <Modal title={existing?'Sửa mẫu máy':model?'Thêm mẫu máy':data.id?'Cập nhật phiên bản':'Đăng bán điện thoại'} close={()=>{if(!busy)close()}}>
     <form className="stack" onSubmit={submit}>
       {model?<>{Object.entries({name:'Tên máy',brand:'Hãng',image:'Đường dẫn ảnh HTTPS',screen:'Màn hình',camera:'Camera sau',cpu:'Vi xử lý',os:'Hệ điều hành'}).map(([key,v])=>
-        <Field key={key} name={key} label={v} type={key==='image'?'url':'text'}/>)}</>:<>
+        <Field key={key} name={key} label={v} type={key==='image'?'url':'text'} required={key!=='image'||!existing}
+          defaultValue={key==='image'?'':data[key]} placeholder={key==='image'&&existing?'Để trống để giữ ảnh hiện tại':undefined}/>)}</>:<>
         {data.id?<b>{data.name} · {size(data.storage)} · {data.color}</b>:<>
           <label className="field">Mẫu máy<select name="model" required>{models.filter(m=>+m.active).map(m=><option key={m.id} value={m.id}>{m.name}</option>)}</select></label>
           <div className="formgrid"><Field name="color" label="Màu sắc" minLength="2" maxLength="45"/>
@@ -135,28 +160,49 @@ export function Management(){
   const {refresh,notify}=useStore()
   const [inventory,reload,error]=useQuery('inventory')
   const [tab,setTab]=useState('Kho hàng'),[edit,open]=useState(null),[query,search]=useState('')
+  const [stockFilter,setStockFilter]=useState('all')
   function done(){refresh();reload();open(null);notify('Đã lưu thay đổi')}
   if(error)return <Empty title={error} action={()=>location.reload()} label="Tải lại"/>
   if(!inventory)return <Busy/>
   const {models,offers}=inventory
+  const enabled=new Set(models.filter(m=>+m.active).map(m=>m.id))
+  function status(o){
+    if(!+o.active||!enabled.has(o.model))return 'hidden'
+    if(!o.stock)return 'out'
+    return o.stock<=3?'low':'available'
+  }
+  const statuses={hidden:'Đã ẩn',out:'Hết hàng',low:'Sắp hết',available:'Đang bán'}
+  const out=offers.filter(o=>status(o)==='out').length,low=offers.filter(o=>status(o)==='low').length
+  const matchingOffers=offers.filter(o=>(stockFilter==='all'||status(o)===stockFilter)&&normalize(o.name+o.color+size(o.storage)).includes(normalize(query)))
+  const matchingModels=models.filter(m=>normalize(m.name+' '+m.brand).includes(normalize(query)))
   return <><Heading title="Quản lý cửa hàng"><a className="primary" href="#sales"><Package size={18}/>Đơn bán</a></Heading>
     <div className="stack box">
       <div className="row wraprow between"><div className="choices">
-        {['Kho hàng','Mẫu máy'].map(t=><button className={'choice '+(tab===t?'selected':'')} key={t} onClick={()=>setTab(t)}>{t}</button>)}</div>
+        {['Kho hàng','Mẫu máy'].map(t=><button className={'choice '+(tab===t?'selected':'')} key={t} aria-pressed={tab===t} onClick={()=>{setTab(t);search('')}}>{t}</button>)}</div>
         <button className="outline" onClick={()=>open(tab==='Mẫu máy'?'model':{})}><Plus size={17}/>{tab==='Mẫu máy'?'Thêm mẫu máy':'Đăng bán'}</button>
         <button className="icon" aria-label="Tải lại kho" onClick={reload}><RefreshCw size={18}/></button>
       </div>
       {tab==='Kho hàng'?<>
-        <input type="search" value={query} placeholder="Tìm theo máy, màu, dung lượng…" onChange={e=>search(e.target.value)}/>
+        <div className="choices inventory-metrics">
+          {[[offers.length,'Tất cả phiên bản','all'],[low,'Sắp hết','low'],[out,'Hết hàng','out']].map(([count,label,key])=>
+            <button key={key} className="choice" aria-pressed={stockFilter===key} onClick={()=>setStockFilter(key)}><b>{count}</b> {label}</button>)}
+        </div>
+        <div className="row orderfilter inventory-filter"><input type="search" value={query} aria-label="Tìm trong kho" placeholder="Tìm theo máy, màu, dung lượng…" onChange={e=>search(e.target.value)}/>
+          <select aria-label="Tình trạng kho" value={stockFilter} onChange={e=>setStockFilter(e.target.value)}><option value="all">Tất cả phiên bản</option>
+            {Object.entries(statuses).map(([k,v])=><option key={k} value={k}>{v}</option>)}</select></div>
+        {!matchingOffers.length&&<p>Không tìm thấy phiên bản phù hợp.</p>}
         <div className="table"><table><thead><tr>{['Mẫu máy','Giá bán','Tồn','Trạng thái','Sửa'].map(x=><th key={x}>{x}</th>)}</tr></thead>
-          <tbody>{offers.filter(o=>normalize(o.name+o.color+o.storage).includes(normalize(query))).map(o=>
+          <tbody>{matchingOffers.map(o=>
             <tr key={o.id}><td><b>{o.name}</b><small>{size(o.storage)} · {o.color}</small></td><td>{money(o.price)}</td><td>{o.stock}</td>
-            <td>{!+o.active?'Đã ẩn':!o.stock?'Hết hàng':!+models.find(m=>m.id===o.model).active?'Mẫu bị ẩn':'Đang bán'}</td>
+            <td><span className={'badge inventory-'+status(o)}>{statuses[status(o)]}</span></td>
             <td><button className="icon" aria-label={'Sửa '+o.name} onClick={()=>open(o)}><Pencil size={17}/></button></td></tr>)}
           </tbody></table></div>
-      </>:models.map(m=><div key={m.id} className="row between"><b>{m.name}</b>
+      </>:<><input type="search" value={query} aria-label="Tìm mẫu máy" placeholder="Tìm theo tên máy hoặc hãng…" onChange={e=>search(e.target.value)}/>
+      {!matchingModels.length&&<p>Không tìm thấy mẫu máy phù hợp.</p>}
+      {matchingModels.map(m=><div key={m.id} className="row between wraprow"><b>{m.name}</b><div className="row">
+        <button className="icon" aria-label={'Sửa mẫu '+m.name} onClick={()=>open({...m,type:'model'})}><Pencil size={17}/></button>
         <button className="outline" onClick={async()=>{try{await api('models/'+m.id,{active:!+m.active});done()}catch(e){notify(e.message)}}}>{+m.active?'Ẩn mẫu':'Hiển thị'}</button>
-      </div>)}
+      </div></div>)}</>}
     </div>
     {edit&&<Edit data={edit} models={models} close={()=>open(null)} done={done}/>}</>
 }

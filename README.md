@@ -4,7 +4,7 @@ Cửa hàng điện thoại do chủ cửa hàng trực tiếp quản lý, dùng
 
 ## Bản thử nghiệm trên AWS
 
-- [Mở MobiGo](https://mobigo.16.178.105.36.sslip.io) · [GitHub Actions](https://github.com/nguyenvinhz/phone_store/actions) · [Hướng dẫn triển khai và vận hành](infra/README.md)
+- [Mở MobiGo qua link ngắn](https://is.gd/mobigovn) · [Website trên AWS](https://mobigo.16.178.105.36.sslip.io) · [Hướng dẫn triển khai và vận hành](infra/README.md)
 - Chỉ dùng thông tin khách hàng giả. QR payOS có thể nhận **tiền thật**. Không chuyển tiền khi thử nghiệm. Ứng dụng không tự hoàn tiền và không điều phối giao hàng thực tế.
 - Mặc định chạy tại máy chỉ có COD. Để bật thêm payOS cần cấu hình máy chủ riêng theo hướng dẫn vận hành. Đừng trỏ kênh đang phục vụ AWS về máy cá nhân.
 
@@ -73,6 +73,7 @@ Bộ thử trình duyệt dùng Chrome và Playwright Core. Máy hiện tại c�
 
 - `frontend/src` chứa ứng dụng React, danh mục, giỏ hàng, thanh toán, tài khoản và giao diện vận hành.
 - `frontend/public` chứa logo và ảnh minh họa được tạo cho dự án, tải tại chỗ.
+- Danh mục mẫu gồm 24 điện thoại từ 11 thương hiệu. `store-hero.webp` và `phone-grid.webp` dùng ảnh minh họa tạo bằng ImageGen, với hai yêu cầu tương ứng là ảnh quảng bá điện thoại xanh indigo trên nền xanh đậm và lưới ảnh mặt trước, mặt sau của 12 điện thoại trên nền trắng.
 - `src/main/java/vn/mobigo` chứa tài khoản, phân quyền, danh mục, báo giá, đặt hàng và quản lý đơn.
 - `src/main/resources/schema.sql` chứa lược đồ InnoDB và các ràng buộc. Dữ liệu khởi tạo ở `Seed.java`.
 - `src/test/java/vn/mobigo/CommerceTest.java` và `scripts/e2e.cjs` là hai bộ kiểm thử.
