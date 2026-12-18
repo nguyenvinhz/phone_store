@@ -1,0 +1,199 @@
+:root {
+  --orange: #3547d9;
+  --ink: #10152a;
+  --gray: #5a6278;
+  --border: #e0e4ef;
+  --tint: #eef0ff;
+  background: #f6f7fc;
+  font-family: Inter, "Segoe UI", sans-serif;
+}
+
+:focus-visible {outline-color:#5263ef}
+.wrap {width:min(calc(100% - 64px),1280px)}
+main.wrap {margin-top:22px}
+main:focus,.catalog-section:focus {outline:none}
+.skip {position:fixed;top:8px;left:8px;z-index:10;padding:12px;background:white;border-radius:8px;transform:translateY(-150%)}
+.skip:focus {transform:none}
+.primary:not(:disabled):hover {background:#283abf}
+.outline:not(:disabled):hover,.choice:hover,.selected,.tool:hover,.tool.active,.tool:focus-within,.brands button:hover,.brands [aria-pressed=true] {color:#2738b6;background:var(--tint);border-color:#8995f4}
+.discount {color:#9d254f;background:#fcebf1}
+.badge,.hint {color:#293caa;background:var(--tint)}
+.prices b, .from strong {color:#283bbb}
+.extra-sprite {background-image:url(/phone-grid.webp)}
+.utilities {background:#12192f;color:#e8edff;font-size:12px;font-weight:550}
+.utilities .wrap {min-height:35px}
+.utilities span,.utilities button {display:inline-flex;align-items:center;gap:8px}
+.utilities button:hover {color:#dfed9b}
+.navbar {height:78px;gap:clamp(20px,3vw,46px)}
+.navbar .search {position:relative;border-radius:14px;background:#f4f5fc;border:1px solid #e9ebf7}
+.navbar .search:focus-within {box-shadow:0 0 0 2px #a6afff}
+.search-items {position:absolute;z-index:2;top:calc(100% + 8px);left:0;right:0;padding:8px;box-shadow:0 12px 30px #17245c22}
+.search-items a {display:flex;align-items:center;gap:12px;padding:7px;border-radius:10px;color:var(--ink)}
+.search-items a[aria-selected=true],.search-items a:hover {background:var(--tint)}
+.search-items .phone {width:42px}
+.search-items span {flex:1;font-weight:650}
+.search-items small {color:var(--orange);font-weight:550}
+.login {background:#141b33;border-radius:12px}
+.login:hover {background:#263457}
+
+.spotlight {display:grid;grid-template-columns:minmax(0,3.45fr) minmax(215px,1fr);gap:16px}
+.spotlight .hero {height:clamp(340px,31vw,424px);min-height:0;border-radius:24px;isolation:isolate;color:white;background:#10183e}
+.hero-store::before {content:'';position:absolute;inset:0 0 0 31%;z-index:-2;background:url(/store-hero.webp) 61% 47%/cover no-repeat}
+.hero-store::after {content:'';position:absolute;inset:0;z-index:-1;background:linear-gradient(90deg,#10183e 20%,#10183e 30%,#10183eec 38%,#10183e28 63%,transparent 79%)}
+.spotlight .hero-phone {background:radial-gradient(ellipse at 75% 42%,#4b63df 0%,#26378c 28%,#11193a 66%)}
+.hero-art {position:absolute;top:50%;right:7%;transform:translateY(-50%);width:min(38%,310px);padding:8px;background:#f4f5ff;border-radius:24px;box-shadow:0 18px 50px #060b2c55}
+.spotlight .herocopy {position:absolute;left:5.3%;top:45%;width:50%;max-width:480px;transform:translateY(-50%);z-index:1}
+.hero-category {display:inline-flex;align-items:center;gap:8px;font-weight:620;font-size:13px;padding:7px 11px;border:1px solid #b3bfff55;border-radius:30px;color:#e0e6ff;background:#42548750}
+.spotlight .herocopy h1 {color:#f9faff;font:720 clamp(33px,4.1vw,61px)/1.05 Inter,"Segoe UI",sans-serif;letter-spacing:-.053em;margin:14px 0;max-width:none;text-wrap:balance}
+.spotlight .herocopy p {color:#d5def8;max-width:290px;font-size:15px;line-height:1.55}
+.spotlight .from,.spotlight .from strong {color:#e4eea0}
+.spotlight .cta {background:#f2f5ff;color:#16204b;border-radius:11px;height:46px;margin-top:20px;padding:0 16px;font-size:14px;gap:10px}
+.spotlight .cta:hover {background:#dbeb98}
+.spotlight .indicators {bottom:16px;left:5.3%;gap:5px;z-index:2}
+.spotlight .indicators button {width:18px;height:24px}
+.spotlight .indicators button:before {width:7px;height:7px;background:#c4cafa80}
+.spotlight .indicators [aria-pressed=true] {width:28px}
+.spotlight .indicators [aria-pressed=true]:before {width:21px;background:#e0eaa7}
+.spotlight .arrows {bottom:16px;right:16px;z-index:2}
+.spotlight .arrows button {width:36px;height:36px;background:#182449aa;border:1px solid #dce5ff66;color:white}
+.spotlight .arrows button:hover {background:#283b77}
+.offer-panel {display:flex;flex-direction:column;justify-content:space-between;overflow:hidden;position:relative;isolation:isolate;border-radius:24px;padding:26px;background:#e5efb6;color:#1d2b17}
+.offer-panel::after {content:'';position:absolute;z-index:-1;top:-30px;right:-54px;width:215px;height:215px;border:1px solid #36531e2b;border-radius:50%;box-shadow:0 0 0 21px #edf6cb72,0 0 0 22px #36531e20,0 0 0 48px #edf6cb50,0 0 0 49px #36531e16}
+.offer-icon {box-sizing:content-box;padding:10px;border:1px solid #202e172e;border-radius:14px;background:#edf6c4}
+.offer-panel p {color:#415034;font-weight:570}
+.offer-panel b {display:block;font-size:clamp(30px,3.35vw,52px);line-height:1.05;letter-spacing:-.06em;margin:7px 0 9px}
+.offer-code {display:flex;align-items:center;justify-content:space-between;gap:12px}
+.offer-code span {padding:9px 13px;border:1px dashed #7b8c54;border-radius:8px;background:#f0f5d0;font-size:13px;font-weight:750;letter-spacing:.08em}
+.offer-code button {display:grid;place-items:center;width:42px;height:42px;border-radius:50%;color:white;background:#243621}
+.offer-code button:hover {background:#415731;transform:translateY(-2px)}
+
+.benefits {display:grid;grid-template-columns:repeat(4,minmax(0,1fr));background:white;border:1px solid var(--border);border-radius:17px;margin:17px 0 34px;padding:16px 8px}
+.benefits button {display:flex;gap:11px;align-items:center;justify-content:center;text-align:left;padding:4px 8px;line-height:1.4}
+.benefits button+button {border-left:1px solid var(--border)}
+.benefits button:hover {color:var(--orange)}
+.benefit-icon {display:grid;place-items:center;width:42px;height:42px;border-radius:12px;background:var(--tint);color:#3648cc;flex-shrink:0}
+.benefits small {font-size:12px;margin-top:2px}
+.catalog-section {scroll-margin-top:12px}
+.catalog-title {justify-content:space-between;align-items:end;gap:8px;margin-bottom:16px}
+.catalog-title h2 {font-size:clamp(25px,3.2vw,37px);letter-spacing:-.05em}
+.catalog-count {color:#545f7b;font-size:13px;font-weight:600;white-space:nowrap;padding-bottom:4px}
+.brands {display:flex;gap:8px;margin:0 0 18px;padding:3px 3px 7px;overflow:auto;scrollbar-width:thin}
+.brands button {height:42px;min-width:0;padding:0 16px;flex:none;border-radius:10px;font-size:13px;border-color:var(--border);font-weight:650}
+.brands .logo {font:inherit;transform:none;text-transform:none;letter-spacing:normal}
+.brands .logo svg {width:16px;height:16px}
+.brands .logo.Apple svg {margin-top:0}
+.toolbar {margin-bottom:15px}
+.tool {border-color:var(--border);font-weight:600}
+.applied {margin:-4px 0 14px}
+.grid {gap:16px}
+.card {border:1px solid var(--border);border-radius:17px;box-shadow:0 2px 4px #14214405}
+.card:hover {box-shadow:0 8px 25px #18296613}
+.cardlink {padding:12px 15px 10px}
+.card-art {display:grid;place-items:center;overflow:hidden;border-radius:12px;background:#f1f3fb;margin-bottom:12px;aspect-ratio:1.33}
+.cardlink .phone {width:min(78%,208px);margin:0;max-width:none}
+.card-brand {color:#616985;font-size:11px;letter-spacing:.055em;text-transform:uppercase;font-weight:670;margin-bottom:3px}
+.card h3 {min-height:2.4em;line-height:1.2;margin-bottom:7px;font-weight:690}
+.card .discount {top:19px;left:20px}
+.card .like {top:17px;right:19px;background:#ffffffc9;color:#3e4a69}
+.card .like:hover,.card .like.on {color:#a52a60}
+.card .specs {margin-bottom:12px}
+.card .specs span {background:#f0f2f9}
+.card .prices b {font-weight:740}
+.card .variant {color:#5b6479}
+.cardfoot {margin:0 15px;padding:8px 0 10px}
+.card-actions {gap:5px}
+.quick-view {background:#f2f4f9;color:#405075}
+.load-products {display:flex;justify-content:center;margin:23px 0 0}
+.preview {display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.25fr);gap:16px;align-items:center}
+.preview .phone {width:100%}
+.preview .stack {gap:12px}
+.preview .choices,.preview .badge {white-space:normal}
+.product-strip {margin:30px 0 0}
+.product-strip h2 {margin-bottom:14px}
+.product-strip h2 svg {color:var(--orange)}
+.product-strip>div {display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
+.product-strip a {display:flex;align-items:center;gap:8px;padding:10px;border-radius:12px;font-size:14px}
+.product-strip a:hover {border-color:#8796e3;color:#293ba7}
+.product-strip .phone {width:53px}
+.product-strip small {color:#3344bc;margin-top:4px}
+.inventory-filter {width:100%;margin:0}
+.inventory-metrics [aria-pressed=true] {background:var(--tint);border-color:#8995f4;color:#283bbb}
+.inventory-low {background:#fff2ce;color:#754707}
+.inventory-out {background:#ffe9ef;color:#94294b}
+.inventory-hidden {background:#edf0f6;color:#505b71}
+footer {border-top:1px solid var(--border)}
+
+@media(max-width:1000px) {
+  .wrap {width:calc(100% - 40px)}
+  .spotlight {grid-template-columns:minmax(0,3fr) minmax(185px,1fr);gap:12px}
+  .spotlight .hero {height:345px}
+  .offer-panel {padding:20px}
+  .benefits button {justify-content:flex-start}
+  .benefits small {font-size:11px}
+  .product-strip>div {grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+@media(max-width:720px) {
+  html {scroll-padding-top:144px}
+  .wrap {width:calc(100% - 28px)}
+  .utilities .wrap {min-height:29px}
+  .utilities {font-size:11px}
+  .navbar {height:auto;gap:9px;padding:10px 0}
+  .navbar .search {height:42px}
+  .navbar .search input {font-size:16px}
+  .spotlight {grid-template-columns:minmax(0,1fr);gap:9px}
+  .spotlight .hero {height:clamp(248px,51vw,350px);border-radius:17px}
+  .spotlight .herocopy {width:58%;top:46%;left:5.5%}
+  .spotlight .herocopy h1 {font-size:clamp(27px,6.7vw,39px);margin:9px 0}
+  .hero-art {right:5%;width:34%;border-radius:14px;padding:4px}
+  .spotlight .herocopy p {font-size:12px;max-width:226px}
+  .hero-category {font-size:11px;padding:4px 8px}
+  .hero-store::before {inset:0 0 0 38%;background-position:54% 46%}
+  .hero-store::after {background:linear-gradient(90deg,#10183e 25%,#10183efa 37%,#10183eaa 51%,#10183e10 82%)}
+  .spotlight .cta {margin-top:12px;height:38px;font-size:12px;gap:7px;padding:0 10px}
+  .spotlight .arrows {right:9px;bottom:10px}
+  .spotlight .arrows button {width:30px;height:30px}
+  .spotlight .indicators {bottom:9px}
+  .offer-panel {display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:9px;border-radius:13px;padding:10px}
+  .offer-panel b {font-size:clamp(18px,4.9vw,25px);margin:3px 0}
+  .offer-panel p {font-size:11px;line-height:1.25}
+  .offer-panel p:last-child {display:none}
+  .offer-icon {width:16px;height:16px;padding:6px;border-radius:9px}
+  .offer-code {gap:5px}
+  .offer-code span {font-size:10px;padding:6px}
+  .offer-code button {width:28px;height:28px}
+  .offer-code svg {width:14px;height:14px}
+  .benefits {grid-template-columns:repeat(2,minmax(0,1fr));padding:0 8px;margin:11px 0 23px}
+  .benefits button {font-size:12px;padding:9px 5px;gap:6px}
+  .benefits button+button {border-left:0}
+  .benefits button:nth-child(2n) {border-left:1px solid var(--border)}
+  .benefits button:nth-child(n+3) {border-top:1px solid var(--border)}
+  .benefit-icon {width:28px;height:28px;border-radius:8px}
+  .benefit-icon svg {width:16px;height:16px}
+  .benefits small {font-size:10px;line-height:1.3}
+  .brands {margin:0 0 10px;gap:6px}
+  .brands button {height:36px;padding:0 11px;font-size:12px}
+  .toolbar {flex-direction:row;align-items:center;flex-wrap:wrap;gap:7px}
+  .tools {overflow:visible;flex-wrap:wrap}
+  .grid {gap:9px}
+  .cardlink {padding:8px 9px}
+  .card-art {min-height:104px;margin-bottom:7px}
+  .card .discount {top:12px;left:12px}
+  .card .like {top:9px;right:9px;width:29px;height:29px}
+  .card-brand {font-size:10px}
+  .card h3 {min-height:2.6em;margin-bottom:4px}
+  .card .specs {margin-bottom:7px}
+  .cardfoot {margin:0 9px}
+  .cardfoot .quick {width:28px;height:30px}
+  .card-actions {gap:3px}
+}
+@media(max-width:450px) {.toolbar .pricefilter {display:none}}
+@media(max-width:355px) {
+  .wrap {width:calc(100% - 20px)}
+  .offer-icon {display:none}
+  .offer-panel {grid-template-columns:minmax(0,1fr) auto}
+  .card-actions .quick {width:26px}
+  .product-strip a {font-size:12px}
+  .product-strip .phone {width:35px}
+  .preview {grid-template-columns:1fr}
+  .preview .phone {width:110px;margin:auto}
+}

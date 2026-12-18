@@ -18,8 +18,13 @@ class Seed implements ApplicationRunner {
     public void run(ApplicationArguments args) {
         if(db.queryForObject("SELECT COUNT(*) FROM accounts",Integer.class)>0) {
             migrateDemoInventory();
-            return;
+        } else {
+            createDemoStore();
         }
+        expandDemoCatalog();
+    }
+
+    private void createDemoStore() {
         if(password.length()<12) throw new IllegalStateException("Set MOBIGO_SEED_PASSWORD (12+ characters) before first run.");
         account(1,"admin","Chủ cửa hàng","ADMIN");
         account(4,"buyer","Ngọc Anh","BUYER");
@@ -65,6 +70,37 @@ class Seed implements ApplicationRunner {
             int base,int price,int original,int extra,String... colors) {
         db.update("INSERT INTO models VALUES(?,?,?,?,?,?,?,?,1)",
             id,brand,name,""+(id-1),screen,cpu,camera,brand.equals("Apple")?"iOS":"Android");
+        variants(id,base,price,original,extra,colors);
+    }
+
+    void expandDemoCatalog() {
+        // Record the import in the same transaction as the catalog rows, including on an existing store.
+        if(db.update("INSERT IGNORE INTO catalog_imports(name) VALUES('storefront-2026')")==0) return;
+        importPhone(0,"Apple","iPhone 16 Pro","6.3″ OLED · 120 Hz","Apple A18 Pro","48 + 48 + 12 MP",128,24990,28990,3000,"Titan tự nhiên","Titan đen","Titan trắng");
+        importPhone(1,"Apple","iPhone 16e","6.1″ OLED · 60 Hz","Apple A18","48 MP",128,13490,16990,3000,"Đen","Trắng");
+        importPhone(2,"Samsung","Samsung Galaxy S25+","6.7″ AMOLED · 120 Hz","Snapdragon 8 Elite","50 + 12 + 10 MP",256,20990,25990,3500,"Xanh navy","Bạc","Xanh mint");
+        importPhone(3,"Samsung","Samsung Galaxy A36 5G","6.7″ AMOLED · 120 Hz","Snapdragon 6 Gen 3","50 + 8 + 5 MP",128,6790,8290,1000,"Tím","Đen","Trắng");
+        importPhone(4,"Xiaomi","Xiaomi 15","6.36″ AMOLED · 120 Hz","Snapdragon 8 Elite","50 + 50 + 50 MP",256,18990,22990,2000,"Đen","Trắng","Xanh lá");
+        importPhone(5,"Xiaomi","Redmi Note 14 Pro 5G","6.67″ AMOLED · 120 Hz","Dimensity 7300-Ultra","200 + 8 + 2 MP",256,7490,8990,1300,"Xanh lá","Đen","Tím");
+        importPhone(6,"POCO","POCO X7 Pro","6.67″ AMOLED · 120 Hz","Dimensity 8400-Ultra","50 + 8 MP",256,7990,9790,1200,"Xanh lá","Đen","Vàng");
+        importPhone(7,"OPPO","OPPO Reno13 F 5G","6.67″ AMOLED · 120 Hz","Snapdragon 6 Gen 1","50 + 8 + 2 MP",256,7990,9990,0,"Xám","Tím","Xanh");
+        importPhone(8,"Google","Google Pixel 9","6.3″ OLED · 120 Hz","Google Tensor G4","50 + 48 MP",128,16490,19990,2200,"Sứ","Đen","Xanh lá");
+        importPhone(9,"OnePlus","OnePlus 13","6.82″ AMOLED · 120 Hz","Snapdragon 8 Elite","50 + 50 + 50 MP",256,19990,23990,2500,"Xanh dương","Đen","Trắng");
+        importPhone(10,"vivo","vivo Y29 4G","6.68″ LCD · 120 Hz","Snapdragon 685","50 + 2 MP",128,4590,5490,500,"Nâu","Trắng");
+        importPhone(11,"Nothing","Nothing Phone (3a)","6.77″ AMOLED · 120 Hz","Snapdragon 7s Gen 3","50 + 50 + 8 MP",128,8990,10490,1100,"Trắng","Đen","Xanh dương");
+    }
+
+    private void importPhone(int artwork,String brand,String name,String screen,String cpu,String camera,
+            int base,int price,int original,int extra,String... colors) {
+        if(db.update("""
+            INSERT INTO models(brand,name,image,screen,cpu,camera,system_name)
+            SELECT ?,?,?,?,?,?,? FROM DUAL WHERE NOT EXISTS (SELECT 1 FROM models WHERE name=?)
+            """,brand,name,"grid:"+artwork,screen,cpu,camera,brand.equals("Apple")?"iOS":"Android",name)==0) return;
+        int id=db.queryForObject("SELECT id FROM models WHERE name=?",Integer.class,name);
+        variants(id,base,price,original,extra,colors);
+    }
+
+    private void variants(int id,int base,int price,int original,int extra,String... colors) {
         for(int level=0;level<=(extra==0?0:1);level++) {
             for(int i=0;i<colors.length;i++){
                 long markup=level*extra+i*100L;

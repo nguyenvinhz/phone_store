@@ -41,6 +41,9 @@ CREATE TABLE IF NOT EXISTS offers(
  FOREIGN KEY(model) REFERENCES models(id),
  FOREIGN KEY(seller) REFERENCES accounts(id)
 );
+CREATE TABLE IF NOT EXISTS catalog_imports(
+ name VARCHAR(80) PRIMARY KEY
+);
 CREATE TABLE IF NOT EXISTS checkouts(
  buyer BIGINT NOT NULL,
  token CHAR(36) NOT NULL,

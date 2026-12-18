@@ -17,8 +17,10 @@ Khi cập nhật dữ liệu cũ, mỗi tổ hợp mẫu máy, dung lượng và
 ## Danh mục và giỏ
 
 - Một phiên bản được xác định bằng mẫu máy, dung lượng và màu. Cập nhật kho phải khớp số phiên bản hiện tại để tránh ghi đè thay đổi khi vừa bán máy.
+- Chủ cửa hàng có thể chỉnh thông số và ảnh của mẫu máy, tìm phiên bản theo tên, màu và dung lượng, lọc phiên bản sắp hết hoặc hết hàng. Ngưỡng sắp hết là từ 1 đến 3 máy. Tên và đơn giá trên đơn đã đặt được lưu theo thời điểm mua.
 - Giá hiển thị ưu tiên lựa chọn còn hàng rẻ nhất trong phạm vi lọc. Giá niêm yết không nhỏ hơn giá bán. Tiền dùng số nguyên đồng. Một mẫu có thể tạm hết hàng.
 - Đặt từ giỏ mua tất cả dòng hợp lệ. Mua ngay chỉ mua phiên bản đang chọn, giữ nguyên giỏ. Giỏ và danh sách yêu thích lưu riêng theo người dùng trên trình duyệt. Khi đăng nhập, giỏ khách được hợp nhất. Chưa đồng bộ giỏ giữa thiết bị.
+- Mua lại từ lịch sử thêm những phiên bản còn hàng theo giá và giới hạn kho hiện tại. Người mua xem số lượng thêm được trong giỏ trước khi đặt đơn. Khi giá hoặc tồn thay đổi trong lúc thanh toán, khách có thể cập nhật báo giá ngay trên trang và giữ thông tin giao hàng đã nhập.
 - Thêm vào giỏ và báo giá chưa giữ hàng. Giới hạn 40 dòng, 1–10 máy mỗi phiên bản. Không cho phép lặp cùng phiên bản trong yêu cầu, mua bằng tài khoản chủ, sửa giá hoặc mua máy bị ẩn.
 
 ## Báo giá và đặt đơn
@@ -56,7 +58,7 @@ Bộ lọc **Cần đối soát hoàn tiền** hiển thị những đơn đã t
 
 | Nhóm | Kết quả trên máy phát triển |
 | --- | --- |
-| Spring Boot và MySQL | 22 bài kiểm thử, gồm xử lý đơn cũ sau chuyển đổi, chuyển dữ liệu cũ, giới hạn quyền chủ cửa hàng, giỏ nhiều máy, giảm giá và phí giao một lần, tranh mua máy cuối, gửi lại đơn, đối soát, hoàn kho và chữ ký payOS |
+| Spring Boot và MySQL | 25 bài kiểm thử, gồm nhập danh mục trên dữ liệu hiện có, sửa mẫu máy, xử lý giá thay đổi, giỏ nhiều máy, tranh mua máy cuối, gửi lại đơn, đối soát, hoàn kho và chữ ký payOS |
 | Chrome và API | Dùng dữ liệu thử để kiểm tra một đơn cho cả giỏ, khôi phục khi mất mạng, mua ngay, chủ quản lý kho, COD, hủy đơn, đánh giá, đổi trả và hộp thoại hoàn tiền mô phỏng |
 | Hiển thị | Kiểm tra trang chủ ở 320, 390, 768, 1024 và 1440 pixel. Kiểm tra luồng đặt hàng ở 390 pixel |
 

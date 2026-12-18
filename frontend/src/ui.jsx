@@ -7,6 +7,11 @@ export const money=n=>new Intl.NumberFormat('vi-VN').format(n)+'₫'
 export const size=n=>n>=1024?(n/1024)+' TB':n+' GB'
 export const unique=list=>[...new Set(list)]
 export const normalize=str=>str.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replaceAll('đ','d').replace(/\s/g,'')
+export function matchCatalog(models,query){
+  const terms=query.trim().split(/[\s,]+/).map(normalize).filter(Boolean)
+  if(!terms.length)return models
+  return models.filter(m=>terms.every(term=>normalize(`${m.brand} ${m.name} ${m.cpu} ${m.os} ${m.offers.map(o=>`${o.color} ${o.storage}GB`).join(' ')}`).includes(term)))
+}
 export const sum=(arr,by)=>arr.reduce((v,x)=>v+by(x),0)
 export const go=page=>{location.hash=page||'home'}
 export const formData=e=>Object.fromEntries(new FormData(e.currentTarget))
@@ -37,9 +42,11 @@ export function useQuery(url){
 }
 export function Mark(){return <span className="word"><img src="/mark.svg" alt=""/>Mobi<span>Go</span></span>}
 export function Phone({image,label='',className=''}) {
-  if(!/^\d+$/.test(image)) return <img className={'phone '+className} src={image} alt={label}/>
-  const i=Number(image)
-  return <span role="img" aria-label={label} className={'phone sprite '+className}
+  const tile=/^(grid:)?(\d{1,2})$/.exec(image)
+  if(!tile) return <img className={'phone '+className} src={image} alt={label} loading="lazy" decoding="async"/>
+  const i=Number(tile[2])
+  return <span role={label?'img':undefined} aria-label={label||undefined} aria-hidden={label?undefined:true}
+    className={'phone sprite '+(tile[1]?'extra-sprite ':'')+className}
     style={{backgroundPosition:(i%4)*100/3+'% '+Math.floor(i/4)*50+'%'}}/>
 }
 export function Like({id}) {
@@ -58,7 +65,7 @@ export function Modal({title,children,close,wide=false}){
     el.showModal()
     return ()=>el.close()
   },[])
-  return <dialog className={wide?'wide':''} ref={ref} onCancel={close} onClick={e=>{if(e.target===ref.current)close()}}>
+  return <dialog aria-label={title} className={wide?'wide':''} ref={ref} onCancel={e=>{e.preventDefault();close()}} onClick={e=>{if(e.target===ref.current)close()}}>
     <section className="modal"><div className="row between"><h2>{title}</h2>
     <button className="icon" onClick={close} aria-label="Đóng"><X/></button></div>{children}</section></dialog>
 }
