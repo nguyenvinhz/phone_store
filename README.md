@@ -4,7 +4,7 @@ Cửa hàng điện thoại do chủ cửa hàng trực tiếp quản lý, dùng
 
 ## Bản thử nghiệm trên AWS
 
-- [Mở MobiGo](https://mobigo.10b26924.nip.io) · [Hướng dẫn triển khai và vận hành](infra/README.md)
+- [Mở MobiGo](https://mobigo.duckdns.org) · [Hướng dẫn triển khai và vận hành](infra/README.md)
 - Chỉ dùng thông tin khách hàng giả. QR payOS có thể nhận **tiền thật**. Không chuyển tiền khi thử nghiệm. Ứng dụng không tự hoàn tiền và không điều phối giao hàng thực tế.
 - Mặc định chạy tại máy chỉ có COD. Để bật thêm payOS cần cấu hình máy chủ riêng theo hướng dẫn vận hành. Đừng trỏ kênh đang phục vụ AWS về máy cá nhân.
 
