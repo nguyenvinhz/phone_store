@@ -1,0 +1,3015 @@
+{
+  "observedOn": "2026-12-19",
+  "releaseYears": {
+    "iPhone 17 Pro Max": 2025,
+    "Samsung Galaxy S25 Ultra": 2025,
+    "iPhone 17": 2025,
+    "Xiaomi 15 Ultra": 2025,
+    "OPPO Reno14 5G": 2025,
+    "iPhone 16": 2024,
+    "Samsung Galaxy A56 5G": 2025,
+    "vivo V50 5G": 2025,
+    "realme 14 Pro+ 5G": 2025,
+    "HONOR 400 5G": 2025,
+    "iPhone 15": 2023,
+    "Samsung Galaxy S25": 2025,
+    "iPhone 16 Pro": 2024,
+    "iPhone 16e": 2025,
+    "Samsung Galaxy S25+": 2025,
+    "Samsung Galaxy A36 5G": 2025,
+    "Xiaomi 15": 2025,
+    "Redmi Note 14 Pro 5G": 2025,
+    "POCO X7 Pro": 2025,
+    "OPPO Reno13 F 5G": 2025,
+    "Google Pixel 9": 2024,
+    "OnePlus 13": 2025,
+    "vivo Y29 4G": 2025,
+    "Nothing Phone (3a)": 2025
+  },
+  "devices": [
+    {
+      "name": "iPhone 11",
+      "brand": "Apple",
+      "year": 2019,
+      "used": true,
+      "image": "/phones/11.png",
+      "screen": "6.1″ · 60 Hz",
+      "cpu": "Apple A13 Bionic",
+      "camera": "12 + 12 MP",
+      "source": "https://cellphones.com.vn/iphone-11-64gb-cu-99.html",
+      "available": true,
+      "variants": [
+        {
+          "storage": 64,
+          "color": "Tím",
+          "price": 5590000
+        },
+        {
+          "storage": 64,
+          "color": "Trắng",
+          "price": 5590000
+        },
+        {
+          "storage": 64,
+          "color": "Xanh",
+          "price": 5590000
+        },
+        {
+          "storage": 64,
+          "color": "Đen",
+          "price": 5590000
+        },
+        {
+          "storage": 64,
+          "color": "Đỏ",
+          "price": 5590000
+        },
+        {
+          "storage": 64,
+          "color": "Vàng",
+          "price": 5590000
+        }
+      ]
+    },
+    {
+      "name": "iPhone 11 Pro",
+      "brand": "Apple",
+      "year": 2019,
+      "used": true,
+      "image": "/phones/11p.webp",
+      "screen": "5.8″ · 60 Hz",
+      "cpu": "Apple A13 Bionic",
+      "camera": "12 + 12 + 12 MP",
+      "source": "https://cellphones.com.vn/iphone-11-pro-64gb-cu-dep.html",
+      "available": false,
+      "variants": [
+        {
+          "storage": 64,
+          "color": "Bạc",
+          "price": 6390000
+        },
+        {
+          "storage": 64,
+          "color": "Vàng",
+          "price": 6390000
+        },
+        {
+          "storage": 64,
+          "color": "Xám",
+          "price": 6390000
+        },
+        {
+          "storage": 64,
+          "color": "Xanh",
+          "price": 6390000
+        }
+      ]
+    },
+    {
+      "name": "iPhone 11 Pro Max",
+      "brand": "Apple",
+      "year": 2019,
+      "used": true,
+      "image": "/phones/11pm.png",
+      "screen": "6.5″ · 60 Hz",
+      "cpu": "Apple A13 Bionic",
+      "camera": "12 + 12 + 12 MP",
+      "source": "https://cellphones.com.vn/iphone-11-pro-max-64gb-cu.html",
+      "available": true,
+      "variants": [
+        {
+          "storage": 64,
+          "color": "Xám",
+          "price": 7190000
+        },
+        {
+          "storage": 64,
+          "color": "Vàng",
+          "price": 7190000
+        },
+        {
+          "storage": 64,
+          "color": "Bạc",
+          "price": 7190000
+        },
+        {
+          "storage": 64,
+          "color": "Xanh",
+          "price": 7190000
+        }
+      ]
+    },
+    {
+      "name": "Samsung Galaxy S10",
+      "brand": "Samsung",
+      "year": 2019,
+      "used": true,
+      "image": "/phones/10s.jpg",
+      "screen": "6.1″ · 60 Hz",
+      "cpu": "Exynos 9820",
+      "camera": "12 + 12 + 16 MP",
+      "source": "https://cellphones.com.vn/samsung-galaxy-s10-cu.html",
+      "available": false,
+      "variants": [
+        {
+          "storage": 128,
+          "color": "Đen",
+          "price": 7600000
+        },
+        {
+          "storage": 128,
+          "color": "Trắng",
+          "price": 7600000
+        },
+        {
+          "storage": 128,
+          "color": "Xanh lá",
+          "price": 6590000
+        }
+      ]
+    },
+    {
+      "name": "Samsung Galaxy S10 Plus",
+      "brand": "Samsung",
+      "year": 2019,
+      "used": true,
+      "image": "/phones/10plus.png",
+      "screen": "6.4″ · 60 Hz",
+      "cpu": "Exynos 9820",
+      "camera": "12 + 12 + 16 MP",
+      "source": "https://cellphones.com.vn/samsung-galaxy-s10plus-cu.html",
+      "available": false,
+      "variants": [
+        {
+          "storage": 128,
+          "color": "Đen",
+          "price": 7990000
+        },
+        {
+          "storage": 128,
+          "color": "Trắng",
+          "price": 7990000
+        },
+        {
+          "storage": 128,
+          "color": "Xanh lá",
+          "price": 6990000
+        },
+        {
+          "storage": 128,
+          "color": "Bạc",
+          "price": 7990000
+        }
+      ]
+    },
+    {
+      "name": "Samsung Galaxy Note 10",
+      "brand": "Samsung",
+      "year": 2019,
+      "used": true,
+      "image": "/phones/nr10.jpg",
+      "screen": "6.3″ · 60 Hz",
+      "cpu": "Exynos 9825",
+      "camera": "12 + 12 + 16 MP",
+      "source": "https://cellphones.com.vn/samsung-galaxy-note-10-cu.html",
+      "available": false,
+      "variants": [
+        {
+          "storage": 256,
+          "color": "Bạc",
+          "price": 8490000
+        },
+        {
+          "storage": 256,
+          "color": "Hồng",
+          "price": 8990000
+        },
+        {
+          "storage": 256,
+          "color": "Đen",
+          "price": 8490000
+        },
+        {
+          "storage": 256,
+          "color": "Đỏ",
+          "price": 8990000
+        }
+      ]
+    },
+    {
+      "name": "Samsung Galaxy Note 10 Plus",
+      "brand": "Samsung",
+      "year": 2019,
+      "used": true,
+      "image": "/phones/10n.jpg",
+      "screen": "6.8″ · 60 Hz",
+      "cpu": "Exynos 9825",
+      "camera": "12 + 12 + 16 MP",
+      "source": "https://cellphones.com.vn/samsung-galaxy-note-10-plus-cu.html",
+      "available": false,
+      "variants": [
+        {
+          "storage": 256,
+          "color": "Bạc",
+          "price": 7590000
+        },
+        {
+          "storage": 256,
+          "color": "Đen",
+          "price": 9490000
+        },
+        {
+          "storage": 256,
+          "color": "Trắng",
+          "price": 9090000
+        },
+        {
+          "storage": 256,
+          "color": "Xanh",
+          "price": 9490000
+        }
+      ]
+    },
+    {
+      "name": "Xiaomi Mi 9",
+      "brand": "Xiaomi",
+      "year": 2019,
+      "used": true,
+      "image": "/phones/mi9.jpg",
+      "screen": "6.39″ · 60 Hz",
+      "cpu": "Snapdragon 855",
+      "camera": "48 + 16 + 12 MP",
+      "source": "https://cellphones.com.vn/xiaomi-mi-9-cu.html",
+      "available": false,
+      "variants": [
+        {
+          "storage": 64,
+          "color": "Tím",
+          "price": 5200000
+        },
+        {
+          "storage": 64,
+          "color": "Xanh dương",
+          "price": 8600000
+        },
+        {
+          "storage": 64,
+          "color": "Đen",
+          "price": 5900000
+        }
+      ]
+    },
+    {
+      "name": "iPhone 12",
+      "brand": "Apple",
+      "year": 2020,
+      "used": true,
+      "image": "/phones/12.webp",
+      "screen": "6.1″ · 60 Hz",
+      "cpu": "Apple Apple A14 Bionic",
+      "camera": "12 + 12 MP",
+      "source": "https://cellphones.com.vn/iphone-12-cu-dep.html",
+      "available": true,
+      "variants": [
+        {
+          "storage": 64,
+          "color": "Đen",
+          "price": 6990000
+        },
+        {
+          "storage": 64,
+          "color": "Trắng",
+          "price": 6990000
+        },
+        {
+          "storage": 64,
+          "color": "Xanh dương",
+          "price": 6990000
+        },
+        {
+          "storage": 64,
+          "color": "Xanh lá",
+          "price": 6990000
+        },
+        {
+          "storage": 64,
+          "color": "Đỏ",
+          "price": 6990000
+        },
+        {
+          "storage": 64,
+          "color": "Tím",
+          "price": 6990000
+        }
+      ]
+    },
+    {
+      "name": "iPhone 12 mini",
+      "brand": "Apple",
+      "year": 2020,
+      "used": true,
+      "image": "/phones/12m.jpg",
+      "screen": "5.4″ · 60 Hz",
+      "cpu": "Apple Apple A14 Bionic",
+      "camera": "12 + 12 MP",
+      "source": "https://cellphones.com.vn/iphone-12-mini-128gb-cu-dep.html",
+      "available": false,
+      "variants": [
+        {
+          "storage": 128,
+          "color": "Trắng",
+          "price": 6490000
+        },
+        {
+          "storage": 128,
+          "color": "Đen",
+          "price": 6490000
+        },
+        {
+          "storage": 128,
+          "color": "Tím",
+          "price": 6490000
+        },
+        {
+          "storage": 128,
+          "color": "Xanh lá",
+          "price": 6490000
+        },
+        {
+          "storage": 128,
+          "color": "Xanh dương",
+          "price": 6490000
+        },
+        {
+          "storage": 128,
+          "color": "Đỏ",
+          "price": 6490000
+        }
+      ]
+    },
+    {
+      "name": "iPhone 12 Pro",
+      "brand": "Apple",
+      "year": 2020,
+      "used": true,
+      "image": "/phones/12p.webp",
+      "screen": "6.1″ · 60 Hz",
+      "cpu": "Apple Apple A14 Bionic",
+      "camera": "12 + 12 + 12 MP",
+      "source": "https://cellphones.com.vn/iphone-12-pro-128gb-cu-dep.html",
+      "available": true,
+      "variants": [
+        {
+          "storage": 128,
+          "color": "Xám",
+          "price": 8790000
+        },
+        {
+          "storage": 128,
+          "color": "Vàng",
+          "price": 8790000
+        },
+        {
+          "storage": 128,
+          "color": "Bạc",
+          "price": 8790000
+        },
+        {
+          "storage": 128,
+          "color": "Xanh",
+          "price": 8790000
+        }
+      ]
+    },
+    {
+      "name": "iPhone 12 Pro Max",
+      "brand": "Apple",
+      "year": 2020,
+      "used": true,
+      "image": "/phones/12pm.webp",
+      "screen": "6.7″ · 60 Hz",
+      "cpu": "Apple Apple A14 Bionic",
+      "camera": "12 + 12 + 12 MP",
+      "source": "https://cellphones.com.vn/iphone-12-pro-max-cu-dep.html",
+      "available": false,
+      "variants": [
+        {
+          "storage": 128,
+          "color": "Xanh",
+          "price": 11590000
+        },
+        {
+          "storage": 128,
+          "color": "Bạc",
+          "price": 11590000
+        },
+        {
+          "storage": 128,
+          "color": "Vàng",
+          "price": 11590000
+        },
+        {
+          "storage": 128,
+          "color": "Xám",
+          "price": 11590000
+        }
+      ]
+    },
+    {
+      "name": "Samsung Galaxy S20",
+      "brand": "Samsung",
+      "year": 2020,
+      "used": true,
+      "image": "/phones/s20a.jpg",
+      "screen": "6.2″ · 120 Hz",
+      "cpu": "Exynos 990",
+      "camera": "12 + 64 + 12 MP",
+      "source": "https://cellphones.com.vn/samsung-galaxy-s20-cu-dep.html",
+      "available": false,
+      "variants": [
+        {
+          "storage": 128,
+          "color": "Xám",
+          "price": 8790000
+        },
+        {
+          "storage": 128,
+          "color": "Hồng",
+          "price": 8790000
+        }
+      ]
+    },
+    {
+      "name": "Samsung Galaxy S20 Plus",
+      "brand": "Samsung",
+      "year": 2020,
+      "used": true,
+      "image": "/phones/s20b.jpg",
+      "screen": "6.7″ · 120 Hz",
+      "cpu": "Exynos 990",
+      "camera": "12 + 64 + 12 MP",
+      "source": "https://cellphones.com.vn/samsung-galaxy-s20-plus-cu-dep.html",
+      "available": false,
+      "variants": [
+        {
+          "storage": 128,
+          "color": "Đen",
+          "price": 6090000
+        },
+        {
+          "storage": 128,
+          "color": "Xám",
+          "price": 8290000
+        },
+        {
+          "storage": 128,
+          "color": "Xanh",
+          "price": 7290000
+        },
+        {
+          "storage": 128,
+          "color": "BTS edition",
+          "price": 10390000
+        }
+      ]
+    },
+    {
+      "name": "Samsung Galaxy S20 Ultra",
+      "brand": "Samsung",
+      "year": 2020,
+      "used": true,
+      "image": "/phones/s20c.jpg",
+      "screen": "6.9″ · 120 Hz",
+      "cpu": "Exynos 990",
+      "camera": "108 + 48 + 12 MP",
+      "source": "https://cellphones.com.vn/samsung-galaxy-s20-ultra-cu-dep.html",
+      "available": false,
+      "variants": [
+        {
+          "storage": 128,
+          "color": "Đen",
+          "price": 8990000
+        },
+        {
+          "storage": 128,
+          "color": "Trắng",
+          "price": 9990000
+        },
+        {
+          "storage": 128,
+          "color": "Xám",
+          "price": 8890000
+        }
+      ]
+    },
+    {
+      "name": "Samsung Galaxy Note 20",
+      "brand": "Samsung",
+      "year": 2020,
+      "used": true,
+      "image": "/phones/s20d.jpg",
+      "screen": "6.7″ · 60 Hz",
+      "cpu": "Exynos 990",
+      "camera": "12 + 64 + 12 MP",
+      "source": "https://cellphones.com.vn/samsung-galaxy-note-20-cu-dep.html",
+      "available": false,
+      "variants": [
+        {
+          "storage": 256,
+          "color": "Vàng Đồng",
+          "price": 5390000
+        },
+        {
+          "storage": 256,
+          "color": "Xanh",
+          "price": 5390000
+        },
+        {
+          "storage": 256,
+          "color": "Xám",
+          "price": 5390000
+        }
+      ]
+    },
+    {
+      "name": "Samsung Galaxy Note 20 Ultra",
+      "brand": "Samsung",
+      "year": 2020,
+      "used": true,
+      "image": "/phones/20n.jpg",
+      "screen": "6.9″ · 120 Hz",
+      "cpu": "Exynos 990",
+      "camera": "108 + 12 + 12 MP",
+      "source": "https://cellphones.com.vn/samsung-galaxy-note-20-ultra-cu-dep.html",
+      "available": false,
+      "variants": [
+        {
+          "storage": 256,
+          "color": "Đồng",
+          "price": 6690000
+        },
+        {
+          "storage": 256,
+          "color": "Đen",
+          "price": 6690000
+        },
+        {
+          "storage": 256,
+          "color": "Trắng",
+          "price": 6690000
+        }
+      ]
+    },
+    {
+      "name": "Samsung Galaxy S20 FE",
+      "brand": "Samsung",
+      "year": 2020,
+      "used": true,
+      "image": "/phones/s20e.jpg",
+      "screen": "6.5″ · 120 Hz",
+      "cpu": "Exynos 990",
+      "camera": "12 + 12 + 8 MP",
+      "source": "https://cellphones.com.vn/samsung-galaxy-s20-fe-cu-dep.html",
+      "available": false,
+      "variants": [
+        {
+          "storage": 128,
+          "color": "Xanh dương",
+          "price": 3990000
+        },
+        {
+          "storage": 128,
+          "color": "Tím",
+          "price": 3990000
+        },
+        {
+          "storage": 128,
+          "color": "Cam",
+          "price": 3990000
+        }
+      ]
+    },
+    {
+      "name": "Xiaomi Mi 10T Pro",
+      "brand": "Xiaomi",
+      "year": 2020,
+      "used": true,
+      "image": "/phones/mi10.jpg",
+      "screen": "6.66″ · 144 Hz",
+      "cpu": "Snapdragon 865",
+      "camera": "108 + 13 + 5 MP",
+      "source": "https://cellphones.com.vn/xiaomi-mi-10t-pro-cu-dep.html",
+      "available": false,
+      "variants": [
+        {
+          "storage": 256,
+          "color": "Bạc",
+          "price": 6790000
+        },
+        {
+          "storage": 256,
+          "color": "Xanh",
+          "price": 5390000
+        },
+        {
+          "storage": 256,
+          "color": "Đen",
+          "price": 3890000
+        }
+      ]
+    },
+    {
+      "name": "OPPO Reno5",
+      "brand": "OPPO",
+      "year": 2020,
+      "used": true,
+      "image": "/phones/reno5.jpg",
+      "screen": "6.43″ · 90 Hz",
+      "cpu": "Snapdragon 720G",
+      "camera": "64 + 8 + 2 + 2 MP",
+      "source": "https://cellphones.com.vn/oppo-reno-5-cu-dep.html",
+      "available": false,
+      "variants": [
+        {
+          "storage": 128,
+          "color": "Bạc",
+          "price": 2590000
+        },
+        {
+          "storage": 128,
+          "color": "Đen",
+          "price": 3490000
+        }
+      ]
+    },
+    {
+      "name": "iPhone 13",
+      "brand": "Apple",
+      "year": 2021,
+      "used": false,
+      "image": "/phones/13new.webp",
+      "screen": "6.1″ · 60 Hz",
+      "cpu": "Apple Apple A15",
+      "camera": "12 + 12 MP",
+      "source": "https://cellphones.com.vn/iphone-13.html",
+      "available": true,
+      "variants": [
+        {
+          "storage": 128,
+          "color": "Trắng",
+          "price": 14990000
+        },
+        {
+          "storage": 128,
+          "color": "Đen",
+          "price": 14990000
+        }
+      ]
+    },
+    {
+      "name": "iPhone 13 mini",
+      "brand": "Apple",
+      "year": 2021,
+      "used": true,
+      "image": "/phones/13m.jpg",
+      "screen": "5.4″ · 60 Hz",
+      "cpu": "Apple Apple A15 Bionic",
+      "camera": "12 + 12 MP",
+      "source": "https://cellphones.com.vn/iphone-13-mini-256gb-cu-dep.html",
+      "available": false,
+      "variants": [
+        {
+          "storage": 256,
+          "color": "Đỏ",
+          "price": 8190000
+        },
+        {
+          "storage": 256,
+          "color": "Đen",
+          "price": 8190000
+        },
+        {
+          "storage": 256,
+          "color": "Xanh dương",
+          "price": 8190000
+        },
+        {
+          "storage": 256,
+          "color": "Hồng",
+          "price": 8190000
+        },
+        {
+          "storage": 256,
+          "color": "Trắng",
+          "price": 8190000
+        },
+        {
+          "storage": 256,
+          "color": "Xanh lá",
+          "price": 8190000
+        }
+      ]
+    },
+    {
+      "name": "iPhone 13 Pro",
+      "brand": "Apple",
+      "year": 2021,
+      "used": true,
+      "image": "/phones/13p.png",
+      "screen": "6.1″ · 120 Hz",
+      "cpu": "Apple Apple A15",
+      "camera": "12 + 12 + 12 MP",
+      "source": "https://cellphones.com.vn/iphone-13-pro-cu-dep.html",
+      "available": false,
+      "variants": [
+        {
+          "storage": 128,
+          "color": "Xanh dương",
+          "price": 10490000
+        },
+        {
+          "storage": 128,
+          "color": "Xám",
+          "price": 10490000
+        },
+        {
+          "storage": 128,
+          "color": "Vàng",
+          "price": 10490000
+        },
+        {
+          "storage": 128,
+          "color": "Bạc",
+          "price": 10490000
+        },
+        {
+          "storage": 128,
+          "color": "Xanh lá",
+          "price": 10490000
+        }
+      ]
+    },
+    {
+      "name": "iPhone 13 Pro Max",
+      "brand": "Apple",
+      "year": 2021,
+      "used": true,
+      "image": "/phones/13pm.png",
+      "screen": "6.7″ · 120 Hz",
+      "cpu": "Apple Apple A15",
+      "camera": "12 + 12 + 12 MP",
+      "source": "https://cellphones.com.vn/iphone-13-pro-max-128gb-cu-dep.html",
+      "available": true,
+      "variants": [
+        {
+          "storage": 128,
+          "color": "Xanh dương",
+          "price": 13090000
+        },
+        {
+          "storage": 128,
+          "color": "Vàng",
+          "price": 13090000
+        },
+        {
+          "storage": 128,
+          "color": "Xám",
+          "price": 13090000
+        },
+        {
+          "storage": 128,
+          "color": "Xanh lá",
+          "price": 13090000
+        },
+        {
+          "storage": 128,
+          "color": "Bạc",
+          "price": 13090000
+        }
+      ]
+    },
+    {
+      "name": "Samsung Galaxy S21",
+      "brand": "Samsung",
+      "year": 2021,
+      "used": true,
+      "image": "/phones/21s.jpg",
+      "screen": "6.2″ · 120 Hz",
+      "cpu": "Exynos 2100",
+      "camera": "12 + 64 + 12 MP",
+      "source": "https://cellphones.com.vn/samsung-galaxy-s21-cu-dep.html",
+      "available": false,
+      "variants": [
+        {
+          "storage": 128,
+          "color": "Tím",
+          "price": 5790000
+        },
+        {
+          "storage": 128,
+          "color": "Trắng",
+          "price": 5790000
+        },
+        {
+          "storage": 128,
+          "color": "Bạc",
+          "price": 5790000
+        },
+        {
+          "storage": 128,
+          "color": "Xám",
+          "price": 5790000
+        }
+      ]
+    },
+    {
+      "name": "Samsung Galaxy S21 Plus",
+      "brand": "Samsung",
+      "year": 2021,
+      "used": true,
+      "image": "/phones/21plus.jpg",
+      "screen": "6.7″ · 120 Hz",
+      "cpu": "Exynos 2100",
+      "camera": "12 + 64 + 12 MP",
+      "source": "https://cellphones.com.vn/samsung-galaxy-s21-plus-cu-dep.html",
+      "available": false,
+      "variants": [
+        {
+          "storage": 128,
+          "color": "Bạc",
+          "price": 6090000
+        },
+        {
+          "storage": 128,
+          "color": "Tím",
+          "price": 6090000
+        },
+        {
+          "storage": 128,
+          "color": "Đen",
+          "price": 6090000
+        },
+        {
+          "storage": 128,
+          "color": "Đỏ",
+          "price": 6090000
+        }
+      ]
+    },
+    {
+      "name": "Samsung Galaxy S21 Ultra",
+      "brand": "Samsung",
+      "year": 2021,
+      "used": true,
+      "image": "/phones/21u.jpg",
+      "screen": "6.8″ · 120 Hz",
+      "cpu": "Exynos 2100",
+      "camera": "108 + 12 + 10 + 10 MP",
+      "source": "https://cellphones.com.vn/samsung-galaxy-s21-ultra-128gb-cu-dep.html",
+      "available": false,
+      "variants": [
+        {
+          "storage": 128,
+          "color": "Xám",
+          "price": 7390000
+        },
+        {
+          "storage": 128,
+          "color": "Bạc",
+          "price": 7390000
+        },
+        {
+          "storage": 128,
+          "color": "Đen",
+          "price": 7390000
+        },
+        {
+          "storage": 128,
+          "color": "Xanh Đen",
+          "price": 7390000
+        }
+      ]
+    },
+    {
+      "name": "Samsung Galaxy Z Flip3",
+      "brand": "Samsung",
+      "year": 2021,
+      "used": true,
+      "image": "/phones/zflip3.png",
+      "screen": "6.7″ · 120 Hz",
+      "cpu": "Snapdragon 888",
+      "camera": "12 + 12 MP",
+      "source": "https://cellphones.com.vn/samsung-galaxy-z-flip-3-cu-dep.html",
+      "available": false,
+      "variants": [
+        {
+          "storage": 128,
+          "color": "Xanh",
+          "price": 4090000
+        },
+        {
+          "storage": 128,
+          "color": "Tím",
+          "price": 4390000
+        },
+        {
+          "storage": 128,
+          "color": "Kem",
+          "price": 4090000
+        },
+        {
+          "storage": 128,
+          "color": "Hồng",
+          "price": 4090000
+        },
+        {
+          "storage": 128,
+          "color": "Đen",
+          "price": 4090000
+        },
+        {
+          "storage": 128,
+          "color": "Xám",
+          "price": 4090000
+        },
+        {
+          "storage": 128,
+          "color": "Trắng",
+          "price": 4090000
+        }
+      ]
+    },
+    {
+      "name": "Xiaomi Mi 11",
+      "brand": "Xiaomi",
+      "year": 2021,
+      "used": true,
+      "image": "/phones/mi11.jpg",
+      "screen": "6.81″ · 120 Hz",
+      "cpu": "Snapdragon 888",
+      "camera": "108 + 13 + 5 MP",
+      "source": "https://cellphones.com.vn/xiaomi-mi-11-cu-dep.html",
+      "available": false,
+      "variants": [
+        {
+          "storage": 256,
+          "color": "Trắng",
+          "price": 6290000
+        }
+      ]
+    },
+    {
+      "name": "iPhone 14",
+      "brand": "Apple",
+      "year": 2022,
+      "used": true,
+      "image": "/phones/14.jpg",
+      "screen": "6.1″ · 60 Hz",
+      "cpu": "Apple Apple A15 Bionic",
+      "camera": "12 + 12 MP",
+      "source": "https://cellphones.com.vn/iphone-14-cu-dep.html",
+      "available": true,
+      "variants": [
+        {
+          "storage": 128,
+          "color": "Tím",
+          "price": 11190000
+        },
+        {
+          "storage": 128,
+          "color": "Xanh dương",
+          "price": 11190000
+        },
+        {
+          "storage": 128,
+          "color": "Trắng",
+          "price": 11190000
+        },
+        {
+          "storage": 128,
+          "color": "Đen",
+          "price": 11190000
+        },
+        {
+          "storage": 128,
+          "color": "Đỏ",
+          "price": 11190000
+        },
+        {
+          "storage": 128,
+          "color": "Vàng",
+          "price": 11190000
+        }
+      ]
+    },
+    {
+      "name": "iPhone 14 Plus",
+      "brand": "Apple",
+      "year": 2022,
+      "used": true,
+      "image": "/phones/14plus.webp",
+      "screen": "6.7″ · 60 Hz",
+      "cpu": "Apple Apple A15 Bionic",
+      "camera": "12 + 12 MP",
+      "source": "https://cellphones.com.vn/iphone-14-plus-cu-dep.html",
+      "available": true,
+      "variants": [
+        {
+          "storage": 128,
+          "color": "Tím",
+          "price": 13190000
+        },
+        {
+          "storage": 128,
+          "color": "Xanh dương",
+          "price": 13190000
+        },
+        {
+          "storage": 128,
+          "color": "Đỏ",
+          "price": 13190000
+        },
+        {
+          "storage": 128,
+          "color": "Đen",
+          "price": 13190000
+        },
+        {
+          "storage": 128,
+          "color": "Vàng",
+          "price": 13190000
+        },
+        {
+          "storage": 128,
+          "color": "Trắng",
+          "price": 13190000
+        }
+      ]
+    },
+    {
+      "name": "iPhone 14 Pro",
+      "brand": "Apple",
+      "year": 2022,
+      "used": true,
+      "image": "/phones/14p.webp",
+      "screen": "6.1″ · 120 Hz",
+      "cpu": "Apple Apple A16 Bionic",
+      "camera": "48 + 12 + 12 MP",
+      "source": "https://cellphones.com.vn/iphone-14-pro-cu-dep.html",
+      "available": true,
+      "variants": [
+        {
+          "storage": 128,
+          "color": "Tím",
+          "price": 15590000
+        },
+        {
+          "storage": 128,
+          "color": "Đen",
+          "price": 15590000
+        },
+        {
+          "storage": 128,
+          "color": "Bạc",
+          "price": 15590000
+        },
+        {
+          "storage": 128,
+          "color": "Vàng",
+          "price": 15590000
+        }
+      ]
+    },
+    {
+      "name": "iPhone 14 Pro Max",
+      "brand": "Apple",
+      "year": 2022,
+      "used": true,
+      "image": "/phones/14pm.webp",
+      "screen": "6.7″ · 120 Hz",
+      "cpu": "Apple Apple A16 Bionic",
+      "camera": "48 + 12 + 12 MP",
+      "source": "https://cellphones.com.vn/iphone-14-pro-max-cu-dep.html",
+      "available": true,
+      "variants": [
+        {
+          "storage": 128,
+          "color": "Tím",
+          "price": 16890000
+        },
+        {
+          "storage": 128,
+          "color": "Vàng",
+          "price": 17390000
+        },
+        {
+          "storage": 128,
+          "color": "Đen",
+          "price": 17390000
+        },
+        {
+          "storage": 128,
+          "color": "Bạc",
+          "price": 17390000
+        }
+      ]
+    },
+    {
+      "name": "Samsung Galaxy S21 FE",
+      "brand": "Samsung",
+      "year": 2022,
+      "used": true,
+      "image": "/phones/21fe.png",
+      "screen": "6.4″ · 120 Hz",
+      "cpu": "Exynos 2100",
+      "camera": "12 + 12 + 8 MP",
+      "source": "https://cellphones.com.vn/samsung-galaxy-s21-fe-8gb-128gb-cu-dep.html",
+      "available": false,
+      "variants": [
+        {
+          "storage": 128,
+          "color": "Xám",
+          "price": 5090000
+        },
+        {
+          "storage": 128,
+          "color": "Xanh lá",
+          "price": 5090000
+        },
+        {
+          "storage": 128,
+          "color": "Trắng",
+          "price": 5090000
+        },
+        {
+          "storage": 128,
+          "color": "Tím",
+          "price": 5090000
+        }
+      ]
+    },
+    {
+      "name": "Samsung Galaxy S22",
+      "brand": "Samsung",
+      "year": 2022,
+      "used": true,
+      "image": "/phones/22s.jpg",
+      "screen": "6.1″ · 120 Hz",
+      "cpu": "Snapdragon 8 Gen 1",
+      "camera": "50 + 12 + 10 MP",
+      "source": "https://cellphones.com.vn/samsung-galaxy-s22-cu-dep.html",
+      "available": false,
+      "variants": [
+        {
+          "storage": 128,
+          "color": "Đen",
+          "price": 6990000
+        },
+        {
+          "storage": 128,
+          "color": "Xanh",
+          "price": 6990000
+        },
+        {
+          "storage": 128,
+          "color": "Hồng",
+          "price": 6990000
+        },
+        {
+          "storage": 128,
+          "color": "Trắng",
+          "price": 6990000
+        },
+        {
+          "storage": 128,
+          "color": "Tím",
+          "price": 6990000
+        }
+      ]
+    },
+    {
+      "name": "Samsung Galaxy S22 Plus",
+      "brand": "Samsung",
+      "year": 2022,
+      "used": true,
+      "image": "/phones/22plus.jpg",
+      "screen": "6.6″ · 120 Hz",
+      "cpu": "Snapdragon 8 Gen 1",
+      "camera": "50 + 12 + 10 MP",
+      "source": "https://cellphones.com.vn/samsung-galaxy-s22-plus-8gb-128gb-cu-dep.html",
+      "available": false,
+      "variants": [
+        {
+          "storage": 128,
+          "color": "Xanh",
+          "price": 8190000
+        },
+        {
+          "storage": 128,
+          "color": "Trắng",
+          "price": 8190000
+        },
+        {
+          "storage": 128,
+          "color": "Đen",
+          "price": 8190000
+        },
+        {
+          "storage": 128,
+          "color": "Hồng",
+          "price": 8190000
+        },
+        {
+          "storage": 128,
+          "color": "Vàng",
+          "price": 8190000
+        }
+      ]
+    },
+    {
+      "name": "Samsung Galaxy S22 Ultra",
+      "brand": "Samsung",
+      "year": 2022,
+      "used": true,
+      "image": "/phones/22u.jpg",
+      "screen": "6.8″ · 120 Hz",
+      "cpu": "Snapdragon 8 Gen 1",
+      "camera": "108 + 12 + 10 + 10 MP",
+      "source": "https://cellphones.com.vn/samsung-galaxy-s22-ultra-12gb-256gb-cu-dep.html",
+      "available": false,
+      "variants": [
+        {
+          "storage": 256,
+          "color": "Đen",
+          "price": 11990000
+        },
+        {
+          "storage": 256,
+          "color": "Đỏ",
+          "price": 11990000
+        },
+        {
+          "storage": 256,
+          "color": "Trắng",
+          "price": 11990000
+        },
+        {
+          "storage": 256,
+          "color": "Xanh",
+          "price": 11990000
+        },
+        {
+          "storage": 256,
+          "color": "Tím",
+          "price": 11990000
+        },
+        {
+          "storage": 256,
+          "color": "Xanh dương",
+          "price": 11990000
+        },
+        {
+          "storage": 256,
+          "color": "Xám",
+          "price": 11990000
+        },
+        {
+          "storage": 256,
+          "color": "Đỏ rượu vang",
+          "price": 11990000
+        }
+      ]
+    },
+    {
+      "name": "Samsung Galaxy Z Flip4",
+      "brand": "Samsung",
+      "year": 2022,
+      "used": true,
+      "image": "/phones/zflip4.jpg",
+      "screen": "6.7″ · 120 Hz",
+      "cpu": "Snapdragon 8+ Gen 1",
+      "camera": "12 + 12 MP",
+      "source": "https://cellphones.com.vn/samsung-galaxy-z-flip-4-cu-dep.html",
+      "available": false,
+      "variants": [
+        {
+          "storage": 128,
+          "color": "Xám",
+          "price": 4990000
+        },
+        {
+          "storage": 128,
+          "color": "Xanh",
+          "price": 4990000
+        },
+        {
+          "storage": 128,
+          "color": "Tím",
+          "price": 4990000
+        },
+        {
+          "storage": 128,
+          "color": "Vàng",
+          "price": 4990000
+        }
+      ]
+    },
+    {
+      "name": "Samsung Galaxy Z Fold4",
+      "brand": "Samsung",
+      "year": 2022,
+      "used": true,
+      "image": "/phones/zfold4.jpg",
+      "screen": "7.6″ · 120 Hz",
+      "cpu": "Snapdragon 8 Plus Gen 1",
+      "camera": "50 + 12 + 10 MP",
+      "source": "https://cellphones.com.vn/samsung-galaxy-z-fold-4-cu-dep.html",
+      "available": false,
+      "variants": [
+        {
+          "storage": 256,
+          "color": "Xanh",
+          "price": 9990000
+        },
+        {
+          "storage": 256,
+          "color": "Kem",
+          "price": 9990000
+        },
+        {
+          "storage": 256,
+          "color": "Đen",
+          "price": 9990000
+        }
+      ]
+    },
+    {
+      "name": "Xiaomi 12",
+      "brand": "Xiaomi",
+      "year": 2022,
+      "used": true,
+      "image": "/phones/mi12.png",
+      "screen": "6.28″ · 120 Hz",
+      "cpu": "Snapdragon 8 Gen 1",
+      "camera": "50 + 13 + 5 MP",
+      "source": "https://cellphones.com.vn/xiaomi-mi-12-cu-dep.html",
+      "available": false,
+      "variants": [
+        {
+          "storage": 256,
+          "color": "Xanh dương",
+          "price": 5290000
+        },
+        {
+          "storage": 256,
+          "color": "Xám",
+          "price": 5290000
+        },
+        {
+          "storage": 256,
+          "color": "Tím",
+          "price": 5290000
+        }
+      ]
+    },
+    {
+      "name": "iPhone 15 Plus",
+      "brand": "Apple",
+      "year": 2023,
+      "used": true,
+      "image": "/phones/15plus.png",
+      "screen": "6.7″ · 60 Hz",
+      "cpu": "Apple Apple A16 Bionic",
+      "camera": "48 + 12 MP",
+      "source": "https://cellphones.com.vn/iphone-15-plus-cu-dep.html",
+      "available": true,
+      "variants": [
+        {
+          "storage": 128,
+          "color": "Vàng",
+          "price": 15890000
+        },
+        {
+          "storage": 128,
+          "color": "Đen",
+          "price": 15890000
+        },
+        {
+          "storage": 128,
+          "color": "Hồng",
+          "price": 15890000
+        },
+        {
+          "storage": 128,
+          "color": "Xanh dương",
+          "price": 15890000
+        },
+        {
+          "storage": 128,
+          "color": "Xanh lá",
+          "price": 15890000
+        }
+      ]
+    },
+    {
+      "name": "iPhone 15 Pro",
+      "brand": "Apple",
+      "year": 2023,
+      "used": true,
+      "image": "/phones/15p.png",
+      "screen": "6.1″ · 120 Hz",
+      "cpu": "Apple A17 Pro",
+      "camera": "48 + 12 + 12 MP",
+      "source": "https://cellphones.com.vn/iphone-15-pro-128gb-cu-dep.html",
+      "available": true,
+      "variants": [
+        {
+          "storage": 128,
+          "color": "Titan Đen",
+          "price": 18490000
+        },
+        {
+          "storage": 128,
+          "color": "Titan Xanh",
+          "price": 18190000
+        },
+        {
+          "storage": 128,
+          "color": "Titan Tự Nhiên",
+          "price": 18490000
+        },
+        {
+          "storage": 128,
+          "color": "Titan Trắng",
+          "price": 18490000
+        }
+      ]
+    },
+    {
+      "name": "iPhone 15 Pro Max",
+      "brand": "Apple",
+      "year": 2023,
+      "used": true,
+      "image": "/phones/15pm.webp",
+      "screen": "6.7″ · 120 Hz",
+      "cpu": "Apple A17 Pro",
+      "camera": "48 + 12 + 12 MP",
+      "source": "https://cellphones.com.vn/iphone-15-pro-max-256gb-cu-dep.html",
+      "available": true,
+      "variants": [
+        {
+          "storage": 256,
+          "color": "Titan Tự Nhiên",
+          "price": 21690000
+        },
+        {
+          "storage": 256,
+          "color": "Titan Xanh",
+          "price": 21690000
+        },
+        {
+          "storage": 256,
+          "color": "Titan Trắng",
+          "price": 21690000
+        },
+        {
+          "storage": 256,
+          "color": "Titan Đen",
+          "price": 21690000
+        }
+      ]
+    },
+    {
+      "name": "Samsung Galaxy S23",
+      "brand": "Samsung",
+      "year": 2023,
+      "used": true,
+      "image": "/phones/23s.webp",
+      "screen": "6.1″ · 120 Hz",
+      "cpu": "Snapdragon 8 Gen 2",
+      "camera": "50 + 12 + 10 MP",
+      "source": "https://cellphones.com.vn/samsung-galaxy-s23-128gb-cu-dep.html",
+      "available": false,
+      "variants": [
+        {
+          "storage": 128,
+          "color": "Tím",
+          "price": 9490000
+        },
+        {
+          "storage": 128,
+          "color": "Xanh",
+          "price": 9490000
+        },
+        {
+          "storage": 128,
+          "color": "Đen",
+          "price": 9490000
+        },
+        {
+          "storage": 128,
+          "color": "Kem",
+          "price": 9490000
+        }
+      ]
+    },
+    {
+      "name": "Samsung Galaxy S23 Plus",
+      "brand": "Samsung",
+      "year": 2023,
+      "used": true,
+      "image": "/phones/23plus.webp",
+      "screen": "6.6″ · 120 Hz",
+      "cpu": "Snapdragon 8 Gen 2",
+      "camera": "50 + 12 + 10 MP",
+      "source": "https://cellphones.com.vn/samsung-galaxy-s23-plus-cu-dep.html",
+      "available": true,
+      "variants": [
+        {
+          "storage": 256,
+          "color": "Kem",
+          "price": 11490000
+        },
+        {
+          "storage": 256,
+          "color": "Tím",
+          "price": 11490000
+        },
+        {
+          "storage": 256,
+          "color": "Đen",
+          "price": 11490000
+        },
+        {
+          "storage": 256,
+          "color": "Xanh",
+          "price": 11490000
+        },
+        {
+          "storage": 256,
+          "color": "Hồng",
+          "price": 11490000
+        }
+      ]
+    },
+    {
+      "name": "Samsung Galaxy S23 Ultra",
+      "brand": "Samsung",
+      "year": 2023,
+      "used": true,
+      "image": "/phones/23u.webp",
+      "screen": "6.8″ · 120 Hz",
+      "cpu": "Snapdragon 8 Gen 2",
+      "camera": "200 + 12 + 10 + 10 MP",
+      "source": "https://cellphones.com.vn/samsung-galaxy-s23-ultra-cu-dep.html",
+      "available": true,
+      "variants": [
+        {
+          "storage": 256,
+          "color": "Đen",
+          "price": 14490000
+        },
+        {
+          "storage": 256,
+          "color": "Xanh",
+          "price": 14490000
+        },
+        {
+          "storage": 256,
+          "color": "Kem",
+          "price": 14490000
+        },
+        {
+          "storage": 256,
+          "color": "Xám",
+          "price": 14490000
+        },
+        {
+          "storage": 256,
+          "color": "Tím",
+          "price": 14490000
+        },
+        {
+          "storage": 256,
+          "color": "Xanh dương",
+          "price": 14490000
+        },
+        {
+          "storage": 256,
+          "color": "Đỏ",
+          "price": 14490000
+        },
+        {
+          "storage": 256,
+          "color": "Xanh bơ",
+          "price": 14490000
+        }
+      ]
+    },
+    {
+      "name": "Samsung Galaxy S23 FE",
+      "brand": "Samsung",
+      "year": 2023,
+      "used": true,
+      "image": "/phones/23fe.png",
+      "screen": "6.4″ · 120 Hz",
+      "cpu": "Exynos 2200",
+      "camera": "50 + 12 + 8 MP",
+      "source": "https://cellphones.com.vn/samsung-galaxy-s23-fe-5g-8gb-256gb-cu-dep.html",
+      "available": false,
+      "variants": [
+        {
+          "storage": 256,
+          "color": "Xanh dương",
+          "price": 8790000
+        },
+        {
+          "storage": 256,
+          "color": "Cam",
+          "price": 8790000
+        },
+        {
+          "storage": 256,
+          "color": "Xám",
+          "price": 8790000
+        },
+        {
+          "storage": 256,
+          "color": "Tím",
+          "price": 8790000
+        },
+        {
+          "storage": 256,
+          "color": "Xanh lá",
+          "price": 8790000
+        }
+      ]
+    },
+    {
+      "name": "Xiaomi 13",
+      "brand": "Xiaomi",
+      "year": 2023,
+      "used": true,
+      "image": "/phones/mi13.png",
+      "screen": "6.36″ · 120 Hz",
+      "cpu": "Snapdragon 8 Gen 2",
+      "camera": "50 + 12 + 10 MP",
+      "source": "https://cellphones.com.vn/xiaomi-13-cu-dep.html",
+      "available": false,
+      "variants": [
+        {
+          "storage": 256,
+          "color": "Đen",
+          "price": 7790000
+        },
+        {
+          "storage": 256,
+          "color": "Trắng",
+          "price": 7790000
+        },
+        {
+          "storage": 256,
+          "color": "Xanh lá",
+          "price": 7790000
+        }
+      ]
+    },
+    {
+      "name": "iPhone 16 Plus",
+      "brand": "Apple",
+      "year": 2024,
+      "used": false,
+      "image": "/phones/16plusnew.webp",
+      "screen": "6.7″ · 60 Hz",
+      "cpu": "Apple Apple A18",
+      "camera": "48 + 12 MP",
+      "source": "https://cellphones.com.vn/iphone-16-plus.html",
+      "available": true,
+      "variants": [
+        {
+          "storage": 128,
+          "color": "Đen",
+          "price": 25990000
+        },
+        {
+          "storage": 128,
+          "color": "Trắng",
+          "price": 25990000
+        },
+        {
+          "storage": 128,
+          "color": "Hồng",
+          "price": 25990000
+        },
+        {
+          "storage": 128,
+          "color": "Xanh Mòng Két",
+          "price": 25990000
+        },
+        {
+          "storage": 128,
+          "color": "Xanh Lưu Ly",
+          "price": 25990000
+        }
+      ]
+    },
+    {
+      "name": "iPhone 16 Pro Max",
+      "brand": "Apple",
+      "year": 2024,
+      "used": true,
+      "image": "/phones/16pm.webp",
+      "screen": "6.9″ · 120 Hz",
+      "cpu": "Apple Apple A18 Pro",
+      "camera": "48 + 48 + 12 MP",
+      "source": "https://cellphones.com.vn/iphone-16-pro-max256gb-cu-dep.html",
+      "available": true,
+      "variants": [
+        {
+          "storage": 256,
+          "color": "Titan Tự Nhiên",
+          "price": 25690000
+        },
+        {
+          "storage": 256,
+          "color": "Titan Vàng",
+          "price": 25690000
+        },
+        {
+          "storage": 256,
+          "color": "Titan Trắng",
+          "price": 25690000
+        },
+        {
+          "storage": 256,
+          "color": "Titan Đen",
+          "price": 25690000
+        }
+      ]
+    },
+    {
+      "name": "Samsung Galaxy S24",
+      "brand": "Samsung",
+      "year": 2024,
+      "used": true,
+      "image": "/phones/24s.png",
+      "screen": "6.2″ · 120 Hz",
+      "cpu": "Exynos 2400",
+      "camera": "50 + 12 + 10 MP",
+      "source": "https://cellphones.com.vn/samsung-galaxy-s24-cu-dep.html",
+      "available": false,
+      "variants": [
+        {
+          "storage": 256,
+          "color": "Xám",
+          "price": 10990000
+        },
+        {
+          "storage": 256,
+          "color": "Vàng",
+          "price": 10990000
+        },
+        {
+          "storage": 256,
+          "color": "Xanh Lục",
+          "price": 10990000
+        },
+        {
+          "storage": 256,
+          "color": "Đen",
+          "price": 10990000
+        },
+        {
+          "storage": 256,
+          "color": "Cam",
+          "price": 10990000
+        },
+        {
+          "storage": 256,
+          "color": "Tím",
+          "price": 10990000
+        },
+        {
+          "storage": 256,
+          "color": "Xanh dương",
+          "price": 10990000
+        }
+      ]
+    },
+    {
+      "name": "Samsung Galaxy S24 Plus",
+      "brand": "Samsung",
+      "year": 2024,
+      "used": true,
+      "image": "/phones/24plus.png",
+      "screen": "6.7″ · 120 Hz",
+      "cpu": "Exynos 2400",
+      "camera": "50 + 12 + 10 MP",
+      "source": "https://cellphones.com.vn/samsung-galaxy-s24-plus-cu-dep.html",
+      "available": false,
+      "variants": [
+        {
+          "storage": 256,
+          "color": "Đen",
+          "price": 12990000
+        },
+        {
+          "storage": 256,
+          "color": "Xám",
+          "price": 12990000
+        },
+        {
+          "storage": 256,
+          "color": "Vàng",
+          "price": 12990000
+        },
+        {
+          "storage": 256,
+          "color": "Tím",
+          "price": 12990000
+        },
+        {
+          "storage": 256,
+          "color": "Xanh dương",
+          "price": 12990000
+        }
+      ]
+    },
+    {
+      "name": "Samsung Galaxy S24 Ultra",
+      "brand": "Samsung",
+      "year": 2024,
+      "used": true,
+      "image": "/phones/24u.png",
+      "screen": "6.8″ · 120 Hz",
+      "cpu": "Snapdragon 8 Gen 3 For Galaxy",
+      "camera": "200 + 50 + 12 + 10 MP",
+      "source": "https://cellphones.com.vn/samsung-galaxy-s24-ultra-12gb-256gb-cu-dep.html",
+      "available": false,
+      "variants": [
+        {
+          "storage": 256,
+          "color": "Vàng",
+          "price": 17790000
+        },
+        {
+          "storage": 256,
+          "color": "Xám",
+          "price": 17790000
+        },
+        {
+          "storage": 256,
+          "color": "Xanh Lục",
+          "price": 17790000
+        },
+        {
+          "storage": 256,
+          "color": "Đen",
+          "price": 17790000
+        },
+        {
+          "storage": 256,
+          "color": "Tím",
+          "price": 17790000
+        },
+        {
+          "storage": 256,
+          "color": "Cam",
+          "price": 17790000
+        },
+        {
+          "storage": 256,
+          "color": "Xanh dương",
+          "price": 17790000
+        }
+      ]
+    },
+    {
+      "name": "Samsung Galaxy S24 FE",
+      "brand": "Samsung",
+      "year": 2024,
+      "used": true,
+      "image": "/phones/24fe.png",
+      "screen": "6.7″ · 120 Hz",
+      "cpu": "Exynos 2400e",
+      "camera": "50 + 12 + 8 MP",
+      "source": "https://cellphones.com.vn/dien-thoai-samsung-galaxy-s24-fe-cu-dep.html",
+      "available": false,
+      "variants": [
+        {
+          "storage": 128,
+          "color": "Đen",
+          "price": 9290000
+        },
+        {
+          "storage": 128,
+          "color": "Xám",
+          "price": 9290000
+        },
+        {
+          "storage": 128,
+          "color": "Xanh dương",
+          "price": 9290000
+        },
+        {
+          "storage": 128,
+          "color": "Xanh lá",
+          "price": 9290000
+        }
+      ]
+    },
+    {
+      "name": "OPPO Find X8",
+      "brand": "OPPO",
+      "year": 2024,
+      "used": false,
+      "image": "/phones/x8.webp",
+      "screen": "6.59″ · 120 Hz",
+      "cpu": "Dimensity 9400",
+      "camera": "50 + 50 + 50 MP",
+      "source": "https://cellphones.com.vn/dien-thoai-oppo-find-x8.html",
+      "available": true,
+      "variants": [
+        {
+          "storage": 512,
+          "color": "Đen",
+          "price": 19490000
+        },
+        {
+          "storage": 512,
+          "color": "Xám",
+          "price": 19490000
+        }
+      ]
+    },
+    {
+      "name": "Samsung Galaxy S25 FE",
+      "brand": "Samsung",
+      "year": 2025,
+      "used": false,
+      "image": "/phones/25fe.webp",
+      "screen": "6.7″ · 120 Hz",
+      "cpu": "Exynos 2400",
+      "camera": "50 + 12 + 8 MP",
+      "source": "https://cellphones.com.vn/dien-thoai-samsung-galaxy-s25-fe.html",
+      "available": true,
+      "variants": [
+        {
+          "storage": 128,
+          "color": "Đen",
+          "price": 12890000
+        },
+        {
+          "storage": 128,
+          "color": "Xanh dương nhạt",
+          "price": 12890000
+        },
+        {
+          "storage": 128,
+          "color": "Xanh navy",
+          "price": 12890000
+        }
+      ]
+    },
+    {
+      "name": "Samsung Galaxy S25 Edge",
+      "brand": "Samsung",
+      "year": 2025,
+      "used": false,
+      "image": "/phones/25edge.jpg",
+      "screen": "6.7″ · 120 Hz",
+      "cpu": "Snapdragon 8 Elite for Galaxy",
+      "camera": "200 + 12 MP",
+      "source": "https://cellphones.com.vn/dien-thoai-samsung-galaxy-s25-edge.html",
+      "available": true,
+      "variants": [
+        {
+          "storage": 256,
+          "color": "Bạc",
+          "price": 17990000
+        },
+        {
+          "storage": 256,
+          "color": "Đen",
+          "price": 17990000
+        },
+        {
+          "storage": 256,
+          "color": "Xanh",
+          "price": 17990000
+        }
+      ]
+    },
+    {
+      "name": "Samsung Galaxy Z Fold7",
+      "brand": "Samsung",
+      "year": 2025,
+      "used": false,
+      "image": "/phones/fold7.jpg",
+      "screen": "8.0″ · 120 Hz",
+      "cpu": "Snapdragon 8 Elite For Galaxy",
+      "camera": "200 + 12 + 10 MP",
+      "source": "https://cellphones.com.vn/dien-thoai-samsung-galaxy-z-fold-7.html",
+      "available": true,
+      "variants": [
+        {
+          "storage": 256,
+          "color": "Xám bóng",
+          "price": 34990000
+        },
+        {
+          "storage": 256,
+          "color": "Xanh bóng",
+          "price": 34990000
+        },
+        {
+          "storage": 256,
+          "color": "Đen tuyền",
+          "price": 34990000
+        }
+      ]
+    },
+    {
+      "name": "iPhone 17e",
+      "brand": "Apple",
+      "year": 2026,
+      "used": false,
+      "image": "/phones/17e.webp",
+      "screen": "6.1″ · 60 Hz",
+      "cpu": "Apple Apple A19",
+      "camera": "48 MP",
+      "source": "https://cellphones.com.vn/iphone-17e.html",
+      "available": true,
+      "variants": [
+        {
+          "storage": 256,
+          "color": "Đen",
+          "price": 21990000
+        },
+        {
+          "storage": 256,
+          "color": "Trắng",
+          "price": 21990000
+        },
+        {
+          "storage": 256,
+          "color": "Hồng",
+          "price": 21990000
+        }
+      ]
+    },
+    {
+      "name": "iPhone 18 Pro",
+      "brand": "Apple",
+      "year": 2026,
+      "used": false,
+      "image": "/phones/18p.webp",
+      "screen": "6.3″ · 120 Hz",
+      "cpu": "Apple A20 Pro",
+      "camera": "48 + 48 + 48 MP",
+      "source": "https://cellphones.com.vn/iphone-18-pro.html",
+      "available": true,
+      "variants": [
+        {
+          "storage": 256,
+          "color": "Đỏ Burgundy",
+          "price": 38990000
+        },
+        {
+          "storage": 256,
+          "color": "Băng Thanh",
+          "price": 38990000
+        },
+        {
+          "storage": 256,
+          "color": "Bạc",
+          "price": 38990000
+        },
+        {
+          "storage": 256,
+          "color": "Đen",
+          "price": 38690000
+        }
+      ]
+    },
+    {
+      "name": "iPhone 18 Pro Max",
+      "brand": "Apple",
+      "year": 2026,
+      "used": false,
+      "image": "/phones/18pm.jpg",
+      "screen": "6.9″ · 120 Hz",
+      "cpu": "Apple Apple A20 Pro",
+      "camera": "48 + 48 + 48 MP",
+      "source": "https://cellphones.com.vn/iphone-18-pro-max.html",
+      "available": true,
+      "variants": [
+        {
+          "storage": 256,
+          "color": "Đỏ Burgundy",
+          "price": 41490000
+        },
+        {
+          "storage": 256,
+          "color": "Băng Thanh",
+          "price": 41490000
+        },
+        {
+          "storage": 256,
+          "color": "Đen",
+          "price": 41290000
+        },
+        {
+          "storage": 256,
+          "color": "Bạc",
+          "price": 41490000
+        }
+      ]
+    },
+    {
+      "name": "Samsung Galaxy S26 Plus",
+      "brand": "Samsung",
+      "year": 2026,
+      "used": false,
+      "image": "/phones/26plus.jpg",
+      "screen": "6.7″ · 120 Hz",
+      "cpu": "Exynos 2600",
+      "camera": "50 + 12 + 10 MP",
+      "source": "https://cellphones.com.vn/dien-thoai-samsung-galaxy-s26-plus.html",
+      "available": false,
+      "variants": [
+        {
+          "storage": 256,
+          "color": "Xanh Sky Blue",
+          "price": 23590000
+        },
+        {
+          "storage": 256,
+          "color": "Trắng Classic",
+          "price": 23590000
+        }
+      ]
+    },
+    {
+      "name": "Samsung Galaxy S26 Ultra",
+      "brand": "Samsung",
+      "year": 2026,
+      "used": false,
+      "image": "/phones/26u.jpg",
+      "screen": "6.9″ · 120 Hz",
+      "cpu": "Snapdragon 8 Elite Gen 5",
+      "camera": "200 + 50 + 50 + 10 MP",
+      "source": "https://cellphones.com.vn/dien-thoai-samsung-galaxy-s26-ultra.html",
+      "available": true,
+      "variants": [
+        {
+          "storage": 256,
+          "color": "Đen Classic",
+          "price": 31170000
+        },
+        {
+          "storage": 256,
+          "color": "Tím Cobalt",
+          "price": 31170000
+        },
+        {
+          "storage": 256,
+          "color": "Xanh Sky Blue",
+          "price": 31170000
+        },
+        {
+          "storage": 256,
+          "color": "Trắng Classic",
+          "price": 31170000
+        }
+      ]
+    },
+    {
+      "name": "Samsung Galaxy A37 5G",
+      "brand": "Samsung",
+      "year": 2026,
+      "used": false,
+      "image": "/phones/a37.jpg",
+      "screen": "6.7″ · 120 Hz",
+      "cpu": "Exynos 1480",
+      "camera": "50 + 12 + 5 MP",
+      "source": "https://cellphones.com.vn/dien-thoai-samsung-galaxy-a37.html",
+      "available": true,
+      "variants": [
+        {
+          "storage": 128,
+          "color": "Đen",
+          "price": 10090000
+        },
+        {
+          "storage": 128,
+          "color": "Tím",
+          "price": 10090000
+        },
+        {
+          "storage": 128,
+          "color": "Trắng",
+          "price": 10090000
+        },
+        {
+          "storage": 128,
+          "color": "Xanh",
+          "price": 10090000
+        }
+      ]
+    },
+    {
+      "name": "Samsung Galaxy A57 5G",
+      "brand": "Samsung",
+      "year": 2026,
+      "used": false,
+      "image": "/phones/a57.jpg",
+      "screen": "6.7″ · 120 Hz",
+      "cpu": "Exynos 1680",
+      "camera": "50 + 12 + 5 MP",
+      "source": "https://cellphones.com.vn/dien-thoai-samsung-galaxy-a57.html",
+      "available": true,
+      "variants": [
+        {
+          "storage": 128,
+          "color": "Đen",
+          "price": 11490000
+        },
+        {
+          "storage": 128,
+          "color": "Tím",
+          "price": 11490000
+        },
+        {
+          "storage": 128,
+          "color": "Xám",
+          "price": 11490000
+        },
+        {
+          "storage": 128,
+          "color": "Xanh dương",
+          "price": 11490000
+        }
+      ]
+    },
+    {
+      "name": "Samsung Galaxy Z Flip8",
+      "brand": "Samsung",
+      "year": 2026,
+      "used": false,
+      "image": "/phones/flip8.webp",
+      "screen": "6.9″ · 120 Hz",
+      "cpu": "Exynos 2600",
+      "camera": "50 + 12 MP",
+      "source": "https://cellphones.com.vn/dien-thoai-samsung-galaxy-z-flip-8.html",
+      "available": true,
+      "variants": [
+        {
+          "storage": 256,
+          "color": "Đen",
+          "price": 26090000
+        },
+        {
+          "storage": 256,
+          "color": "Hồng",
+          "price": 26090000
+        },
+        {
+          "storage": 256,
+          "color": "Trắng",
+          "price": 26090000
+        }
+      ]
+    },
+    {
+      "name": "OPPO Find X9 Ultra",
+      "brand": "OPPO",
+      "year": 2026,
+      "used": false,
+      "image": "/phones/x9u.webp",
+      "screen": "6.82″ · 144 Hz",
+      "cpu": "Snapdragon 8 Elite Gen 5",
+      "camera": "200 + 200 + 50 + 50 + 3.2 MP",
+      "source": "https://cellphones.com.vn/dien-thoai-oppo-find-x9-ultra.html",
+      "available": true,
+      "variants": [
+        {
+          "storage": 512,
+          "color": "Cam",
+          "price": 39990000
+        },
+        {
+          "storage": 512,
+          "color": "Nâu",
+          "price": 39990000
+        }
+      ]
+    },
+    {
+      "name": "OPPO Find N6",
+      "brand": "OPPO",
+      "year": 2026,
+      "used": false,
+      "image": "/phones/n6.webp",
+      "screen": "8.12″ · 120 Hz",
+      "cpu": "Snapdragon 8 Elite Gen 5",
+      "camera": "200 + 50 + 50 + 2 MP",
+      "source": "https://cellphones.com.vn/dien-thoai-oppo-find-n6.html",
+      "available": true,
+      "variants": [
+        {
+          "storage": 512,
+          "color": "Cam",
+          "price": 54690000
+        },
+        {
+          "storage": 512,
+          "color": "Titan",
+          "price": 54690000
+        }
+      ]
+    },
+    {
+      "name": "OPPO Reno15 5G",
+      "brand": "OPPO",
+      "year": 2026,
+      "used": false,
+      "image": "/phones/reno15.webp",
+      "screen": "6.59″ · 120 Hz",
+      "cpu": "Snapdragon 7 Gen4 5G",
+      "camera": "50 + 50 + 8 MP",
+      "source": "https://cellphones.com.vn/dien-thoai-oppo-reno15.html",
+      "available": true,
+      "variants": [
+        {
+          "storage": 256,
+          "color": "Trắng",
+          "price": 13990000
+        },
+        {
+          "storage": 256,
+          "color": "Xanh dương",
+          "price": 13990000
+        }
+      ]
+    },
+    {
+      "name": "OPPO Reno16 F 5G",
+      "brand": "OPPO",
+      "year": 2026,
+      "used": false,
+      "image": "/phones/reno16f.jpg",
+      "screen": "6.57″ · 120 Hz",
+      "cpu": "Dimensity 7300-Energy 5G",
+      "camera": "50 + 8 + 50 MP",
+      "source": "https://cellphones.com.vn/dien-thoai-oppo-reno16-f.html",
+      "available": true,
+      "variants": [
+        {
+          "storage": 256,
+          "color": "Trắng",
+          "price": 15370000
+        },
+        {
+          "storage": 256,
+          "color": "Tím nhạt",
+          "price": 15370000
+        },
+        {
+          "storage": 256,
+          "color": "Tím đen",
+          "price": 15370000
+        }
+      ]
+    },
+    {
+      "name": "Xiaomi 17T",
+      "brand": "Xiaomi",
+      "year": 2026,
+      "used": false,
+      "image": "/phones/x17t.webp",
+      "screen": "6.59″ · 120 Hz",
+      "cpu": "Dimensity 8500-Ultra",
+      "camera": "50 + 50 + 12 MP",
+      "source": "https://cellphones.com.vn/dien-thoai-xiaomi-17t.html",
+      "available": true,
+      "variants": [
+        {
+          "storage": 512,
+          "color": "Tím",
+          "price": 15350000
+        },
+        {
+          "storage": 512,
+          "color": "Đen",
+          "price": 15350000
+        },
+        {
+          "storage": 512,
+          "color": "Xanh dương",
+          "price": 15350000
+        }
+      ]
+    },
+    {
+      "name": "Xiaomi 17T Pro",
+      "brand": "Xiaomi",
+      "year": 2026,
+      "used": false,
+      "image": "/phones/x17tp.webp",
+      "screen": "6.83″ · 144 Hz",
+      "cpu": "Dimensity 9500",
+      "camera": "50 + 50 + 12 MP",
+      "source": "https://cellphones.com.vn/dien-thoai-xiaomi-17t-pro.html",
+      "available": true,
+      "variants": [
+        {
+          "storage": 512,
+          "color": "Xanh Đậm",
+          "price": 19990000
+        },
+        {
+          "storage": 512,
+          "color": "Đen",
+          "price": 19990000
+        }
+      ]
+    },
+    {
+      "name": "Xiaomi 17 Ultra",
+      "brand": "Xiaomi",
+      "year": 2026,
+      "used": false,
+      "image": "/phones/x17u.webp",
+      "screen": "6.9″ · 120 Hz",
+      "cpu": "Snapdragon 8 Elite Gen 5",
+      "camera": "50 + 200 + 50 MP",
+      "source": "https://cellphones.com.vn/dien-thoai-xiaomi-17-ultra.html",
+      "available": true,
+      "variants": [
+        {
+          "storage": 512,
+          "color": "Trắng",
+          "price": 34990000
+        },
+        {
+          "storage": 512,
+          "color": "Xanh lá",
+          "price": 34990000
+        }
+      ]
+    },
+    {
+      "name": "Redmi Note 15",
+      "brand": "Xiaomi",
+      "year": 2026,
+      "used": false,
+      "image": "/phones/rx15.jpg",
+      "screen": "6.77″ · 120 Hz",
+      "cpu": "Helio G100-Ultra",
+      "camera": "108 + 2 MP",
+      "source": "https://cellphones.com.vn/dien-thoai-xiaomi-redmi-note-15.html",
+      "available": false,
+      "variants": [
+        {
+          "storage": 128,
+          "color": "Tím",
+          "price": 4990000
+        },
+        {
+          "storage": 128,
+          "color": "Xanh dương",
+          "price": 4990000
+        },
+        {
+          "storage": 128,
+          "color": "Đen",
+          "price": 4990000
+        }
+      ]
+    },
+    {
+      "name": "Redmi Note 15 Pro 5G",
+      "brand": "Xiaomi",
+      "year": 2026,
+      "used": false,
+      "image": "/phones/rx15p.webp",
+      "screen": "6.83″ · 120 Hz",
+      "cpu": "Dimensity 7400-Ultra",
+      "camera": "200 + 8 MP",
+      "source": "https://cellphones.com.vn/dien-thoai-xiaomi-redmi-note-15-pro-5g.html",
+      "available": true,
+      "variants": [
+        {
+          "storage": 256,
+          "color": "Đen",
+          "price": 8999000
+        },
+        {
+          "storage": 256,
+          "color": "Xám",
+          "price": 8999000
+        }
+      ]
+    },
+    {
+      "name": "POCO X8 Pro Max",
+      "brand": "POCO",
+      "year": 2026,
+      "used": false,
+      "image": "/phones/poco8.jpg",
+      "screen": "6.83″ · 120 Hz",
+      "cpu": "Dimensity 9500s",
+      "camera": "50 + 8 MP",
+      "source": "https://cellphones.com.vn/dien-thoai-xiaomi-poco-x8-pro-max.html",
+      "available": true,
+      "variants": [
+        {
+          "storage": 256,
+          "color": "Đen",
+          "price": 15690000
+        },
+        {
+          "storage": 256,
+          "color": "Trắng",
+          "price": 15690000
+        },
+        {
+          "storage": 256,
+          "color": "Xanh dương",
+          "price": 15690000
+        }
+      ]
+    },
+    {
+      "name": "POCO F9 Ultra",
+      "brand": "POCO",
+      "year": 2026,
+      "used": false,
+      "image": "/phones/poco9.webp",
+      "screen": "6.9″ · 120 Hz",
+      "cpu": "Snapdragon 8 Elite Gen 5",
+      "camera": "200 + 50 + 50 MP",
+      "source": "https://cellphones.com.vn/dien-thoai-xiaomi-poco-f9-ultra.html",
+      "available": true,
+      "variants": [
+        {
+          "storage": 256,
+          "color": "Đen",
+          "price": 22990000
+        },
+        {
+          "storage": 256,
+          "color": "Đỏ",
+          "price": 22990000
+        }
+      ]
+    },
+    {
+      "name": "HONOR 600 5G",
+      "brand": "HONOR",
+      "year": 2026,
+      "used": false,
+      "image": "/phones/honor6.webp",
+      "screen": "6.57″ · 120 Hz",
+      "cpu": "Snapdragon 7 Gen 4",
+      "camera": "200 MP",
+      "source": "https://cellphones.com.vn/dien-thoai-honor-600.html",
+      "available": true,
+      "variants": [
+        {
+          "storage": 256,
+          "color": "Cam",
+          "price": 15250000
+        },
+        {
+          "storage": 256,
+          "color": "Đen",
+          "price": 15250000
+        },
+        {
+          "storage": 256,
+          "color": "Vàng Trắng",
+          "price": 15250000
+        }
+      ]
+    },
+    {
+      "name": "iPhone 17 Pro",
+      "brand": "Apple",
+      "year": 2025,
+      "used": false,
+      "image": "/phones/17p.jpg",
+      "screen": "6.3″ · 120 Hz",
+      "cpu": "Apple A19 Pro",
+      "camera": "48 + 48 + 48 MP",
+      "source": "https://www.thegioididong.com/dtdd/iphone-17-pro",
+      "available": true,
+      "variants": [
+        {
+          "storage": 256,
+          "color": "Xanh Đậm",
+          "price": 31990000
+        },
+        {
+          "storage": 256,
+          "color": "Cam Vũ Trụ",
+          "price": 31990000
+        }
+      ]
+    },
+    {
+      "name": "Samsung Galaxy S26",
+      "brand": "Samsung",
+      "year": 2026,
+      "used": false,
+      "image": "/phones/26.jpg",
+      "screen": "6.3″ · 120 Hz",
+      "cpu": "Exynos 2600",
+      "camera": "50 + 12 + 10 MP",
+      "source": "https://www.thegioididong.com/dtdd/samsung-galaxy-s26-12gb-256gb",
+      "available": true,
+      "variants": [
+        {
+          "storage": 256,
+          "color": "Xanh Dương",
+          "price": 21890000
+        },
+        {
+          "storage": 256,
+          "color": "Đen",
+          "price": 21890000
+        },
+        {
+          "storage": 256,
+          "color": "Tím",
+          "price": 21890000
+        },
+        {
+          "storage": 256,
+          "color": "Trắng",
+          "price": 21890000
+        }
+      ]
+    },
+    {
+      "name": "Samsung Galaxy S26 FE",
+      "brand": "Samsung",
+      "year": 2026,
+      "used": false,
+      "image": "/phones/26fe.jpg",
+      "screen": "6.7″ · 120 Hz",
+      "cpu": "Exynos 2500",
+      "camera": "50 + 12 + 8 MP",
+      "source": "https://www.thegioididong.com/dtdd/samsung-galaxy-s26-fe-8gb-256gb",
+      "available": true,
+      "variants": [
+        {
+          "storage": 256,
+          "color": "Xanh lá",
+          "price": 19350000
+        },
+        {
+          "storage": 256,
+          "color": "Xám",
+          "price": 19350000
+        },
+        {
+          "storage": 256,
+          "color": "Xanh Dương",
+          "price": 19350000
+        }
+      ]
+    },
+    {
+      "name": "OPPO A7 Pro 5G",
+      "brand": "OPPO",
+      "year": 2026,
+      "used": false,
+      "image": "/phones/a7.jpg",
+      "screen": "6.57″ · 120 Hz",
+      "cpu": "MediaTek Dimensity 6360 Max",
+      "camera": "50 + 2 MP",
+      "source": "https://www.thegioididong.com/dtdd/oppo-a7-pro-5g-6gb-256gb",
+      "available": true,
+      "variants": [
+        {
+          "storage": 256,
+          "color": "Xanh",
+          "price": 13200000
+        },
+        {
+          "storage": 256,
+          "color": "Titan",
+          "price": 13200000
+        }
+      ]
+    },
+    {
+      "name": "iPhone Air",
+      "brand": "Apple",
+      "year": 2025,
+      "used": false,
+      "image": "/phones/air.jpg",
+      "screen": "6.5″ · 120 Hz",
+      "cpu": "Apple A19 Pro",
+      "camera": "48 MP",
+      "source": "https://www.thegioididong.com/dtdd/iphone-air",
+      "available": true,
+      "variants": [
+        {
+          "storage": 256,
+          "color": "Vàng nhạt",
+          "price": 22990000
+        },
+        {
+          "storage": 256,
+          "color": "Đen Không Gian",
+          "price": 22990000
+        },
+        {
+          "storage": 256,
+          "color": "Xanh da trời",
+          "price": 22990000
+        }
+      ]
+    },
+    {
+      "name": "realme C01",
+      "brand": "realme",
+      "year": 2026,
+      "used": false,
+      "image": "/phones/c01.jpg",
+      "screen": "6.8″ · 120 Hz",
+      "cpu": "Unisoc T7250",
+      "camera": "8 MP",
+      "source": "https://www.thegioididong.com/dtdd/realme-c01-4gb-64gb",
+      "available": true,
+      "variants": [
+        {
+          "storage": 64,
+          "color": "Bạc",
+          "price": 4890000
+        },
+        {
+          "storage": 64,
+          "color": "Đen",
+          "price": 4890000
+        },
+        {
+          "storage": 64,
+          "color": "Cam",
+          "price": 4890000
+        }
+      ]
+    },
+    {
+      "name": "iPhone Duo",
+      "brand": "Apple",
+      "year": 2026,
+      "used": false,
+      "image": "/phones/duo.jpg",
+      "screen": "7.6″ · 120 Hz",
+      "cpu": "Apple A20 Pro",
+      "camera": "48 + 48 MP",
+      "source": "https://www.thegioididong.com/dtdd/iphone-duo",
+      "available": true,
+      "variants": [
+        {
+          "storage": 256,
+          "color": "Trắng Ánh Sao",
+          "price": 64990000
+        },
+        {
+          "storage": 256,
+          "color": "Trời Đêm",
+          "price": 64990000
+        }
+      ]
+    },
+    {
+      "name": "Samsung Galaxy Z Fold8",
+      "brand": "Samsung",
+      "year": 2026,
+      "used": false,
+      "image": "/phones/fold8.jpg",
+      "screen": "7.6″ · 120 Hz",
+      "cpu": "Snapdragon 8 Elite Gen 5 for Galaxy",
+      "camera": "50 + 50 MP",
+      "source": "https://www.thegioididong.com/dtdd/samsung-galaxy-z-fold8-12gb-256gb",
+      "available": true,
+      "variants": [
+        {
+          "storage": 256,
+          "color": "Đen",
+          "price": 39050000
+        },
+        {
+          "storage": 256,
+          "color": "Tím",
+          "price": 39050000
+        },
+        {
+          "storage": 256,
+          "color": "Trắng",
+          "price": 39050000
+        }
+      ]
+    },
+    {
+      "name": "Motorola Moto G37 5G",
+      "brand": "Motorola",
+      "year": 2026,
+      "used": false,
+      "image": "/phones/g37.jpg",
+      "screen": "6.72″ · 120 Hz",
+      "cpu": "MediaTek Dimensity 6300 5G",
+      "camera": "50 MP",
+      "source": "https://www.thegioididong.com/dtdd/motorola-g37-4gb-128gb",
+      "available": true,
+      "variants": [
+        {
+          "storage": 128,
+          "color": "Hồng",
+          "price": 4620000
+        },
+        {
+          "storage": 128,
+          "color": "Xám",
+          "price": 4620000
+        },
+        {
+          "storage": 128,
+          "color": "Xanh Dương",
+          "price": 4620000
+        }
+      ]
+    },
+    {
+      "name": "Xiaomi 18 Pro",
+      "brand": "Xiaomi",
+      "year": 2026,
+      "used": false,
+      "image": "/phones/mi18p.jpg",
+      "screen": "6.4″ · 120 Hz",
+      "cpu": "Snapdragon 8 Elite Gen 6",
+      "camera": "200 + 200 + 50 MP",
+      "source": "https://www.thegioididong.com/dtdd/xiaomi-18-pro-12gb-256gb",
+      "available": true,
+      "variants": [
+        {
+          "storage": 256,
+          "color": "Trắng",
+          "price": 34190000
+        },
+        {
+          "storage": 256,
+          "color": "Đen",
+          "price": 34190000
+        },
+        {
+          "storage": 256,
+          "color": "Đỏ",
+          "price": 34190000
+        },
+        {
+          "storage": 256,
+          "color": "Xanh Dương",
+          "price": 34190000
+        }
+      ]
+    },
+    {
+      "name": "Xiaomi 18 Pro Max",
+      "brand": "Xiaomi",
+      "year": 2026,
+      "used": false,
+      "image": "/phones/mi18pm.jpg",
+      "screen": "6.9″ · 120 Hz",
+      "cpu": "Snapdragon 8 Elite Extreme Gen 6",
+      "camera": "200 + 200 + 50 MP",
+      "source": "https://www.thegioididong.com/dtdd/xiaomi-18-pro-max-12gb-256gb",
+      "available": true,
+      "variants": [
+        {
+          "storage": 256,
+          "color": "Trắng",
+          "price": 38110000
+        },
+        {
+          "storage": 256,
+          "color": "Xanh Dương",
+          "price": 38110000
+        },
+        {
+          "storage": 256,
+          "color": "Đỏ",
+          "price": 38110000
+        },
+        {
+          "storage": 256,
+          "color": "Đen",
+          "price": 38110000
+        }
+      ]
+    },
+    {
+      "name": "vivo V80",
+      "brand": "vivo",
+      "year": 2026,
+      "used": false,
+      "image": "/phones/v80.jpg",
+      "screen": "6.59″ · 144 Hz",
+      "cpu": "Qualcomm Snapdragon 7 Gen 4",
+      "camera": "50 + 50 + 8 MP",
+      "source": "https://www.thegioididong.com/dtdd/vivo-v80-8gb-128gb",
+      "available": true,
+      "variants": [
+        {
+          "storage": 128,
+          "color": "Xanh tím",
+          "price": 21110000
+        },
+        {
+          "storage": 128,
+          "color": "Đen - Xám",
+          "price": 21110000
+        },
+        {
+          "storage": 128,
+          "color": "Xanh lá",
+          "price": 21110000
+        }
+      ]
+    },
+    {
+      "name": "OPPO Find X10",
+      "brand": "OPPO",
+      "year": 2026,
+      "used": false,
+      "image": "/phones/x10.jpg",
+      "screen": "6.59″ · 144 Hz",
+      "cpu": "MediaTek Dimensity 9600M",
+      "camera": "200 + 200 + 50 MP",
+      "source": "https://www.thegioididong.com/dtdd/oppo-find-x10-12gb-256gb",
+      "available": true,
+      "variants": [
+        {
+          "storage": 256,
+          "color": "Titan",
+          "price": 31290000
+        },
+        {
+          "storage": 256,
+          "color": "Xanh",
+          "price": 31290000
+        },
+        {
+          "storage": 256,
+          "color": "Cam",
+          "price": 31290000
+        }
+      ]
+    }
+  ]
+}

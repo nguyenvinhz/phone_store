@@ -88,8 +88,9 @@ class Checkout {
         // Lock offers in a stable order, including when two carts have a different display order.
         for(Item item:unique.values()) {
             var rows=db.query("""
-                SELECT o.id,CONCAT(m.name,' · ',o.storage,' GB · ',o.color),o.stock,o.price
+                SELECT o.id,CONCAT(m.name,IF(e.preowned,' · Cũ',''),' · ',o.storage,' GB · ',o.color),o.stock,o.price
                 FROM offers o JOIN models m ON m.id=o.model
+                LEFT JOIN model_editions e ON e.model=m.id
                 WHERE o.id=? AND o.seller=? AND o.active AND m.active
                 """+(lock?" FOR UPDATE":""),
                 (rs,n)->new Line(rs.getLong(1),rs.getString(2),rs.getInt(3),rs.getLong(4),item.qty),

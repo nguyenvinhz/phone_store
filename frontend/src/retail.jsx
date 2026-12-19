@@ -44,7 +44,7 @@ function searchKey(text){
 }
 
 export function PickupDesk({manage=false}){
-  const {notify}=useStore()
+  const {notify,preferStore,home,user}=useStore()
   const [locations,reload,error]=useQuery('pickup-locations'+(manage?'?manage=true':''))
   const [editor,edit]=useState(null),[query,search]=useState(''),[status,filter]=useState('all')
   const open=locations?.filter(p=>p.active).length||0
@@ -94,6 +94,8 @@ export function PickupDesk({manage=false}){
           <h3>{location.name}</h3>
           <p><MapPin size={17}/>{location.address}</p>
           <p><Clock3 size={17}/>{location.hours}</p>
+          {!manage&&user?.role!=='ADMIN'&&<button type="button" className="outline" disabled={!!error}
+            onClick={()=>{preferStore(location);home();notify('Đã chọn '+location.name+'. Hãy chọn máy để đặt giữ.')}}>Chọn cửa hàng này</button>}
           {manage&&<div className="pickup-actions">
             <button className="outline" onClick={()=>edit({location})}><Pencil size={15}/>Sửa điểm nhận</button>
             <button className={location.active?'outline':'primary'} onClick={()=>edit({location,toggle:true})}>

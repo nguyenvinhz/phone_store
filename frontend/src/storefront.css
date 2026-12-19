@@ -203,3 +203,11 @@ footer {border-top:1px solid var(--border)}
   .preview {grid-template-columns:1fr}
   .preview .phone {width:110px;margin:auto}
 }
+
+.price-source {display:grid;gap:4px;line-height:1.5;padding:12px 15px;border-radius:12px;background:#f3f5fc;color:#303a58}
+.price-source a {color:#2648bd;text-decoration:underline;text-underline-offset:3px}
+.store-choice {margin-bottom:20px;gap:16px;flex-wrap:wrap}
+.store-choice>div {display:grid;gap:4px;flex:1 1 240px;overflow-wrap:anywhere}
+.store-choice small {color:#4d5976}
+.card-art img[src^="/phones/"] {mix-blend-mode:multiply}
+@media(max-width:760px) {.toolbar .yearfilter {display:none}}

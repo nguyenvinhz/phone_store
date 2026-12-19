@@ -31,6 +31,36 @@ import vn.payos.model.v2.paymentRequests.PaymentLinkStatus;
 @Transactional
 class CommerceTest {
     @Autowired JdbcTemplate db;
+    @Test void sourcedInventoryCoversBothSystemsAndPreservesStoreChanges() throws Exception {
+        var rows=db.queryForList("""
+            SELECT m.name,m.image,e.release_year,e.preowned,o.id,o.price,o.stock,
+                r.reference_price,r.observed_on,r.source_url,r.source_available
+            FROM models m JOIN model_editions e ON e.model=m.id
+            JOIN offers o ON o.model=m.id JOIN offer_references r ON r.offer=o.id
+            """);
+        assertTrue(rows.size()>=300);
+        var refs=catalog.catalog().get("offers").stream().filter(o->o.get("sourceUrl")!=null).toList();
+        assertTrue(refs.stream().anyMatch(o->o.get("sourceUrl").toString().endsWith("/iphone-18-pro.html")));
+        assertTrue(refs.stream().allMatch(o->"2026-12-19".equals(o.get("observedOn"))));
+        for(var row:rows){
+            assertTrue(String.valueOf(row.get("source_url")).matches("https://(cellphones[.]com[.]vn/|www[.]thegioididong[.]com/dtdd/).+"));
+            assertEquals("2026-12-19",String.valueOf(row.get("observed_on")));
+            assertTrue(((Number)row.get("reference_price")).longValue()>0);
+            assertNotNull(getClass().getResource("/static"+row.get("image")));
+        }
+        for(String os:List.of("Android","iOS"))assertEquals(8,db.queryForObject("""
+            SELECT COUNT(DISTINCT e.release_year) FROM model_editions e JOIN models m ON e.model=m.id
+            WHERE system_name=? AND release_year BETWEEN 2019 AND 2026
+            """,Integer.class,os));
+        long id=db.queryForObject("""
+            SELECT MIN(o.id) FROM offers o JOIN models m ON m.id=o.model JOIN model_editions e ON e.model=m.id
+            WHERE m.name='iPhone 11' AND e.preowned AND o.storage=64
+            """,Long.class);
+        db.update("UPDATE offers SET stock=0,price=1000000 WHERE id=?",id);
+        seed.importPriceSnapshot();
+        assertEquals(1,db.queryForObject("SELECT COUNT(*) FROM offers WHERE id=? AND stock=0 AND price=1000000",Integer.class,id));
+        assertEquals(rows.size(),db.queryForObject("SELECT COUNT(*) FROM offer_references",Integer.class));
+    }
     @Autowired Checkout checkout;
     @Autowired Orders orders;
     @Autowired TradeIns tradeIns;

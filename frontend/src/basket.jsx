@@ -26,7 +26,7 @@ export function Cart(){
           let o=l.offer
           return <div className="cartline" key={l.id}>
             {o?<><Phone image={o.image}/><div className="lineinfo"><a href={'#phone/'+o.model+'/'+o.id}><b>{o.name}</b></a>
-              <small>{size(o.storage)} · {o.color}</small>
+              <small>{size(o.storage)} · {o.color}{o.preowned?' · Máy cũ':''}</small>
               <strong>{money(o.price)}</strong>{l.qty>o.stock&&<Fail message={o.stock?'Chỉ còn '+o.stock+' máy':'Phiên bản đã hết hàng'}/>}</div>
               {o.stock>0&&(l.qty>o.stock?<button className="outline" onClick={()=>update(l,o.stock)}>Giảm còn {o.stock}</button>:
                 <Quantity value={l.qty} max={o.stock} onChange={n=>update(l,n)}/>)}</>:<div className="lineinfo"><b>{l.label}</b><Fail message="Phiên bản đã ngừng bán"/></div>}
@@ -54,7 +54,7 @@ function pendingCheckout(key){
   return null
 }
 export function Checkout({direct}){
-  const {user,changeCart,notify,refresh}=useStore()
+  const {user,changeCart,notify,refresh,preferredStore,preferStore}=useStore()
   const lines=useLines(direct)
   const [saved,,addressError]=useQuery("address")
   const [options]=useQuery("health")
@@ -65,7 +65,7 @@ export function Checkout({direct}){
   const product=lines[0]?.offer
   const back=direct?(product?'phone/'+product.model+'/'+direct.id:'home'):'cart'
   const [coupon,apply]=useState(''),[code,type]=useState(''),[express,toggle]=useState(false)
-  const [pickupMode,choosePickupMode]=useState(false),[selection,selectPickup]=useState(null)
+  const [pickupMode,choosePickupMode]=useState(!!preferredStore),[selection,selectPickup]=useState(preferredStore)
   const pickup=pickupMode&&pickupAvailable?locations.find(p=>p.id===selection?.id&&p.version===selection.version):null
   const depositRequired=(policy?.depositPercent||0)>0
   const payOnline=depositRequired?!pickupMode:online
@@ -89,6 +89,7 @@ export function Checkout({direct}){
       sessionStorage.removeItem(pendingKey)
       if(!codes.length){setPending(null);return}
       clearPurchasedCart(pending.cart)
+      preferStore(null)
       location.replace('#orders')
       notify('Đã tìm thấy đơn hàng vừa đặt. Bạn không cần đặt lại.')
       refresh()
@@ -132,6 +133,7 @@ export function Checkout({direct}){
       if(!Array.isArray(result)||!result.length)throw new Error()
       sessionStorage.removeItem(pendingKey)
       clearPurchasedCart(attempt.cart)
+      preferStore(null)
       if(payOnline){
         try{
           const {url}=await api('payos/'+result[0]+'/link',{})
@@ -155,7 +157,7 @@ export function Checkout({direct}){
       sessionStorage.removeItem(pendingKey)
       if(err.status===401){notify(err.message);location.reload();return}
       fail(err.message)
-      if(err.status===409){setQuote(null);setRefreshable(true)}
+      if(err.status===409){setQuote(null);setRefreshable(true);if(pickupMode)reloadLocations()}
     }finally{lock.current=false;setBusy(false)}
   }
   if(pending)return <div className="box empty">
@@ -171,12 +173,12 @@ export function Checkout({direct}){
       <div className="stack">
         <div className="stack box"><h2 className="row">{pickupMode?<Store/>:<Truck/>}Cách nhận hàng</h2>
           <div className="choices" role="group" aria-label="Cách nhận hàng">
-            <label className="row"><input type="radio" name="fulfillment" checked={!pickupMode} disabled={busy} onChange={()=>choosePickupMode(false)}/>Giao tận nơi</label>
+            <label className="row"><input type="radio" name="fulfillment" checked={!pickupMode} disabled={busy} onChange={()=>{choosePickupMode(false);preferStore(null)}}/>Giao tận nơi</label>
             <label className="row"><input type="radio" name="fulfillment" checked={pickupMode} disabled={busy||!pickupAvailable} aria-describedby={pickupAvailable?undefined:'pickup-status'} onChange={()=>choosePickupMode(true)}/>Nhận tại cửa hàng</label>
           </div>
           {!pickupAvailable&&<div id="pickup-status" className="stack hint" role="status">
             <span>{locationError?'Chưa tải được danh sách điểm nhận.':locations?'Hiện chưa có điểm nhận mở. Bạn có thể chọn giao tận nơi.':'Đang kiểm tra điểm nhận…'}</span>
-            {(locationError||locations)&&<div className="row"><button className="link" type="button" disabled={busy} onClick={()=>{selectPickup(null);reloadLocations()}}><RefreshCw size={15}/> Tải lại điểm nhận</button></div>}
+            {(locationError||locations)&&<div className="row"><button className="link" type="button" disabled={busy} onClick={reloadLocations}><RefreshCw size={15}/> Tải lại điểm nhận</button></div>}
           </div>}
           {pickupMode?pickupAvailable&&<>
             <div className="row between"><b>Điểm nhận hàng</b>
@@ -185,7 +187,7 @@ export function Checkout({direct}){
             {selection&&!pickup&&<p role="alert" className="fail">Điểm nhận vừa thay đổi. Vui lòng chọn lại cửa hàng.</p>}
             <div className="pickup-choices" role="radiogroup" aria-label="Điểm nhận hàng">
               {locations.map(point=><label key={point.id}>
-                <input type="radio" name="pickup" required checked={pickup?.id===point.id} disabled={busy} onChange={()=>selectPickup(point)}/>
+                <input type="radio" name="pickup" required checked={pickup?.id===point.id} disabled={busy} onChange={()=>{selectPickup(point);preferStore(null)}}/>
                 <span><b>{point.name}</b><small>{point.address}</small><small><Clock3 size={14}/> {point.hours}</small></span>
               </label>)}
             </div>
@@ -223,7 +225,7 @@ export function Checkout({direct}){
         {parcels?.map(p=><div className="parcel" key="order">
           <h3>MobiGo</h3>
           {p.lines.map(l=><p key={l.id}>{l.qty} × {l.label} · {money(l.price)}</p>)}
-          <div className="row between"><span>{pickupMode?'Nhận tại cửa hàng':'Phí giao'}</span>{money(p.shipping)}</div>
+          <div className="row between"><span>{pickupMode?'Nhận tại '+pickup.name:'Phí giao'}</span>{money(p.shipping)}</div>
           {p.discount>0&&<div className="row between accent"><span>Giảm giá</span>−{money(p.discount)}</div>}
           {!!p.deposit&&<>
             <div className="row between"><span>Đặt cọc ngay</span><b>{money(p.deposit)}</b></div>

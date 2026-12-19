@@ -61,6 +61,20 @@ CREATE TABLE IF NOT EXISTS offers(
 CREATE TABLE IF NOT EXISTS catalog_imports(
  name VARCHAR(80) PRIMARY KEY
 );
+CREATE TABLE IF NOT EXISTS model_editions(
+ model INT PRIMARY KEY,
+ release_year SMALLINT NOT NULL,
+ preowned BOOLEAN NOT NULL,
+ FOREIGN KEY(model) REFERENCES models(id)
+);
+CREATE TABLE IF NOT EXISTS offer_references(
+ offer BIGINT PRIMARY KEY,
+ source_url VARCHAR(500) NOT NULL,
+ reference_price BIGINT NOT NULL,
+ observed_on DATE NOT NULL,
+ source_available BOOLEAN NOT NULL,
+ FOREIGN KEY(offer) REFERENCES offers(id)
+);
 CREATE TABLE IF NOT EXISTS checkouts(
  buyer BIGINT NOT NULL,
  token CHAR(36) NOT NULL,

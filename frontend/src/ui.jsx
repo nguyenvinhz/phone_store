@@ -18,15 +18,15 @@ export function catalogModels(catalog){
   }
   const offers=byModel(catalog.offers),reviews=byModel(catalog.reviews)
   return catalog.models.flatMap(model=>{
-    const variants=(offers.get(model.id)||[]).map(o=>({...o,image:model.image,name:model.name}))
+    const variants=(offers.get(model.id)||[]).map(o=>({...o,image:model.image,name:model.name,preowned:!!model.preowned}))
     const best=variants.find(o=>o.stock>0)||variants[0]
     return best?[{...model,offers:variants,best,reviews:reviews.get(model.id)||[]}]:[]
   })
 }
 export function matchCatalog(models,query){
-  const terms=query.trim().split(/[\s,]+/).map(normalize).filter(Boolean)
+  const terms=query.trim().replace(/iphone\s+(1[1-8])\b/i,'iphone$1').split(/[\s,]+/).map(normalize).filter(Boolean)
   if(!terms.length)return models
-  return models.filter(m=>terms.every(term=>normalize(`${m.brand} ${m.name} ${m.cpu} ${m.os} ${m.offers.map(o=>`${o.color} ${o.storage}GB`).join(' ')}`).includes(term)))
+  return models.filter(m=>terms.every(term=>normalize(`${m.brand} ${m.name} ${m.cpu} ${m.os} ${m.releaseYear||''} ${m.preowned?'máy cũ':'máy mới'} ${m.offers.map(o=>`${o.color} ${o.storage}GB`).join(' ')}`).includes(term)))
 }
 export const sum=(arr,by)=>arr.reduce((v,x)=>v+by(x),0)
 export function go(page='home'){

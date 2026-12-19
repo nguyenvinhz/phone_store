@@ -1,6 +1,6 @@
 import {useEffect,useRef,useState} from 'react'
 import {ArrowUpRight,Bot,MessageCircle,RotateCcw,Send,X} from 'lucide-react'
-import {api,catalogModels,money,normalize,Phone,size,useStore} from './ui'
+import {api,catalogModels,money,normalize,Phone,size,useStore,useQuery} from './ui'
 import {budgetLabel,comparePhones,devicePreferences,namedDevices,parseBudget,recommend,useFrom,uses} from './advisor-logic'
 
 const blank={budget:null,use:null,brand:null,os:null}
@@ -11,20 +11,29 @@ const budgetOptions=['Dưới 8 triệu','5–10 triệu','10–20 triệu','T�
 const useOptions=Object.values(uses).map(item=>item.label)
 const orderLink={label:'Mở đơn hàng',href:'#orders'}
 
-function policyReply(q){
-  if(/thucu|doimoi|baogiamaycu|trade-?in/.test(q))return {text:'Bạn gửi thông tin máy cũ để cửa hàng báo giá dự kiến. Giá thu được chốt sau khi kiểm tra thiết bị.',link:{label:'Xem chính sách và gửi yêu cầu',href:'#trade-in'}}
-  if(/theodoidon|madon|doncuatoi|donhangcuatoi|donhangodau|huydon/.test(q))return {text:'Bạn có thể theo dõi trạng thái và lịch sử trong Đơn hàng. Đơn COD chờ xác nhận có thể hủy tại đó.',link:orderLink}
-  if(/thanhtoan|payos|chuyenkhoan|^cod$/.test(q))return {text:'Bạn có thể chọn COD trả khi nhận hàng hoặc payOS nếu có trong màn hình thanh toán.'}
+function policyReply(q,policy,question){
+  if(/thucu|doimaycu|baogiamaycu|trade-?in/.test(q))return {text:'Bạn gửi thông tin máy cũ để cửa hàng báo giá dự kiến. Giá thu được chốt sau khi kiểm tra thiết bị.',link:{label:'Xem chính sách và gửi yêu cầu',href:'#trade-in'}}
+  if(/theodoidon|madon|doncuatoi|donhangcuatoi|donhangodau|huydon/.test(q))return {text:'Bạn có thể theo dõi trạng thái và lịch sử trong Đơn hàng. Mở đơn để xem các lựa chọn hủy hoặc hoàn cọc theo trạng thái.',link:orderLink}
+  if(/thanhtoan|payos|chuyenkhoan|datcoc|tiencoc|cocbao|giaotannha|giaotannoi/.test(q)||/\bcod\b/i.test(question)){
+    if(!policy)return {text:'Chọn cách nhận máy ở bước thanh toán để xem số tiền cần trả trước.'}
+    return {text:policy.depositPercent?
+      `Giao tận nhà cần đặt cọc ${policy.depositPercent}% qua payOS trong ${policy.depositMinutes} phút. Phần còn lại trả khi nhận máy. Đặt giữ tại cửa hàng không cần cọc.`:
+      'Bạn có thể trả khi nhận máy hoặc chọn payOS nếu có ở bước thanh toán.'}
+  }
+  if(/cuahang|giumay|diemnhan|giucho/.test(q))return {
+    text:'Chọn điểm nhận, chọn máy và gửi yêu cầu giữ máy. Thanh toán tại cửa hàng.'+(policy?` Máy được giữ ${policy.pickupHoursAfterReady} giờ kể từ khi cửa hàng báo sẵn sàng.`:''),
+    link:{label:'Tìm điểm nhận',href:'#stores'}
+  }
   if(/giaohang|vanchuyen|phiship|giaonhanh|mienphiship|^ship$/.test(q))return {text:'Giao tiêu chuẩn miễn phí, dự kiến 3–5 ngày. Giao nhanh dự kiến 1–2 ngày, phí 50.000₫ cho cả đơn.'}
-  if(/baohanh|doitra|trahang|hoantien/.test(q))return {text:'Máy có bảo hành 12 tháng theo chính sách hãng. Bạn có thể gửi yêu cầu trả hàng trong 7 ngày kể từ khi nhận.',link:orderLink}
+  if(/baohanh|doitra|trahang|hoantien/.test(q))return {text:'Xem bảo hành của từng máy trong Đơn hàng. Bạn có thể gửi yêu cầu trả hàng trong 7 ngày kể từ khi nhận.',link:orderLink}
   return null
 }
 
 function Result({products,close}){
-  const rows=[['Giá',(_,o)=>money(o.price)],['Dung lượng',(_,o)=>size(o.storage)],['Chip',m=>m.cpu],['Màn hình',m=>m.screen],['Camera sau',m=>m.camera]]
+  const rows=[['Tình trạng',m=>m.preowned?'Máy cũ':'Máy mới'],['Giá',(_,o)=>money(o.price)],['Dung lượng',(_,o)=>size(o.storage)],['Chip',m=>m.cpu],['Màn hình',m=>m.screen],['Camera sau',m=>m.camera]]
   return <>
     {products.map(({model,offer})=><a className="advisor-product" key={offer.id} href={`#phone/${model.id}/${offer.id}`} onClick={close}>
-      <Phone image={model.image}/><span><b>{model.name}</b><small>{size(offer.storage)} · {money(offer.price)}</small></span><ArrowUpRight size={15}/>
+      <Phone image={model.image}/><span><b>{model.name}</b><small>{model.preowned?'Máy cũ · ':''}{size(offer.storage)} · {money(offer.price)}</small></span><ArrowUpRight size={15}/>
     </a>)}
     {products.length>1&&<table className="advisor-compare">
       <caption>So sánh {products.length} máy</caption>
@@ -36,6 +45,7 @@ function Result({products,close}){
 
 export function Advisor(){
   const {models}=useStore()
+  const [policy]=useQuery('store-policy')
   const [open,setOpen]=useState(false),[question,setQuestion]=useState(''),[messages,setMessages]=useState(initial)
   const [prefs,setPrefs]=useState(blank),[pending,setPending]=useState(false),[lastQuery,setLastQuery]=useState(null)
   const launcher=useRef(null),field=useRef(null),log=useRef(null),sequence=useRef(0),locked=useRef(false)
@@ -87,7 +97,7 @@ export function Advisor(){
     const value=raw.trim()
     if(!value||locked.current)return
     const q=normalize(value)
-    const answer=policyReply(q)
+    const answer=policyReply(q,policy,value)
     setQuestion('')
     const sent={text:value,fromUser:true}
     if(answer){append(sent,answer);return}
@@ -96,11 +106,12 @@ export function Advisor(){
     const budget=parseBudget(value,!prefs.budget)
     const use=useFrom(value)
     const filters=named.length>=2?{}:devicePreferences(value,models)
-    const next={...prefs,...filters,budget:budget||prefs.budget,use:use||prefs.use}
+    const condition=/maycu(?!a)|dienthoaicu(?!a)|daquasudung/.test(q)?true:/maymoi|dienthoaimoi/.test(q)?false:prefs.preowned
+    const next={...prefs,...filters,preowned:condition,budget:budget||prefs.budget,use:use||prefs.use}
     setPrefs(next)
     const direct=named.length>=2||named.length===1&&!next.budget&&!next.use
     const compare=/sosanh|goiy|dexuat|kiemtralai/.test(q)
-    if(direct||(next.budget&&next.use&&(budget||use||named.length||Object.keys(filters).length||compare))){
+    if(direct||(next.budget&&next.use&&(budget||use||condition!==prefs.preowned||named.length||Object.keys(filters).length||compare))){
       append(sent)
       void find({prefs:next,named})
       return
@@ -121,9 +132,10 @@ export function Advisor(){
         <button className="icon" aria-label="Bắt đầu lại cuộc tư vấn" disabled={pending} onClick={reset}><RotateCcw size={17}/></button>
         <button className="icon" aria-label="Đóng tư vấn" onClick={close}><X size={20}/></button>
       </div>
-      <div className="advisor-context" aria-label="Tiêu chí tư vấn" hidden={!prefs.budget&&!prefs.use&&!prefs.brand&&!prefs.os}>
+      <div className="advisor-context" aria-label="Tiêu chí tư vấn" hidden={!prefs.budget&&!prefs.use&&!prefs.brand&&!prefs.os&&prefs.preowned==null}>
         {prefs.budget&&<button onClick={()=>revise('budget')} disabled={pending} aria-label="Đổi ngân sách">{budgetLabel(prefs.budget)}</button>}
         {prefs.use&&<button onClick={()=>revise('use')} disabled={pending} aria-label="Đổi nhu cầu">{uses[prefs.use].label}</button>}
+        {prefs.preowned!=null&&<button onClick={()=>setPrefs({...prefs,preowned:null})} disabled={pending} aria-label="Bỏ lọc tình trạng">{prefs.preowned?'Máy cũ':'Máy mới'} <X size={12}/></button>}
         {(prefs.brand||prefs.os)&&<button onClick={()=>ask('Không lọc hãng')} disabled={pending} aria-label="Bỏ lọc hãng">{prefs.brand||prefs.os} <X size={12}/></button>}
       </div>
       <div className="advisor-log" ref={log} role="log" aria-label="Cuộc tư vấn">

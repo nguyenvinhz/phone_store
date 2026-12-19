@@ -120,6 +120,7 @@ class Installments {
             default -> false;
         };
         if(!valid)changed();
+        if(status.equals("ACCEPTED"))checkout.preview(purchase(app.request),app.buyer);
         db.update("UPDATE installment_requests SET status=? WHERE id=?",status,id);
     }
 
