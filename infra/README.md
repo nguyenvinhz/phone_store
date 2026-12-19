@@ -1,12 +1,12 @@
 # Vận hành MobiGo
 
-[Website](https://mobigo.16.178.105.36.sslip.io) · [Kiểm tra dịch vụ](https://mobigo.16.178.105.36.sslip.io/api/health) · [Các lần phát hành](https://github.com/nguyenvinhz/phone_store/actions/workflows/release.yml)
+[Website](https://mobigo.10b26924.nip.io) · [Kiểm tra dịch vụ](https://mobigo.10b26924.nip.io/api/health) · [Các lần phát hành](https://github.com/nguyenvinhz/phone_store/actions/workflows/release.yml)
 
 ## Môi trường hiện tại
 
 - Vào [AWS Projects](https://settings.aws.com/projects), chọn **MobiGo** trong tài khoản cá nhân, vùng Sydney `ap-southeast-2`. Stack CloudFormation tên `mobigo`. Kiểm tra đúng project trước khi thao tác.
 - EC2 ARM `t4g.micro` chạy Java 21, MySQL 8.4 và Caddy. Cổng 80 chuyển sang HTTPS, 443 xử lý web. Ứng dụng và MySQL lắng nghe trên loopback. Không mở SSH hoặc cổng dữ liệu từ Internet.
-- IP tĩnh được gắn vào tên miền dùng thử qua sslip.io. Tên miền và việc cấp chứng chỉ phụ thuộc bên thứ ba. Nên chuyển sang tên miền do chủ cửa hàng kiểm soát trước khi kinh doanh.
+- `mobigo.10b26924.nip.io` phân giải trực tiếp đến Elastic IP. `10b26924` là IP ở dạng thập lục phân. Caddy phục vụ HTTPS trên địa chỉ mới và địa chỉ sslip.io ban đầu. Hai địa chỉ phụ thuộc vào dịch vụ DNS công cộng của nip.io/sslip.io.
 - Ứng dụng và cơ sở dữ liệu dùng chung một máy. Dữ liệu MySQL nằm trên đĩa hệ thống mã hóa 12 GiB, chưa có sao lưu tự động. **Không xóa stack hoặc thay máy trước khi sao lưu và thử khôi phục**. Việc thay máy sẽ tạo dữ liệu mẫu mới. Dừng máy ngắt dịch vụ, IP tĩnh và đĩa vẫn có thể tiêu hao tín dụng.
 - Xem mức sử dụng tại [Billing](https://settings.aws.com/billing). Dự toán ban đầu khoảng 12–13 USD tín dụng/tháng cho máy chạy liên tục, IP và đĩa. Lưu lượng, CPU vượt hạn mức, lưu trữ bản phát hành và tài nguyên ở các project khác có thể làm tín dụng hết sớm.
 
@@ -54,11 +54,10 @@ Nếu máy được dựng từ bản có quyền thư mục `0711`, JDK có th�
 
 Sau khi máy nhận bản mới, kiểm tra `/api/health` qua HTTPS. Đối chiếu mã commit với GitHub và chờ cả `payos` lẫn `webhook` thành `true`. Không dùng chức năng tạo lại máy để cập nhật hai tệp này.
 
-### Tên miền riêng
+### Địa chỉ HTTPS ngắn trên EC2 Sydney
 
-Máy Sydney hiện có gọi [enable-domain.sh](enable-domain.sh) từ bộ đồng bộ bản phát hành dưới tên `/opt/mobigo/enable-domain`. Bước này chỉ áp dụng trên máy đã cài tệp đó. Không thay máy bằng CloudFormation để đổi tên miền.
+Máy Sydney gọi [enable-domain.sh](enable-domain.sh) trong bộ đồng bộ bản phát hành dưới tên `/opt/mobigo/enable-domain`. Sau khi kiểm tra DNS trỏ đúng Elastic IP, script thêm địa chỉ ngắn vào Caddy. Khi nạp cấu hình lỗi, script phục hồi nội dung Caddyfile từ bản sao và trả lỗi.
 
-1. Bản ghi A cho tên miền gốc `craveshop.id.vn` cần trỏ duy nhất tới Elastic IP của MobiGo. Giữ nguyên NS, MX, TXT và dịch vụ email. Kênh payOS `crave` dùng DuckDNS riêng.
-2. Khi DNS khớp, Caddy thêm tên miền gốc và giữ địa chỉ HTTPS cũ. Nếu tải lại lỗi, script phục hồi tệp cấu hình trước đó. Nếu chứng chỉ chưa sẵn sàng, ứng dụng vẫn dùng URL cũ.
-3. Chỉ sau khi HTTPS trả đúng dạng mã bản phát hành, script mới cập nhật `MOBIGO_PUBLIC_URL` cho lần khởi động ứng dụng tiếp theo. Đợi một lượt đồng bộ rồi phát hành một commit mới trên `main` hoặc khởi động lại dịch vụ. Chạy lại workflow cùng mã commit sẽ không kích hoạt lại dịch vụ đang chạy. Kiểm tra `/api/health` trên cả hai địa chỉ và URL webhook của riêng kênh MobiGo. Các phiên đăng nhập của hai tên miền độc lập.
-4. Nếu cần gỡ tên miền, dừng bước kích hoạt tên miền trước, khôi phục URL cũ trong `service.env` rồi khởi động lại ứng dụng và xác nhận webhook. Phục hồi nội dung `Caddyfile.before-domain` vào đúng tệp Caddy đang gắn, tải lại cấu hình và kiểm tra HTTPS trước khi đổi DNS.
+1. Kiểm tra HTTPS trên địa chỉ ngắn. Để đổi URL callback của payOS, tạm dừng `mobigo-sync.timer` và đợi lượt đồng bộ đang chạy kết thúc. Chạy `/opt/mobigo/enable-domain --activate` với quyền quản trị. Script yêu cầu cả hai địa chỉ trả HTTP 200 và đúng mã bản phát hành qua TLS trước khi cập nhật `MOBIGO_PUBLIC_URL`.
+2. Khởi động lại `mobigo.service`, kiểm tra `payos` và `webhook` đều là `true` qua HTTPS ở cả hai địa chỉ rồi bật lại timer. Biến `MOBIGO_URL` trên GitHub dùng địa chỉ ngắn để kiểm tra các bản phát hành tiếp theo. Hai địa chỉ có phiên đăng nhập và giỏ hàng trình duyệt riêng.
+3. Để hoàn tác URL thanh toán, khôi phục `service.env.before-short-domain` thành `service.env`, khởi động lại dịch vụ và kiểm tra webhook ở địa chỉ sslip.io. Nếu cần gỡ hẳn địa chỉ ngắn, vô hiệu lời gọi `enable-domain` trong bộ đồng bộ trước khi phục hồi nội dung từ `Caddyfile.before-short-domain` vào tệp Caddy đang gắn. Tải lại Caddy rồi kiểm tra HTTPS và cập nhật biến GitHub về địa chỉ cũ.
