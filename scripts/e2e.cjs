@@ -193,7 +193,7 @@ async function run(){
   await fill('phone','0900000000')
   await fill('address','Số 1, đường kiểm thử, phường Bến Thành, TP HCM')
   await click('Dùng MOBI200 · Giảm 200.000₫ từ 10 triệu')
-  await page.locator('input[type=radio]').nth(1).check()
+  await page.locator('input[name=shipping][value=express]').check()
   await page.waitForSelector('.parcel')
   assert.equal(await page.locator('.parcel').count(),1)
   assert.equal(await page.locator('.parcel p').count(),2)
@@ -372,8 +372,89 @@ async function run(){
   await buyerTicket.getByRole('button',{name:'Tiếp tục kiểm tra máy'}).click()
   await page.getByRole('dialog').getByRole('button',{name:'Xác nhận'}).click()
   await buyerTicket.getByText('Chờ kiểm tra máy',{exact:true}).waitFor()
+  page=staffPage
+  await click('Cập nhật yêu cầu thu cũ')
+  await ownerTicket.getByRole('button',{name:'Chốt giá sau kiểm tra'}).click()
+  await fill('amount','2200000')
+  await fill('note','Đã kiểm tra màn hình và pin.')
+  await page.getByRole('dialog').getByRole('button',{name:'Xác nhận',exact:true}).click()
+  await see('Đã cập nhật yêu cầu thu cũ')
+  page=buyer
+  await click('Cập nhật yêu cầu thu cũ')
+  await buyerTicket.getByText('Giá thu sau kiểm tra 2.200.000₫',{exact:true}).waitFor()
+  await buyerTicket.getByRole('button',{name:'Đồng ý giá thu'}).click()
+  await page.getByRole('dialog').getByRole('button',{name:'Xác nhận',exact:true}).click()
+  await buyerTicket.getByText('Đã đồng ý giá chốt',{exact:true}).waitFor()
+  await checkPickupAndWarranty(buyer,staffPage)
   assert.deepEqual(errors,[])
-  console.log('PASS storefront, checkout recovery, COD, order management, refund dialog, inventory, automated advisor, and buyer and owner trade-in flow')
+  console.log('PASS storefront, checkout recovery, COD, pickup handover, warranty, refunds, inventory, advisor, and trade-in')
+}
+async function checkPickupAndWarranty(buyer,staff){
+  const point='Điểm nhận thử '+Date.now()
+  const address='12 đường Kiểm Thử, Thành phố Mẫu'
+  page=staff
+  await page.unroute('**/api/orders?sales=true')
+  await page.goto(base+'#pickup-desk')
+  await click('Thêm điểm nhận')
+  await fill('name',point)
+  await fill('address',address)
+  await fill('hours','09:00–18:00')
+  await page.getByRole('checkbox',{name:'Cho phép đặt nhận tại đây'}).check()
+  await click('Lưu điểm nhận')
+  await see(point)
+
+  page=buyer
+  await page.goto(base+'#phone/1')
+  await click('Mua ngay')
+  await page.getByRole('radio',{name:'Nhận tại cửa hàng',exact:true}).check()
+  await page.getByLabel('Điểm nhận hàng').selectOption({label:point+' · '+address})
+  await page.getByRole('textbox',{name:'Địa chỉ giao hàng'}).waitFor({state:'hidden'})
+  await page.getByText('Thanh toán tại cửa hàng',{exact:true}).waitFor()
+  await page.waitForSelector('.parcel')
+  await shot('pickup-checkout')
+  await click('Xác nhận đặt hàng')
+  await see('Đặt hàng thành công!')
+  const code=await page.getByText(/^MG[A-F0-9]{13}$/).textContent()
+  await link('Theo dõi đơn hàng')
+  await page.locator('.order').filter({hasText:code}).getByText('Nhận tại '+point,{exact:true}).waitFor()
+
+  page=staff
+  await page.goto(base+'#sales')
+  await page.locator('.orderfilter input').fill(code)
+  await transition('Xác nhận đơn')
+  await transition('Báo sẵn sàng nhận')
+  await see('Sẵn sàng nhận tại cửa hàng')
+  await transition('Đã bàn giao và thu tiền')
+  await see('Đã nhận tại cửa hàng')
+
+  page=buyer
+  await click('Tải lại')
+  const order=page.locator('.order').filter({hasText:code})
+  await order.getByRole('button',{name:'Yêu cầu bảo hành',exact:true}).click()
+  const serial='QA'+Date.now()
+  await fill('serial',serial)
+  await fill('issue','Máy cần kiểm tra âm thanh cuộc gọi.')
+  await click('Gửi yêu cầu bảo hành')
+  const buyerCase=page.locator('article.order').filter({hasText:serial})
+  await buyerCase.locator('.badge').getByText('Chờ tiếp nhận',{exact:true}).waitFor()
+
+  page=staff
+  await page.goto(base+'#warranty-desk')
+  await page.getByRole('searchbox',{name:'Tìm hồ sơ bảo hành'}).fill(serial)
+  await transition('Xác nhận đã nhận máy')
+  await transition('Bắt đầu kiểm tra')
+  await click('Ghi nhận kết quả')
+  await fill('note','Đã cập nhật phần mềm và kiểm tra âm thanh.')
+  await page.getByRole('dialog').getByRole('button',{name:'Xác nhận',exact:true}).click()
+  await see('Sẵn sàng trả máy')
+  await transition('Xác nhận đã trả máy')
+
+  page=buyer
+  await click('Tải lại bảo hành')
+  await buyerCase.locator('.badge').getByText('Đã trả máy',{exact:true}).waitFor()
+  await buyerCase.getByText('Lịch sử xử lý',{exact:true}).click()
+  await buyerCase.getByText('Đã cập nhật phần mềm và kiểm tra âm thanh.',{exact:false}).waitFor()
+  await shot('warranty-history')
 }
 run().catch(async e=>{
   console.error(e.message,errors)

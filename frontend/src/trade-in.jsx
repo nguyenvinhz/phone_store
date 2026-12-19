@@ -3,7 +3,7 @@ import {ArrowRight,ArrowUpRight,ClipboardList,RefreshCw,Repeat2,ShieldCheck,Smar
 import {api,Busy,Fail,Field,formData,Heading,Modal,money,size,useQuery,useStore} from './ui'
 
 const conditions={GOOD:'Hoạt động tốt, ít dấu sử dụng',WORN:'Hoạt động tốt, trầy hoặc móp nhẹ',DAMAGED:'Có lỗi hoặc hư hỏng cần kiểm tra'}
-const statuses={SUBMITTED:'Chờ báo giá',QUOTED:'Đã có báo giá',REJECTED:'Không nhận thu',INSPECTION_REQUESTED:'Chờ kiểm tra máy',WITHDRAWN:'Đã rút yêu cầu',CLOSED:'Đã kết thúc'}
+const statuses={SUBMITTED:'Chờ báo giá',QUOTED:'Đã có báo giá',REJECTED:'Không nhận thu',INSPECTION_REQUESTED:'Chờ kiểm tra máy',FINAL_QUOTED:'Chờ đồng ý giá chốt',FINAL_ACCEPTED:'Đã đồng ý giá chốt',WITHDRAWN:'Đã rút yêu cầu',CLOSED:'Đã kết thúc'}
 const steps=[
   [Smartphone,'Gửi thông tin máy','Nhập tên máy, dung lượng và tình trạng. Có thể chọn mẫu bạn muốn đổi lên.'],
   [ClipboardList,'Xem giá dự kiến','Cửa hàng phản hồi trong mục Yêu cầu của tôi. Bạn có thể tiếp tục hoặc rút yêu cầu.'],
@@ -54,7 +54,7 @@ export function TradeIn({targetId}){
           <p>Sao lưu dữ liệu, tháo SIM và thoát tài khoản khỏi thiết bị theo hướng dẫn của hãng trước khi bàn giao. Chỉ gửi tình trạng máy trong biểu mẫu.</p>
         </details>
         <details><summary>Có thể đổi ý sau khi gửi không?</summary>
-          <p>Bạn có thể rút yêu cầu trước khi cửa hàng kết thúc xử lý. Luồng dùng thử ghi nhận yêu cầu và phản hồi trên website. Việc kiểm tra máy và chốt tiền được xử lý riêng.</p>
+          <p>Bạn có thể rút yêu cầu trước khi đồng ý giá chốt. Việc bàn giao và thanh toán giá thu được đối soát tại cửa hàng.</p>
         </details>
       </section>
       <section id="trade-requests" tabIndex={-1} className="trade-requests" aria-label="Yêu cầu thu cũ">
@@ -142,7 +142,7 @@ function Refresh({reload}){
 export function TradeDesk(){
   const [items,reload,error]=useQuery('trade-ins?manage=true')
   const [filter,setFilter]=useState('open')
-  const visible=items?.filter(x=>filter==='all'||['SUBMITTED','INSPECTION_REQUESTED'].includes(x.status))
+  const visible=items?.filter(x=>filter==='all'||['SUBMITTED','INSPECTION_REQUESTED','FINAL_ACCEPTED'].includes(x.status))
   return <><Heading title="Quản lý thu cũ" back="management"/>
     <div className="box stack trade-desk">
       <div className="row between wraprow"><label className="field">Hiển thị yêu cầu<select value={filter} onChange={e=>setFilter(e.target.value)}>
@@ -156,8 +156,10 @@ export function TradeDesk(){
 function TradeRequest({item,manage,reload}){
   const {notify}=useStore()
   const [action,setAction]=useState(''),[pending,setPending]=useState(false),[error,setError]=useState('')
-  const buyerActions=['SUBMITTED','QUOTED','INSPECTION_REQUESTED'].includes(item.status)
-  const titles={QUOTED:'Gửi báo giá',REJECTED:'Từ chối thu máy',CLOSED:'Kết thúc yêu cầu',INSPECTION_REQUESTED:'Tiếp tục kiểm tra máy',WITHDRAWN:'Rút yêu cầu'}
+  const buyerActions=['SUBMITTED','QUOTED','INSPECTION_REQUESTED','FINAL_QUOTED'].includes(item.status)
+  const quotesAmount=['QUOTED','FINAL_QUOTED'].includes(action)
+  const titles={QUOTED:'Gửi báo giá',REJECTED:'Từ chối thu máy',CLOSED:'Kết thúc yêu cầu',INSPECTION_REQUESTED:'Tiếp tục kiểm tra máy',
+    FINAL_QUOTED:'Chốt giá sau kiểm tra',FINAL_ACCEPTED:'Đồng ý giá thu',WITHDRAWN:'Rút yêu cầu'}
 
   async function update(e){
     e.preventDefault()
@@ -166,7 +168,7 @@ function TradeRequest({item,manage,reload}){
     setPending(true)
     setError('')
     try{
-      const body=manage?{status:action,amount:action==='QUOTED'?Number(fields.amount):null,note:fields.note.trim()}:{status:action}
+      const body=manage?{status:action,amount:quotesAmount?Number(fields.amount):null,note:fields.note.trim()}:{status:action}
       await api(`trade-ins/${item.id}/${manage?'decision':'choice'}`,body)
       setAction('')
       reload()
@@ -181,19 +183,26 @@ function TradeRequest({item,manage,reload}){
     {item.note&&<p>{item.note}</p>}
     {item.amount&&<p className="trade-quote"><b>Giá dự kiến {money(item.amount)}</b></p>}
     {item.decisionNote&&<p>{item.decisionNote}</p>}{item.closingNote&&<p>{item.closingNote}</p>}
+    {item.finalAmount&&<p className="trade-quote"><b>Giá thu sau kiểm tra {money(item.finalAmount)}</b></p>}
+    {item.inspectionNote&&<p>{item.inspectionNote}</p>}
     {manage?<div className="row wraprow">
       {item.status==='SUBMITTED'&&<><button className="primary" onClick={()=>choose('QUOTED')}>Gửi báo giá</button><button className="outline" onClick={()=>choose('REJECTED')}>Từ chối thu máy</button></>}
-      {item.status==='INSPECTION_REQUESTED'&&<button className="outline" onClick={()=>choose('CLOSED')}>Kết thúc yêu cầu</button>}
+      {item.status==='INSPECTION_REQUESTED'&&<button className="primary" onClick={()=>choose('FINAL_QUOTED')}>Chốt giá sau kiểm tra</button>}
+      {['INSPECTION_REQUESTED','FINAL_ACCEPTED'].includes(item.status)&&<button className="outline" onClick={()=>choose('CLOSED')}>Kết thúc yêu cầu</button>}
     </div>:buyerActions&&<div className="row wraprow">
       {item.status==='QUOTED'&&<button className="primary" onClick={()=>choose('INSPECTION_REQUESTED')}>Tiếp tục kiểm tra máy</button>}
+      {item.status==='FINAL_QUOTED'&&<button className="primary" onClick={()=>choose('FINAL_ACCEPTED')}>Đồng ý giá thu</button>}
       <button className="outline" onClick={()=>choose('WITHDRAWN')}>Rút yêu cầu</button>
     </div>}
     {action&&<Modal title={titles[action]} close={()=>{if(!pending)setAction('')}}><form className="stack" onSubmit={update}>
       <b>TC{item.id} · {item.device}</b>
       {manage?<>
-        {action==='QUOTED'&&<Field label="Giá thu dự kiến (₫)" name="amount" type="number" min="1" max="500000000"/>}
-        <label className="field">{action==='QUOTED'?'Ghi chú cho khách':'Lý do'}<textarea name="note" maxLength={300} minLength={action==='QUOTED'?0:3} required={action!=='QUOTED'} rows={3}/></label>
-      </>:<p>{action==='WITHDRAWN'?'Bạn muốn rút yêu cầu này?':'Cửa hàng sẽ thấy bạn muốn tiếp tục kiểm tra máy. Báo giá vẫn là mức dự kiến.'}</p>}
+        {quotesAmount&&<Field label={action==='QUOTED'?'Giá thu dự kiến (₫)':'Giá thu chốt (₫)'} name="amount" type="number" min="1" max="500000000"/>}
+        {action==='CLOSED'&&item.status==='FINAL_ACCEPTED'&&<p>Ghi nhận sau khi đã đối soát tiền và bàn giao máy ngoài website.</p>}
+        <label className="field">{action==='QUOTED'?'Ghi chú cho khách':action==='FINAL_QUOTED'?'Kết quả kiểm tra':'Lý do hoặc kết quả'}<textarea name="note" maxLength={300} minLength={action==='QUOTED'?0:3} required={action!=='QUOTED'} rows={3}/></label>
+      </>:<p>{action==='WITHDRAWN'?'Bạn muốn rút yêu cầu này?':action==='FINAL_ACCEPTED'?
+        'Bạn đồng ý bán máy cũ với giá '+money(item.finalAmount)+'. Cửa hàng sẽ đối soát tiền khi bàn giao máy.':
+        'Cửa hàng sẽ thấy bạn muốn tiếp tục kiểm tra máy. Báo giá vẫn là mức dự kiến.'}</p>}
       <Fail message={error}/><button className="primary" disabled={pending}>{pending?'Đang lưu…':'Xác nhận'}</button>
     </form></Modal>}
   </article>

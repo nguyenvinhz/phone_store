@@ -29,6 +29,8 @@ class CommerceTest {
     @Autowired Checkout checkout;
     @Autowired Orders orders;
     @Autowired TradeIns tradeIns;
+    @Autowired PickupLocations pickupLocations;
+    @Autowired Warranties warranties;
     @Autowired Catalog catalog;
     @Autowired Seed seed;
     @Autowired Accounts accounts;
@@ -62,6 +64,84 @@ class CommerceTest {
     String loginVersion(long id){
         return db.queryForObject("SELECT LEFT(password_hash,32) FROM accounts WHERE id=?",String.class,id);
     }
+    @Test void pickupUsesAnActiveLocationAndKeepsItsSnapshot() throws Exception {
+        var settings=new PickupLocations.Settings("Điểm nhận kiểm thử","10 đường Kiểm Thử, Thành phố Mẫu","09:00–18:00",true,0);
+        assertEquals(403,assertThrows(Problem.class,()->pickupLocations.create(settings,buyer)).status);
+        pickupLocations.create(settings,owner);
+        var location=pickupLocations.list(false,buyer).stream().filter(item->item.name().equals(settings.name())).findFirst().orElseThrow();
+        var items=List.of(new Checkout.Item(first,1,10000000));
+        var request=new Checkout.Request(UUID.randomUUID(),"Khách thử","0912345678",null,"","MOBI200",false,items,location.id(),location.version());
+        assertEquals(9800000,checkout.quote(request,buyer).getFirst().total());
+        assertEquals(0,checkout.quote(request,buyer).getFirst().shipping());
+        String code=checkout.checkout(request,buyer).getFirst();
+        pickupLocations.update(location.id(),new PickupLocations.Settings("Điểm đã đóng",settings.address(),"10:00–20:00",false,location.version()),owner);
+        assertTrue(pickupLocations.list(false,buyer).stream().noneMatch(item->item.id()==location.id()));
+        assertEquals(List.of(code),checkout.checkout(request,buyer));
+        assertEquals(409,assertThrows(Problem.class,()->checkout.quote(request,buyer)).status);
+        var order=orders.list(false,buyer).stream().filter(item->item.get("code").equals(code)).findFirst().orElseThrow();
+        assertEquals(settings.address(),order.get("address"));
+        assertEquals(settings.name(),order.get("pickupName"));
+        assertEquals(settings.hours(),order.get("pickupHours"));
+        orders.transition(code,new Orders.Change("CONFIRMED",""),owner);
+        assertEquals(409,assertThrows(Problem.class,()->orders.transition(code,new Orders.Change("SHIPPING",""),owner)).status);
+        assertEquals(409,assertThrows(Problem.class,()->orders.transition(code,new Orders.Change("READY_FOR_PICKUP",""),buyer)).status);
+        orders.transition(code,new Orders.Change("READY_FOR_PICKUP",""),owner);
+        orders.transition(code,new Orders.Change("DELIVERED",""),owner);
+        assertEquals(1,stock(first));
+        assertEquals(409,assertThrows(Problem.class,()->orders.transition(code,new Orders.Change("DELIVERED",""),owner)).status);
+    }
+    @Test void paidPickupNoShowRestocksAndOnlyOwnerCanRecordRefund() throws Exception {
+        var settings=new PickupLocations.Settings("Điểm nhận QR","11 đường Kiểm Thử, Thành phố Mẫu","09:00–18:00",true,0);
+        pickupLocations.create(settings,owner);
+        var location=pickupLocations.list(false,buyer).stream().filter(item->item.name().equals(settings.name())).findFirst().orElseThrow();
+        var request=new Checkout.Request(UUID.randomUUID(),"Khách thử","0912345678",null,"","",false,
+            List.of(new Checkout.Item(first,1,10000000)),location.id(),location.version());
+        String code=checkout.online(request,buyer).getFirst();
+        long payment=db.queryForObject("SELECT order_code FROM payos_payments WHERE buyer=4 AND token=?",Long.class,request.token().toString());
+        db.update("UPDATE payos_payments SET link_id='PICKUP_TEST_LINK' WHERE order_code=?",payment);
+        payments.webhook(webhook(payment,10000000,"PICKUP_TEST_LINK"));
+        orders.transition(code,new Orders.Change("CONFIRMED",""),owner);
+        orders.transition(code,new Orders.Change("READY_FOR_PICKUP",""),owner);
+        assertEquals(409,assertThrows(Problem.class,()->orders.transition(code,new Orders.Change("CANCELLED","Không nhận"),buyer)).status);
+        orders.transition(code,new Orders.Change("UNDELIVERED","Khách không đến nhận máy"),owner);
+        assertEquals(2,stock(first));
+        assertEquals(403,assertThrows(Problem.class,()->orders.transition(code,new Orders.Change("REFUNDED","REFUND-TEST"),buyer)).status);
+        orders.transition(code,new Orders.Change("REFUNDED","REFUND-TEST"),owner);
+        assertEquals(2,stock(first));
+    }
+    @Test void warrantyRequiresReceiptAndKeepsACustomerVisibleHistory() throws Exception {
+        var request=new Checkout.Request(UUID.randomUUID(),"Khách thử","0912345678","12 đường Kiểm Thử, Thành phố Mẫu",
+            "","",false,List.of(new Checkout.Item(first,1,10000000)));
+        String code=checkout.checkout(request,buyer).getFirst();
+        var caseRequest=new Warranties.Request(UUID.randomUUID(),code,first,"ABCD12345","Máy không phát âm thanh khi gọi.");
+        assertEquals(409,assertThrows(Problem.class,()->warranties.submit(caseRequest,buyer)).status);
+        assertEquals(403,assertThrows(Problem.class,()->warranties.submit(caseRequest,other)).status);
+        orders.transition(code,new Orders.Change("CONFIRMED",""),owner);
+        orders.transition(code,new Orders.Change("SHIPPING",""),owner);
+        orders.transition(code,new Orders.Change("DELIVERED",""),owner);
+        var result=warranties.submit(caseRequest,buyer);
+        long id=result.get("id");
+        assertEquals(result,warranties.submit(caseRequest,buyer));
+        assertEquals(409,assertThrows(Problem.class,()->warranties.submit(
+            new Warranties.Request(UUID.randomUUID(),code,first,"OTHER-123","Cùng dòng máy của đơn hàng."),buyer)).status);
+        assertTrue(warranties.list(false,other).isEmpty());
+        assertEquals(403,assertThrows(Problem.class,()->warranties.list(true,other)).status);
+        assertEquals(409,assertThrows(Problem.class,()->orders.transition(code,new Orders.Change("RETURN_REQUESTED","Trả lại do lỗi"),buyer)).status);
+        assertEquals(409,assertThrows(Problem.class,()->warranties.transition(id,new Warranties.Change("CLOSED",""),owner)).status);
+        warranties.transition(id,new Warranties.Change("RECEIVED","Đã tiếp nhận máy"),owner);
+        assertEquals(409,assertThrows(Problem.class,()->warranties.transition(id,new Warranties.Change("CANCELLED",""),buyer)).status);
+        warranties.transition(id,new Warranties.Change("SERVICING",""),owner);
+        assertEquals(400,assertThrows(Problem.class,()->warranties.transition(id,new Warranties.Change("READY",""),owner)).status);
+        warranties.transition(id,new Warranties.Change("READY","Đã kiểm tra loa và cập nhật phần mềm."),owner);
+        warranties.transition(id,new Warranties.Change("CLOSED","Đã bàn giao máy."),owner);
+        var saved=warranties.list(false,buyer).stream().filter(item->item.get("id").equals(id)).findFirst().orElseThrow();
+        assertEquals("CLOSED",saved.get("status"));
+        assertEquals(5,((List<?>)saved.get("events")).size());
+        orders.transition(code,new Orders.Change("RETURN_REQUESTED","Đề nghị trả máy"),buyer);
+        assertEquals(1,stock(first));
+        assertEquals(409,assertThrows(Problem.class,()->warranties.submit(
+            new Warranties.Request(UUID.randomUUID(),code,first,"ABCD12345","Máy vẫn còn lỗi âm thanh."),buyer)).status);
+    }
     @Test void tradeInQuoteIsPrivateAndDoesNotAlterOrdersOrStock() {
         var form=new TradeIns.Request(UUID.randomUUID(),"Pixel 8",128,"WORN",1,"Trầy cạnh\nMáy hoạt động");
         var submitted=tradeIns.submit(form,buyer);
@@ -83,6 +163,28 @@ class CommerceTest {
         assertEquals(2500000L,((Number)row.get("amount")).longValue());
         assertEquals(quote.note(),row.get("decisionNote"));
         assertEquals("Đã kiểm tra thực tế.",row.get("closingNote"));
+        assertEquals(2,stock(first));
+    }
+    @Test void tradeInKeepsTheEstimateAndRequiresCustomerAcceptanceOfTheInspectedPrice() {
+        var form=new TradeIns.Request(UUID.randomUUID(),"Galaxy S22",128,"WORN",1,"Trầy cạnh");
+        long id=tradeIns.submit(form,buyer).get("id");
+        tradeIns.decide(id,new TradeIns.Decision("QUOTED",2500000L,"Giá dự kiến"),owner);
+        tradeIns.choose(id,new TradeIns.Choice("INSPECTION_REQUESTED"),buyer);
+        var finalQuote=new TradeIns.Decision("FINAL_QUOTED",2200000L,"Đã kiểm tra ngoại hình và pin.");
+        assertEquals(403,assertThrows(Problem.class,()->tradeIns.decide(id,finalQuote,buyer)).status);
+        tradeIns.decide(id,finalQuote,owner);
+        var closed=new TradeIns.Decision("CLOSED",null,"Đã nhận máy và đối soát.");
+        assertEquals(409,assertThrows(Problem.class,()->tradeIns.decide(id,closed,owner)).status);
+        assertEquals(409,assertThrows(Problem.class,()->tradeIns.choose(id,new TradeIns.Choice("FINAL_ACCEPTED"),other)).status);
+        tradeIns.choose(id,new TradeIns.Choice("FINAL_ACCEPTED"),buyer);
+        assertEquals(409,assertThrows(Problem.class,()->tradeIns.decide(id,finalQuote,owner)).status);
+        tradeIns.decide(id,closed,owner);
+        var row=tradeIns.list(false,buyer).stream().filter(item->item.get("id").equals(id)).findFirst().orElseThrow();
+        assertEquals("CLOSED",row.get("status"));
+        assertEquals(2500000L,((Number)row.get("amount")).longValue());
+        assertEquals(2200000L,((Number)row.get("finalAmount")).longValue());
+        assertEquals(finalQuote.note(),row.get("inspectionNote"));
+        assertEquals(closed.note(),row.get("closingNote"));
         assertEquals(2,stock(first));
     }
     @Test void withdrawingTradeInBlocksAnyLaterQuote() {
