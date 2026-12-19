@@ -34,16 +34,21 @@ main:focus,.catalog-section:focus {outline:none}
 
 .spotlight {display:grid;grid-template-columns:minmax(0,3.45fr) minmax(215px,1fr);gap:16px}
 .spotlight .hero {height:clamp(340px,31vw,424px);min-height:0;border-radius:24px;isolation:isolate;color:white;background:#10183e}
-.hero-scene {position:absolute;inset:0;z-index:-2;isolation:isolate;pointer-events:none;background:radial-gradient(ellipse at 82% 38%,#4774ec 0%,#2945b2 24%,#16246b 47%,#10183e 71%)}
-.hero-glow {position:absolute;inset:0;background:radial-gradient(ellipse at 82% 33%,#8fc9ffbb 0%,#466eec5c 26%,transparent 56%);opacity:.55}
+.hero-scene {position:absolute;inset:0;z-index:-2;isolation:isolate;pointer-events:none;--hero-light:#4774ec;--hero-halo:#8fc9ffbb;background:radial-gradient(ellipse at 82% 38%,var(--hero-light) 0%,#2945b2 24%,#16246b 47%,#10183e 71%)}
+.hero-scene-steel {--hero-light:#647de3;--hero-halo:#b8cfffaa}
+.hero-scene-amber {--hero-light:#7459be;--hero-halo:#edac7c9f}
+.hero-scene-violet {--hero-light:#705bdb;--hero-halo:#d8b4ffb8}
+.hero-glow {position:absolute;inset:0;background:radial-gradient(ellipse at 82% 33%,var(--hero-halo) 0%,#466eec5c 26%,transparent 56%);opacity:.55}
 .hero-ground {position:absolute;bottom:3%;right:11%;width:min(38%,390px);height:13%;border-radius:50%;background:radial-gradient(ellipse,#080d36a6 13%,#111b71b0 43%,transparent 72%);filter:blur(7px)}
 .hero-devices {position:absolute;top:-2%;right:1.5%;height:104%;width:auto;max-width:none;transform-origin:53% 67%;filter:drop-shadow(9px 15px 16px #050c4b70)}
-.hero-store::after {content:'';position:absolute;inset:0;z-index:-1;pointer-events:none;background:linear-gradient(90deg,#10183e 10%,#10183ebd 34%,#10183e10 60%,transparent 76%)}
-.spotlight .hero-phone {background:radial-gradient(ellipse at 75% 42%,#4b63df 0%,#26378c 28%,#11193a 66%)}
-.hero-art {position:absolute;top:50%;right:7%;transform:translateY(-50%);width:min(38%,310px);padding:8px;background:#f4f5ff;border-radius:24px;box-shadow:0 18px 50px #060b2c55}
+.hero-product-devices {top:3%;right:5%;height:87%;max-width:50%;object-fit:contain}
+.spotlight .hero::after {content:'';position:absolute;inset:0;z-index:-1;pointer-events:none;background:linear-gradient(90deg,#10183e 10%,#10183ebd 34%,#10183e10 60%,transparent 76%)}
+.hero-fallback {position:absolute;top:50%;right:6%;transform:translateY(-50%);width:min(37%,310px)}
 .spotlight .herocopy {position:absolute;left:5.3%;top:45%;width:50%;max-width:480px;transform:translateY(-50%);z-index:1}
 .hero-category {display:inline-flex;align-items:center;gap:8px;font-weight:620;font-size:13px;padding:7px 11px;border:1px solid #b3bfff55;border-radius:30px;color:#e0e6ff;background:#42548750}
 .spotlight .herocopy h1 {color:#f9faff;font:720 clamp(33px,4.1vw,61px)/1.05 Inter,"Segoe UI",sans-serif;letter-spacing:-.053em;margin:14px 0;max-width:none;text-wrap:balance}
+.spotlight .hero-featured .herocopy {width:45%}
+.spotlight .hero-featured h1 {font-size:clamp(32px,3.8vw,58px)}
 .spotlight .herocopy p {color:#d5def8;max-width:290px;font-size:15px;line-height:1.55}
 .spotlight .from,.spotlight .from strong {color:#e4eea0}
 .spotlight .cta {background:#f2f5ff;color:#16204b;border-radius:11px;height:46px;margin-top:20px;padding:0 16px;font-size:14px;gap:10px}
@@ -141,13 +146,15 @@ footer {border-top:1px solid var(--border)}
   .spotlight .hero {height:clamp(248px,51vw,350px);border-radius:17px}
   .spotlight .herocopy {width:58%;top:46%;left:5.5%}
   .spotlight .herocopy h1 {font-size:clamp(27px,6.7vw,39px);margin:9px 0}
-  .hero-art {right:5%;width:34%;border-radius:14px;padding:4px}
+  .spotlight .hero-featured h1 {font-size:clamp(25px,6.4vw,37px)}
+  .hero-fallback {right:4%;width:37%}
   .spotlight .herocopy p {font-size:12px;max-width:226px}
   .hero-category {font-size:11px;padding:4px 8px}
-  .hero-scene {background:radial-gradient(ellipse at 85% 39%,#456ee3 0%,#243f9d 35%,#10183e 75%)}
+  .hero-scene {background:radial-gradient(ellipse at 85% 39%,var(--hero-light) 0%,#243f9d 35%,#10183e 75%)}
   .hero-devices {right:-8%;top:0;height:100%}
+  .hero-product-devices {right:0;height:89%;top:3%;max-width:51%}
   .hero-ground {right:4%;width:52%}
-  .hero-store::after {background:linear-gradient(90deg,#10183e 17%,#10183ed9 35%,#10183e38 59%,transparent 88%)}
+  .spotlight .hero::after {background:linear-gradient(90deg,#10183e 17%,#10183ed9 35%,#10183e38 59%,transparent 88%)}
   .spotlight .cta {margin-top:12px;height:38px;font-size:12px;gap:7px;padding:0 10px}
   .spotlight .arrows {right:9px;bottom:10px}
   .spotlight .arrows button {width:30px;height:30px}

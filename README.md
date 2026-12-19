@@ -76,6 +76,7 @@ Bộ thử trình duyệt dùng Chrome và Playwright Core. Máy hiện tại c�
 - Danh mục mẫu gồm 24 điện thoại từ 11 thương hiệu. `store-hero.webp` và `phone-grid.webp` dùng ảnh minh họa tạo bằng ImageGen, với hai yêu cầu tương ứng là ảnh quảng bá điện thoại xanh indigo trên nền xanh đậm và lưới ảnh mặt trước, mặt sau của 12 điện thoại trên nền trắng.
 - `trade-in.webp` là ảnh ImageGen dạng studio chụp hai điện thoại cũ và mới trên nền xanh tím, có vệt sáng hình vòng để minh họa việc đổi thiết bị.
 - `hero-phones.webp` dùng ImageGen tách hai điện thoại xanh từ ảnh banner gốc, giữ bố cục và màu thân máy trên nền trong suốt để tạo chuyển động riêng.
+- `hero-galaxy-s25-ultra.webp`, `hero-iphone-17-pro-max.webp` và `hero-iphone-17.webp` dùng ImageGen tách nền ba cụm máy ở hàng đầu của lưới ảnh sản phẩm. Mỗi tệp giữ màu và bố cục máy gốc trên nền trong suốt để lớp nền banner đứng yên khi ảnh máy chuyển động.
 - `src/main/java/vn/mobigo` chứa tài khoản, phân quyền, danh mục, báo giá, đặt hàng và quản lý đơn.
 - `src/main/resources/schema.sql` chứa lược đồ InnoDB và các ràng buộc. Dữ liệu khởi tạo ở `Seed.java`.
 - `src/test/java/vn/mobigo/CommerceTest.java` và `scripts/e2e.cjs` là hai bộ kiểm thử.

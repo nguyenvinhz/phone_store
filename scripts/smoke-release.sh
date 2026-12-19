@@ -30,6 +30,9 @@ for attempt in {1..45}; do
     curl -fsS http://127.0.0.1:8080/ | grep -q 'MobiGo'
     curl -fsS http://127.0.0.1:8080/trade-in.webp -o /dev/null
     curl -fsS http://127.0.0.1:8080/hero-phones.webp -o /dev/null
+    for photo in hero-galaxy-s25-ultra hero-iphone-17-pro-max hero-iphone-17; do
+      curl -fsS "http://127.0.0.1:8080/$photo.webp" -o /dev/null
+    done
     test "$(curl -sS -o /dev/null -w '%{http_code}' http://127.0.0.1:8080/api/trade-ins)" = 401
     curl -fsS http://127.0.0.1:8080/api/catalog | jq -e '
       (.models | length > 0) and (.offers | length > 0) and
