@@ -14,14 +14,19 @@ import static vn.mobigo.Problem.*;
 @RequestMapping("/api")
 class Accounts {
     private final JdbcTemplate db;
-    Accounts(JdbcTemplate db) { this.db=db; }
+    private final EmailCodes codes;
+    Accounts(JdbcTemplate db,EmailCodes codes) { this.db=db; this.codes=codes; }
     static final long OWNER=1;
     record User(long id, String name, String email, String role) {
         boolean admin() {return id==OWNER && role.equals("ADMIN");}
     }
     record Credentials(String name,String email,String password) {}
+    record Registration(String name,String email,String password,String code) {}
+    record EmailCode(EmailCodes.Purpose purpose,String email) {}
+    record Reset(String email,String code,String newPassword) {}
     record Delivery(String recipient,String phone,String address) {}
-    record Password(String currentPassword,String newPassword) {}
+    record Password(String currentPassword,String newPassword,String code) {}
+    private record Login(long id,String email,String hash) {}
 
     private static byte[] derive(String password, byte[] salt) {
         try {
@@ -41,7 +46,7 @@ class Accounts {
     User current(HttpSession s) {
         Long id=(Long)s.getAttribute("user");
         if(id==null) throw new Problem(401,"Vui lòng đăng nhập để tiếp tục.");
-        return db.queryForObject("SELECT id,name,email,role,password_hash FROM accounts WHERE id=?",
+        var users=db.query("SELECT id,name,email,role,password_hash FROM accounts WHERE id=?",
             (r,i)->{
                 if((id==2 || id==3) && "SELLER".equals(r.getString(4)))
                     throw new Problem(401,"Tài khoản bán hàng mẫu đã ngừng hoạt động.");
@@ -50,6 +55,8 @@ class Accounts {
                 String role=id==OWNER && "ADMIN".equals(r.getString(4))?"ADMIN":"BUYER";
                 return new User(r.getLong(1),r.getString(2),r.getString(3),role);
             },id);
+        if(users.isEmpty())throw new Problem(401,"Phiên đăng nhập đã hết hạn.");
+        return users.getFirst();
     }
     @GetMapping("/me")
     Object me(HttpSession s) {
@@ -58,8 +65,13 @@ class Accounts {
         catch(Problem ex){s.invalidate();return Map.of();}
     }
     static Delivery validateDelivery(String recipient,String phone,String address) {
+        var contact=validateContact(recipient,phone);
+        return new Delivery(contact.recipient,contact.phone,clean(address,12,250,"Địa chỉ"));
+    }
+    record Contact(String recipient,String phone) {}
+    static Contact validateContact(String recipient,String phone) {
         check(phone!=null && phone.matches("0[35789][0-9]{8}"),"Số điện thoại Việt Nam chưa hợp lệ.");
-        return new Delivery(clean(recipient,2,80,"Họ tên"),phone,clean(address,12,250,"Địa chỉ"));
+        return new Contact(clean(recipient,2,80,"Họ tên"),phone);
     }
     @GetMapping("/address")
     Object address(HttpSession s) {
@@ -80,17 +92,20 @@ class Accounts {
         db.update("DELETE FROM profiles WHERE account_id=?",current(s).id());
     }
     @PostMapping("/password")
-    @Transactional
+    @Transactional(noRollbackFor=Problem.class)
     void password(@RequestBody Password p,HttpServletRequest req) {
         var s=req.getSession();
-        long id=current(s).id();
+        var user=current(s);
+        long id=user.id();
         String stored=db.queryForObject("SELECT password_hash FROM accounts WHERE id=? FOR UPDATE",String.class,id);
         check(p.currentPassword!=null && p.currentPassword.length()<=128 && matches(p.currentPassword,stored),
                 "Mật khẩu hiện tại chưa đúng.");
-        check(p.newPassword!=null && p.newPassword.length()>=8 && p.newPassword.length()<=128 &&
-            !p.newPassword.isBlank() && !p.newPassword.equals(p.currentPassword),"Hãy dùng mật khẩu mới khác mật khẩu cũ và có 8–128 ký tự.");
+        validatePassword(p.newPassword);
+        check(!p.newPassword.equals(p.currentPassword),"Hãy dùng mật khẩu mới khác mật khẩu cũ.");
+        codes.consume(EmailCodes.Purpose.CHANGE,user.email(),p.code);
         String encoded=hash(p.newPassword);
         db.update("UPDATE accounts SET password_hash=? WHERE id=?",encoded,id);
+        codes.invalidatePasswordCodes(user.email());
         req.changeSessionId();
         s.setAttribute("loginVersion",encoded.substring(0,32));
     }
@@ -101,26 +116,70 @@ class Accounts {
         s.setAttribute("loginVersion",encoded.substring(0,32));
         return current(s);
     }
-    private String email(Credentials c) {
-        String email=clean(c.email,5,120,"Email").toLowerCase(Locale.ROOT);
+    private static String email(String raw) {
+        String email=clean(raw,5,120,"Email").toLowerCase(Locale.ROOT);
         check(email.matches("[^@\\s]+@[^@\\s]+\\.[^@\\s]+"),"Email không hợp lệ.");
-        check(c.password!=null && c.password.length()>=8 && c.password.length()<=128 && !c.password.isBlank(),
-            "Mật khẩu phải có từ 8 đến 128 ký tự.");
         return email;
     }
+    private static void validatePassword(String password) {
+        check(password!=null&&password.length()>=8&&password.length()<=128&&!password.isBlank(),
+            "Mật khẩu phải có từ 8 đến 128 ký tự.");
+    }
+    private List<Login> loginRecords(String email,boolean lock) {
+        return db.query("""
+            SELECT id,email,password_hash FROM accounts WHERE email=? AND NOT (id IN (2,3) AND role='SELLER')
+            """+(lock?" FOR UPDATE":""),(r,i)->new Login(r.getLong(1),r.getString(2),r.getString(3)),email);
+    }
+    @PostMapping("/auth/email-code")
+    void requestCode(@RequestBody EmailCode request,HttpServletRequest http) {
+        check(request.purpose!=null,"Vui lòng chọn loại xác thực.");
+        String peer=http.getRemoteAddr();
+        if(request.purpose==EmailCodes.Purpose.CHANGE) {
+            var user=current(http.getSession());
+            codes.send(request.purpose,user.email(),codes.destination(user.id(),user.email()),peer,false);
+            return;
+        }
+        String email=email(request.email);
+        String destination=null;
+        if(request.purpose==EmailCodes.Purpose.RESET) {
+            var users=loginRecords(email,false);
+            if(!users.isEmpty())destination=codes.destination(users.getFirst().id,email);
+        }else if(db.queryForObject("SELECT COUNT(*) FROM accounts WHERE email=?",Integer.class,email)==0) {
+            destination=email;
+        }
+        codes.send(request.purpose,email,destination,peer,true);
+    }
     @PostMapping("/register")
-    User register(@RequestBody Credentials c,HttpServletRequest req) {
-        String name=clean(c.name,2,80,"Họ tên"),email=email(c);
+    @Transactional(noRollbackFor=Problem.class)
+    User register(@RequestBody Registration c,HttpServletRequest req) {
+        String name=clean(c.name,2,80,"Họ tên"),email=email(c.email);
+        validatePassword(c.password);
+        codes.consume(EmailCodes.Purpose.REGISTER,email,c.code);
         String encoded=hash(c.password);
         db.update("INSERT INTO accounts(name,email,password_hash) VALUES(?,?,?)",name,email,encoded);
         return signIn(req,db.queryForObject("SELECT id FROM accounts WHERE email=?",Long.class,email),encoded);
     }
+    @PostMapping("/auth/reset")
+    @Transactional(noRollbackFor=Problem.class)
+    void reset(@RequestBody Reset input,HttpServletRequest req) {
+        String email=email(input.email);
+        validatePassword(input.newPassword);
+        var users=loginRecords(email,true);
+        codes.consume(EmailCodes.Purpose.RESET,email,input.code);
+        if(users.isEmpty())throw new Problem(400,"Mã xác thực chưa đúng hoặc đã hết hạn.");
+        var account=users.getFirst();
+        db.update("UPDATE accounts SET password_hash=? WHERE id=?",hash(input.newPassword),account.id);
+        codes.invalidatePasswordCodes(email);
+        var session=req.getSession(false);
+        if(session!=null&&Objects.equals(session.getAttribute("user"),account.id))session.invalidate();
+    }
     @PostMapping("/login")
     User login(@RequestBody Credentials c,HttpServletRequest req) {
-        var rows=db.queryForList("SELECT id,password_hash FROM accounts WHERE email=? AND NOT (id IN (2,3) AND role='SELLER')",email(c));
-        if(rows.isEmpty() || !matches(c.password,(String)rows.getFirst().get("password_hash")))
+        validatePassword(c.password);
+        var rows=loginRecords(email(c.email),false);
+        if(rows.isEmpty() || !matches(c.password,rows.getFirst().hash))
             throw new Problem(401,"Email hoặc mật khẩu chưa đúng.");
-        return signIn(req,(Long)rows.getFirst().get("id"),(String)rows.getFirst().get("password_hash"));
+        return signIn(req,rows.getFirst().id,rows.getFirst().hash);
     }
     @PostMapping("/logout")
     void logout(HttpSession s) {s.invalidate();}

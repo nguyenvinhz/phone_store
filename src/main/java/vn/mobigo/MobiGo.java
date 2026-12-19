@@ -1,7 +1,9 @@
 package vn.mobigo;
 
 import java.io.IOException;
+import java.net.URI;
 import java.util.Map;
+import org.springframework.beans.factory.annotation.Value;
 import jakarta.servlet.*;
 import jakarta.servlet.http.*;
 import org.springframework.boot.SpringApplication;
@@ -61,12 +63,25 @@ public class MobiGo {
 // Mutations require a non-simple request. No cross-origin access is enabled.
 @Component
 class RequestFilter extends OncePerRequestFilter {
+    private final String canonicalHost;
+    RequestFilter(@Value("${mobigo.canonical-url:}") String publicUrl) {
+        this.canonicalHost=publicUrl.isBlank()?"":URI.create(publicUrl).getHost();
+        if(canonicalHost==null)throw new IllegalArgumentException("Invalid canonical website URL");
+    }
     @Override
     protected void doFilterInternal(HttpServletRequest req, HttpServletResponse res, FilterChain chain)
             throws IOException, ServletException {
         res.setHeader("X-Content-Type-Options","nosniff");
         res.setHeader("Content-Security-Policy","default-src 'self'; img-src 'self' https: data:; style-src 'self' 'unsafe-inline'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'");
         res.setHeader("Referrer-Policy","no-referrer");
+        String host=req.getServerName();
+        boolean local=!req.isSecure()&&("127.0.0.1".equals(host)||"localhost".equalsIgnoreCase(host));
+        if(!canonicalHost.isBlank()&&!canonicalHost.equalsIgnoreCase(host)&&!local) {
+            String query=req.getQueryString();
+            res.setStatus(308);
+            res.setHeader("Location","https://"+canonicalHost+req.getRequestURI()+(query==null?"":"?"+query));
+            return;
+        }
         if (req.getRequestURI().startsWith("/api/")) res.setHeader("Cache-Control","no-store");
         boolean webhook="POST".equals(req.getMethod()) && "/api/payos/webhook".equals(req.getRequestURI());
         if (!webhook && !"GET".equals(req.getMethod()) && !"HEAD".equals(req.getMethod()) &&

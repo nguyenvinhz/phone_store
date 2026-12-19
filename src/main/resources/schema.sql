@@ -14,6 +14,23 @@ CREATE TABLE IF NOT EXISTS profiles(
  address VARCHAR(250) NOT NULL,
  FOREIGN KEY(account_id) REFERENCES accounts(id)
 );
+CREATE TABLE IF NOT EXISTS email_challenges(
+ email VARCHAR(120) NOT NULL,
+ purpose VARCHAR(12) NOT NULL,
+ proof CHAR(64) NOT NULL,
+ issued DATETIME NOT NULL,
+ expires DATETIME NOT NULL,
+ attempts INT NOT NULL DEFAULT 0,
+ PRIMARY KEY(email,purpose),
+ INDEX(expires)
+);
+CREATE TABLE IF NOT EXISTS mail_limits(
+ scope_key CHAR(64) NOT NULL,
+ bucket BIGINT NOT NULL,
+ requests INT NOT NULL,
+ PRIMARY KEY(scope_key,bucket),
+ INDEX(bucket)
+);
 CREATE TABLE IF NOT EXISTS models(
  id INT AUTO_INCREMENT PRIMARY KEY,
  brand VARCHAR(35) NOT NULL,
@@ -110,6 +127,69 @@ CREATE TABLE IF NOT EXISTS order_pickups(
  hours VARCHAR(120) NOT NULL,
  FOREIGN KEY(code) REFERENCES orders(code),
  FOREIGN KEY(location_id) REFERENCES pickup_locations(id)
+);
+CREATE TABLE IF NOT EXISTS pickup_holds(
+ code CHAR(15) PRIMARY KEY,
+ expires DATETIME NOT NULL,
+ INDEX(expires),
+ FOREIGN KEY(code) REFERENCES order_pickups(code)
+);
+CREATE TABLE IF NOT EXISTS delivery_deposits(
+ code CHAR(15) PRIMARY KEY,
+ amount BIGINT NOT NULL CHECK(amount>0),
+ FOREIGN KEY(code) REFERENCES orders(code)
+);
+CREATE TABLE IF NOT EXISTS order_invoices(
+ code CHAR(15) PRIMARY KEY,
+ kind VARCHAR(12) NOT NULL,
+ customer_name VARCHAR(160) NOT NULL,
+ email VARCHAR(120) NOT NULL,
+ tax_code VARCHAR(14),
+ billing_address VARCHAR(250),
+ source VARCHAR(16),
+ invoice_number VARCHAR(35),
+ issued_on DATE,
+ lookup_url VARCHAR(700),
+ provider_invoice_id VARCHAR(128),
+ version INT NOT NULL DEFAULT 0,
+ created DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+ FOREIGN KEY(code) REFERENCES orders(code)
+);
+CREATE TABLE IF NOT EXISTS installment_requests(
+ id BIGINT AUTO_INCREMENT PRIMARY KEY,
+ buyer BIGINT NOT NULL,
+ token CHAR(36) NOT NULL,
+ offer BIGINT NOT NULL,
+ label VARCHAR(200) NOT NULL,
+ price BIGINT NOT NULL,
+ method VARCHAR(12) NOT NULL,
+ requested_months INT NOT NULL,
+ requested_upfront BIGINT NOT NULL,
+ recipient VARCHAR(80) NOT NULL,
+ phone CHAR(10) NOT NULL,
+ address VARCHAR(250) NOT NULL,
+ pickup_location BIGINT,
+ pickup_version INT,
+ status VARCHAR(16) NOT NULL DEFAULT 'REQUESTED',
+ provider VARCHAR(90),
+ quoted_months INT,
+ upfront BIGINT,
+ monthly BIGINT,
+ last_payment BIGINT,
+ fees BIGINT,
+ terms VARCHAR(300),
+ reason VARCHAR(300),
+ order_code CHAR(15) UNIQUE,
+ settlement_ref VARCHAR(64),
+ created DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+ updated DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+ UNIQUE(buyer,token),
+ UNIQUE(provider,settlement_ref),
+ INDEX(buyer,offer,status),
+ FOREIGN KEY(buyer) REFERENCES accounts(id),
+ FOREIGN KEY(offer) REFERENCES offers(id),
+ FOREIGN KEY(pickup_location) REFERENCES pickup_locations(id),
+ FOREIGN KEY(order_code) REFERENCES orders(code)
 );
 CREATE TABLE IF NOT EXISTS warranty_cases(
  id BIGINT AUTO_INCREMENT PRIMARY KEY,

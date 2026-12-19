@@ -6,7 +6,7 @@
 
 - Vào [AWS Projects](https://settings.aws.com/projects), chọn **MobiGo** trong tài khoản cá nhân, vùng Sydney `ap-southeast-2`. Stack CloudFormation tên `mobigo`. Kiểm tra đúng project trước khi thao tác.
 - EC2 ARM `t4g.micro` chạy Java 21, MySQL 8.4 và Caddy. Cổng 80 chuyển sang HTTPS, 443 xử lý web. Ứng dụng và MySQL lắng nghe trên loopback. Không mở SSH hoặc cổng dữ liệu từ Internet.
-- Bản ghi IPv4 của `mobigo.duckdns.org` trỏ trực tiếp đến Elastic IP trong Duck DNS. Nếu Elastic IP thay đổi, cập nhật IPv4 của đúng tên `mobigo` trong Duck DNS. Caddy cũng phục vụ HTTPS ở hai địa chỉ nip.io và sslip.io đã công bố trước đó.
+- Bản ghi IPv4 của `mobigo.duckdns.org` trỏ trực tiếp đến Elastic IP. Khi IP thay đổi, cập nhật IPv4 trong Duck DNS. Caddy giữ chứng chỉ cho các tên cũ đã công bố để chuyển hướng HTTPS về tên trong `MOBIGO_PUBLIC_URL`.
 - Ứng dụng và cơ sở dữ liệu dùng chung một máy. Dữ liệu MySQL nằm trên đĩa hệ thống mã hóa 12 GiB, chưa có sao lưu tự động. **Không xóa stack hoặc thay máy trước khi sao lưu và thử khôi phục**. Việc thay máy sẽ tạo dữ liệu mẫu mới. Dừng máy ngắt dịch vụ, IP tĩnh và đĩa vẫn có thể tiêu hao tín dụng.
 - Xem mức sử dụng tại [Billing](https://settings.aws.com/billing). Dự toán ban đầu khoảng 12–13 USD tín dụng/tháng cho máy chạy liên tục, IP và đĩa. Lưu lượng, CPU vượt hạn mức, lưu trữ bản phát hành và tài nguyên ở các project khác có thể làm tín dụng hết sớm.
 
@@ -24,13 +24,19 @@ Mở **Systems Manager → Parameter Store → My parameters** trong project Mob
 
 **Không chuyển tiền thử.** Kênh MobiGo nhận tiền thật. Chỉ dùng đơn mẫu và hủy tại payOS. Chờ dịch vụ đối soát, kiểm tra trạng thái đơn và kho. Các khoản thanh toán một phần, sai số tiền, đến sau khi hết hạn hoặc hoàn trả cần được đối chiếu với giao dịch ngân hàng. Không tự động hoàn tiền.
 
-Máy cá nhân mặc định dùng COD. Nếu cần phát triển tích hợp riêng, dùng kênh độc lập, đặt `PAYOS_CLIENT_ID`, `PAYOS_API_KEY`, `PAYOS_CHECKSUM_KEY` và `MOBIGO_PUBLIC_URL` là địa chỉ HTTPS không có dấu gạch chéo cuối. Không đặt `MOBIGO_REVISION` ở máy phát triển. Không lưu khóa vào Git hoặc gửi trong chat.
+AWS dùng cọc 10% cho giao tận nơi và giữ máy trả tại quầy cho các điểm đang mở. Chủ cửa hàng thêm điểm nhận có tên, địa chỉ và giờ mở cửa trong **Quản lý cửa hàng → Điểm nhận hàng**. Máy cá nhân mặc định dùng COD. Khi kiểm thử tích hợp, dùng kênh payOS độc lập và cấu hình `PAYOS_CLIENT_ID`, `PAYOS_API_KEY`, `PAYOS_CHECKSUM_KEY` và `MOBIGO_PUBLIC_URL` HTTPS.
+
+### Email xác thực
+
+systemd đọc cấu hình Gmail từ `/opt/mobigo/mail.env` thuộc `root:root` với quyền `0600`. Truyền cấu hình qua kênh quản trị bí mật. Các biến cần có gồm `MOBIGO_MAIL_USERNAME`, `MOBIGO_MAIL_PASSWORD` (mật khẩu ứng dụng Gmail), `MOBIGO_MAIL_CODE_KEY` (khóa ngẫu nhiên ít nhất 32 byte) và `MOBIGO_MAIL_OWNER_ADDRESS` (hộp thư thật nhận mã của tài khoản quản trị). Khi cấp lại thông tin, khởi động lại dịch vụ và kiểm tra gửi mã từ ứng dụng. Gmail xác thực qua SMTP 587 với STARTTLS. Nhật ký dịch vụ ghi kết quả Gmail tiếp nhận thư theo loại thao tác, không in địa chỉ hoặc mã.
+
+API sức khỏe trả `mail=true` khi ứng dụng có cấu hình gửi. Kiểm tra thêm nhật ký sau khi yêu cầu một mã cho địa chỉ do người kiểm thử sở hữu. Máy phát triển có thể đặt `MOBIGO_MAIL_CAPTURE` và khóa thử để ghi mã vào thư mục thử nghiệm cục bộ. Dùng địa chỉ và dữ liệu thử cho chế độ này.
 
 ## Phát hành qua GitHub
 
 1. Mở pull request để chạy bộ kiểm thử trên MySQL riêng. Sau khi hợp nhất vào `main`, [workflow](../.github/workflows/release.yml) biên dịch lại React và JAR, chạy kiểm thử rồi dùng OIDC để ghi bản phát hành và SHA-256 vào S3 riêng.
 2. EC2 kiểm tra bản mới khoảng 45 giây một lần. Máy xác minh SHA-256, lấy thông tin payOS từ Parameter Store, khởi động lại Java và kiểm tra dịch vụ. Thao tác có thể làm mất phiên đăng nhập. Nếu bản mới không lên, máy thử khôi phục JAR trước đó. Trước khi thay đổi lược đồ phải có phương án khôi phục dữ liệu riêng.
-3. GitHub kiểm tra HTTPS, mã commit, cấu hình payOS và webhook. Nếu lỗi, đối chiếu `/mobigo/status`, lịch sử Actions và `/api/health`. Có thể hoàn tác thay đổi bằng `git revert` rồi đẩy commit sửa vào `main`. Không đẩy đè lịch sử.
+3. GitHub kiểm tra HTTPS, mã commit, cấu hình payOS và webhook. Kiểm tra thêm `mail` khi thay thông tin Gmail. Nếu lỗi, đối chiếu `/mobigo/status`, lịch sử Actions và `/api/health`. Có thể hoàn tác thay đổi bằng `git revert` rồi đẩy commit sửa vào `main`.
 4. Giới hạn người được đẩy mã vào `main`. Role GitHub chỉ có quyền ghi `releases/*`. Mã được phát hành chạy trên máy chứa dữ liệu ứng dụng và khóa thanh toán.
 
 ## Dựng lại trong môi trường trống
@@ -58,6 +64,6 @@ Sau khi máy nhận bản mới, kiểm tra `/api/health` qua HTTPS. Đối chi�
 
 Máy Sydney gọi [enable-domain.sh](enable-domain.sh) trong bộ đồng bộ bản phát hành dưới tên `/opt/mobigo/enable-domain`. Sau khi kiểm tra DNS trỏ đúng Elastic IP, script thêm địa chỉ ngắn vào Caddy. Khi nạp cấu hình lỗi, script phục hồi nội dung Caddyfile từ bản sao và trả lỗi.
 
-1. Kiểm tra HTTPS trên đích Duck DNS. Để đổi URL callback của payOS, tạm dừng `mobigo-sync.timer` và đợi lượt đồng bộ đang chạy kết thúc. Chạy `/opt/mobigo/enable-domain --activate` với quyền quản trị. Script yêu cầu địa chỉ Duck DNS và URL hiện tại trả HTTP 200 và đúng mã bản phát hành qua TLS trước khi cập nhật `MOBIGO_PUBLIC_URL`.
-2. Khởi động lại `mobigo.service`, kiểm tra `payos` và `webhook` đều là `true` qua HTTPS ở tên mới rồi bật lại timer. Biến `MOBIGO_URL` trên GitHub dùng địa chỉ Duck DNS để kiểm tra các bản phát hành tiếp theo. Mỗi địa chỉ có phiên đăng nhập và giỏ hàng trình duyệt riêng.
+1. Kiểm tra HTTPS trên đích Duck DNS. Để đổi URL callback của payOS, tạm dừng `mobigo-sync.timer` và đợi lượt đồng bộ đang chạy kết thúc. Chạy `/opt/mobigo/enable-domain --activate` với quyền quản trị. Script xác nhận HTTPS ở cả hai địa chỉ và kiểm tra mã bản phát hành hiện tại trước khi đổi `MOBIGO_PUBLIC_URL`.
+2. Khởi động lại `mobigo.service`, kiểm tra `payos` và `webhook` đều là `true` qua HTTPS ở tên mới rồi bật lại timer. Biến `MOBIGO_URL` trên GitHub dùng địa chỉ Duck DNS để kiểm tra các bản phát hành tiếp theo. Các địa chỉ cũ trả HTTP 308 và giữ nguyên đường dẫn cùng tham số.
 3. Để hoàn tác URL thanh toán, khôi phục `service.env.before-duckdns` thành `service.env`, khởi động lại dịch vụ và kiểm tra webhook trên URL vừa khôi phục. Nếu cần gỡ hẳn tên Duck DNS khỏi Caddy, vô hiệu lời gọi `enable-domain` trong bộ đồng bộ trước khi phục hồi nội dung từ `Caddyfile.before-duckdns` vào tệp Caddy đang gắn. Tải lại Caddy rồi kiểm tra HTTPS và cập nhật biến GitHub về địa chỉ cũ.

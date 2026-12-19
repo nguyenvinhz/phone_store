@@ -2,6 +2,7 @@ import {useState,useEffect,useRef} from 'react'
 import {Store,Trash2,ArrowRight,Truck,CheckCircle2,TicketPercent,Banknote,RefreshCw} from 'lucide-react'
 import {useStore,api,money,go,sum,size,Phone,Heading,Empty,Field,Fail,Busy,formData,useQuery,DeliveryFields,getLocal} from './ui'
 import {Quantity} from './catalog'
+import {CheckoutInvoice,readInvoice} from './invoice'
 
 function useLines(direct){
   const {models,cart}=useStore()
@@ -57,6 +58,7 @@ export function Checkout({direct}){
   const lines=useLines(direct)
   const [saved,,addressError]=useQuery("address")
   const [options]=useQuery("health")
+  const [policy,,policyError]=useQuery('store-policy')
   const [locations,reloadLocations]=useQuery('pickup-locations')
   const [online,setOnline]=useState(false)
   const product=lines[0]?.offer
@@ -64,6 +66,8 @@ export function Checkout({direct}){
   const [coupon,apply]=useState(''),[code,type]=useState(''),[express,toggle]=useState(false)
   const [pickupMode,choosePickupMode]=useState(false),[pickupId,selectPickup]=useState('')
   const pickup=pickupMode?locations?.find(location=>location.id===Number(pickupId)):null
+  const depositRequired=(policy?.depositPercent||0)>0
+  const payOnline=depositRequired?!pickupMode:online
   const [quote,setQuote]=useState(null),[error,fail]=useState(''),[busy,setBusy]=useState(false)
   const [refreshable,setRefreshable]=useState(false),[requoting,setRequoting]=useState(false),[quoteVersion,nextQuote]=useState(0)
   const pendingKey='mg-pending-'+user.id
@@ -114,28 +118,31 @@ export function Checkout({direct}){
   }
   async function place(e){
     e.preventDefault()
-    if(lock.current||!parcels||pending)return
-    const {recipient,phone,address,note}=formData(e)
+    if(lock.current||!parcels||pending||!policy||payOnline&&!options?.payos)return
+    const fields=formData(e)
+    const {recipient,phone,address,note}=fields
+    const invoice=readInvoice(fields)
     const attempt={token,cart:direct?null:cartKey(lines)}
     lock.current=true;setBusy(true);fail('')
     try{
       // Persist only the retry ID and product quantities, never the delivery form.
       sessionStorage.setItem(pendingKey,JSON.stringify(attempt))
-      const result=await api(online?'checkout/payos':'checkout',{...request,token,recipient,phone:phone.trim(),address,note})
+      const result=await api(payOnline?'checkout/payos':'checkout',{...request,token,recipient,phone:phone.trim(),address,note,invoice})
       if(!Array.isArray(result)||!result.length)throw new Error()
       sessionStorage.removeItem(pendingKey)
       clearPurchasedCart(attempt.cart)
-      if(online){
+      if(payOnline){
         try{
           const {url}=await api('payos/'+result[0]+'/link',{})
           location.replace(url)
         }catch{
           location.replace('#orders')
-          setTimeout(()=>notify('Đã giữ hàng. Hãy thử lại payOS trong Đơn hàng.'),100)
+          setTimeout(()=>notify('Đã lưu yêu cầu. Mở lại payOS trong Đơn hàng để tiếp tục thanh toán.'),100)
         }
         return
       }
       sessionStorage.setItem('mg-success-'+user.id,result.join(','))
+      sessionStorage.setItem('mg-success-pickup-'+user.id,pickupMode?'1':'0')
       location.replace('#success/'+result.join(','))
       refresh()
     }catch(err){
@@ -162,10 +169,10 @@ export function Checkout({direct}){
     <form className="split" onSubmit={place}>
       <div className="stack">
         <div className="stack box"><h2 className="row">{pickupMode?<Store/>:<Truck/>}Cách nhận hàng</h2>
-          {(locations?.length>0||pickupMode)&&<div className="choices" role="group" aria-label="Cách nhận hàng">
+          <div className="choices" role="group" aria-label="Cách nhận hàng">
             <label className="row"><input type="radio" name="fulfillment" checked={!pickupMode} disabled={busy} onChange={()=>choosePickupMode(false)}/>Giao tận nơi</label>
             <label className="row"><input type="radio" name="fulfillment" checked={pickupMode} disabled={busy} onChange={()=>choosePickupMode(true)}/>Nhận tại cửa hàng</label>
-          </div>}
+          </div>
           {pickupMode?<><label className="field">Điểm nhận hàng
             <select value={pickup?.id||''} required disabled={busy} onChange={e=>selectPickup(e.target.value)}>
               <option value="">Chọn điểm nhận</option>
@@ -184,11 +191,19 @@ export function Checkout({direct}){
           <Field name="note" label="Ghi chú (tùy chọn)" required={false} maxLength="300"/>
         </div>
         <div className="stack box"><h2 className="row"><Banknote/>Phương thức thanh toán</h2>
-          <label className="row"><input type="radio" name="payment" value="cod" checked={!online} disabled={busy} onChange={()=>setOnline(false)}/>{pickupMode?'Thanh toán tại cửa hàng':'Thanh toán khi nhận hàng (COD)'}</label>
-          {options?.payos&&<label className="row"><input type="radio" name="payment" value="payos" checked={online} disabled={busy} onChange={()=>setOnline(true)}/>Chuyển khoản bằng mã QR qua payOS</label>}
-          {online?<p className="hint">Thanh toán một lần cho cả đơn. Giữ hàng 15 phút. Đây là bản thử nghiệm dùng tài khoản nhận tiền thật. Không chuyển tiền khi dùng thử.</p>:
-          <p>Trả tiền cho toàn bộ đơn khi nhận hàng. Kiểm tra tên máy, màu và dung lượng trước khi xác nhận.</p>}
+          {depositRequired?pickupMode?<>
+            <b>Thanh toán tại cửa hàng khi nhận máy</b><p>Cửa hàng giữ máy trong {policy.pickupHoursAfterReady} giờ sau khi báo sẵn sàng.</p>
+          </>:<>
+            <b>Đặt cọc {policy.depositPercent}% qua payOS</b>
+            <p>Phiên đặt cọc có hiệu lực {policy.depositMinutes} phút. Đơn chuyển sang chờ xác nhận sau khi hệ thống nhận tiền cọc. Bạn thanh toán phần còn lại khi nhận máy.</p>
+            {options&&!options.payos&&<Fail message="Kênh đặt cọc đang gián đoạn. Vui lòng thử lại sau."/>}
+          </>:<>
+            <label className="row"><input type="radio" name="payment" value="cod" checked={!online} disabled={busy} onChange={()=>setOnline(false)}/>{pickupMode?'Thanh toán tại cửa hàng':'Thanh toán khi nhận hàng (COD)'}</label>
+            {options?.payos&&<label className="row"><input type="radio" name="payment" value="payos" checked={online} disabled={busy} onChange={()=>setOnline(true)}/>Chuyển khoản bằng mã QR qua payOS</label>}
+            <p>{online?'Giữ hàng 15 phút để thanh toán cả đơn.':'Trả tiền cho toàn bộ đơn khi nhận hàng.'}</p>
+          </>}
         </div>
+        <CheckoutInvoice user={user} disabled={busy}/>
       </div>
       <div className="box stack summary"><h2>Chi tiết thanh toán</h2>
         <div className="row voucher"><input aria-label="Mã giảm giá" placeholder="Mã giảm giá" value={code} disabled={busy||!!coupon} onChange={e=>type(e.target.value)}
@@ -201,11 +216,17 @@ export function Checkout({direct}){
           {p.lines.map(l=><p key={l.id}>{l.qty} × {l.label} · {money(l.price)}</p>)}
           <div className="row between"><span>{pickupMode?'Nhận tại cửa hàng':'Phí giao'}</span>{money(p.shipping)}</div>
           {p.discount>0&&<div className="row between accent"><span>Giảm giá</span>−{money(p.discount)}</div>}
-          <div className="row between"><b>{online?'Giá trị đơn':'Trả khi nhận'}</b><b>{money(p.total)}</b></div></div>)}
+          {!!p.deposit&&<>
+            <div className="row between"><span>Đặt cọc ngay</span><b>{money(p.deposit)}</b></div>
+            <div className="row between"><span>Trả khi nhận máy</span><b>{money(p.balance)}</b></div>
+          </>}
+          {!p.deposit&&<div className="row between"><b>{payOnline?'Giá trị đơn':'Trả khi nhận'}</b><b>{money(p.total)}</b></div>}</div>)}
         {parcels&&<div className="row between"><b>Tổng cộng</b><strong>{money(sum(parcels,p=>p.total))}</strong></div>}
-        <Fail message={error}/>
+        <Fail message={error||policyError}/>
         {refreshable&&<button type="button" className="outline" disabled={requoting} onClick={refreshQuote}><RefreshCw size={17}/>{requoting?'Đang cập nhật…':'Cập nhật giá và tồn kho'}</button>}
-        <button className="primary" disabled={busy||!parcels||(!saved&&!addressError)}>{busy?'Đang đặt hàng…':online?'Tiếp tục đến payOS':'Xác nhận đặt hàng'}</button>
+        <button className="primary" disabled={busy||!parcels||!policy||payOnline&&!options?.payos||(!saved&&!addressError)}>
+          {busy?'Đang xử lý…':depositRequired?(pickupMode?'Gửi yêu cầu giữ máy':'Tiếp tục đặt cọc'):online?'Tiếp tục đến payOS':'Xác nhận đặt hàng'}
+        </button>
         <a href={'#'+back} className="link">{direct?'Quay lại sản phẩm':'Quay lại giỏ hàng'}</a>
       </div>
     </form></>
@@ -213,8 +234,9 @@ export function Checkout({direct}){
 export function Success({codes}){
   const {user}=useStore()
   if(!codes||sessionStorage.getItem('mg-success-'+user.id)!==codes)return <Empty title="Xem lại đơn hàng của bạn" label="Đơn hàng" action={()=>go('orders')}/>
-  return <div className="box empty"><CheckCircle2 size={54}/><h1>Đặt hàng thành công!</h1>
-    <p>Mã đơn hàng của bạn</p>{codes?.split(',').map(c=><b key={c}>{c}</b>)}
+  const pickup=sessionStorage.getItem('mg-success-pickup-'+user.id)==='1'
+  return <div className="box empty"><CheckCircle2 size={54}/><h1>{pickup?'Đã gửi yêu cầu giữ máy':'Đặt hàng thành công!'}</h1>
+    <p>{pickup?'Theo dõi mã giữ máy và đến cửa hàng khi được báo sẵn sàng.':'Mã đơn hàng của bạn'}</p>{codes?.split(',').map(c=><b key={c}>{c}</b>)}
     <a className="primary" href="#orders">Theo dõi đơn hàng</a>
     <a href="#home" className="link">Tiếp tục mua sắm</a></div>
 }

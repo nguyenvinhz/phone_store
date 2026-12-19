@@ -44,7 +44,8 @@ read -r revision _ < active
 [[ "$revision" =~ ^[a-f0-9]{40}$ ]] || exit 1
 for host in "$current" "$domain"; do
   reply=$(curl --max-time 6 --noproxy '*' --silent --show-error --fail --write-out '\n%{http_code}' \
-    --resolve "$host:443:$old" "https://$host/api/health")
+    --location --max-redirs 1 --proto-redir =https --resolve "$host:443:$old" \
+    --resolve "$current:443:$old" "https://$host/api/health")
   [[ "${reply##*$'\n'}" = 200 ]] || exit 1
   grep -Eq '"revision"[[:space:]]*:[[:space:]]*"'"$revision"'"' <<< "$reply" || exit 1
 done

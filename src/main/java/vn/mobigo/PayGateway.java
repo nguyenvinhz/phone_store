@@ -1,6 +1,10 @@
 package vn.mobigo;
 
 import java.net.URI;
+import java.time.Instant;
+import java.time.LocalDate;
+import java.time.ZoneId;
+import java.util.List;
 import java.util.Objects;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
@@ -57,6 +61,33 @@ class PayGateway {
     }
     record Link(String id,String url){}
     record Status(String id,long code,long amount,long paid,PaymentLinkStatus state){}
+    record IssuedInvoice(String id,String number,LocalDate issuedOn){}
+
+    List<IssuedInvoice> issuedInvoices(String link) {
+        if(!enabled())throw new Problem(503,"payOS chưa được cấu hình.");
+        try {
+            var response=client.paymentRequests().invoices().get(link);
+            if(response.getInvoices()==null)return List.of();
+            return response.getInvoices().stream().map(invoice->{
+                String id=invoice.getInvoiceId(),number=invoice.getInvoiceNumber();
+                if(id==null||!id.matches("[A-Za-z0-9_-]{1,128}")||number==null||invoice.getIssuedTimestamp()==null)
+                    throw unavailable();
+                var date=Instant.ofEpochMilli(invoice.getIssuedTimestamp()).atZone(ZoneId.of("Asia/Ho_Chi_Minh")).toLocalDate();
+                return new IssuedInvoice(id,number,date);
+            }).toList();
+        }catch(PayOSException | IllegalArgumentException e){throw unavailable();}
+    }
+
+    byte[] invoicePdf(String link,String document) {
+        if(!enabled())throw new Problem(503,"payOS chưa được cấu hình.");
+        if(document==null||!document.matches("[A-Za-z0-9_-]{1,128}"))throw unavailable();
+        try {
+            byte[] data=client.paymentRequests().invoices().download(document,link).getData();
+            if(data==null||data.length<5||data.length>4_000_000||
+                data[0]!='%'||data[1]!='P'||data[2]!='D'||data[3]!='F'||data[4]!='-')throw unavailable();
+            return data;
+        }catch(PayOSException | IllegalArgumentException e){throw unavailable();}
+    }
 
     Link create(long code,long amount,long expires) {
         try {

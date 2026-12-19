@@ -1,5 +1,7 @@
 package vn.mobigo;
 
+import java.nio.charset.StandardCharsets;
+import java.nio.file.*;
 import java.util.*;
 import java.util.concurrent.*;
 import org.junit.jupiter.api.*;
@@ -21,7 +23,10 @@ import vn.payos.model.v2.paymentRequests.PaymentLinkStatus;
     "spring.datasource.url=jdbc:mysql://127.0.0.1:33317/mobigo_test?characterEncoding=UTF-8",
     "spring.datasource.username=mobigo",
     "payos.client-id=test-only","payos.api-key=test-only","payos.checksum-key=local-test-key",
-    "mobigo.public-url=https://example.test"
+    "mobigo.public-url=https://example.test",
+    "mobigo.delivery-deposit-percent=0",
+    "mobigo.mail.code-key=isolated-test-email-codes-2026-do-not-deploy",
+    "mobigo.mail.capture=target/test-mail"
 })
 @Transactional
 class CommerceTest {
@@ -31,6 +36,8 @@ class CommerceTest {
     @Autowired TradeIns tradeIns;
     @Autowired PickupLocations pickupLocations;
     @Autowired Warranties warranties;
+    @Autowired Installments installments;
+    @Autowired Invoices invoices;
     @Autowired Catalog catalog;
     @Autowired Seed seed;
     @Autowired Accounts accounts;
@@ -63,6 +70,91 @@ class CommerceTest {
     }
     String loginVersion(long id){
         return db.queryForObject("SELECT LEFT(password_hash,32) FROM accounts WHERE id=?",String.class,id);
+    }
+    @Test void invoiceDetailsArePartOfCheckoutAndOnlyTheOwnerCanAttachAnIssuedInvoice() throws Exception {
+        var details=new Invoices.Details("BUSINESS","Công ty Kiểm thử","invoice@fixture.test",
+            "1234567890-001","12 đường Kiểm Thử, Thành phố Mẫu");
+        UUID token=UUID.randomUUID();
+        var items=List.of(new Checkout.Item(first,1,10000000));
+        var request=new Checkout.Request(token,"Khách thử","0912345678","Số 1 đường Kiểm Thử",
+            "","",false,items,null,null,details);
+        String code=checkout.checkout(request,buyer).getFirst();
+        assertEquals(List.of(code),checkout.checkout(request,buyer));
+        var changed=new Checkout.Request(token,request.recipient(),request.phone(),request.address(),"","",false,items);
+        assertEquals(409,assertThrows(Problem.class,()->checkout.checkout(changed,buyer)).status);
+        assertEquals(details.taxCode(),invoices.detail(code,buyer).get("taxCode"));
+        assertEquals(403,assertThrows(Problem.class,()->invoices.detail(code,other)).status);
+        assertTrue(invoices.list(false,other).isEmpty());
+        assertEquals(403,assertThrows(Problem.class,()->invoices.list(true,buyer)).status);
+        var issued=new Invoices.Attachment(0,"HD-TEST01",java.time.LocalDate.of(2026,1,2),"https://invoice.fixture.test/receipt");
+        assertEquals(403,assertThrows(Problem.class,()->invoices.attach(code,issued,buyer)).status);
+        assertEquals(409,assertThrows(Problem.class,()->invoices.attach(code,issued,owner)).status);
+        orders.transition(code,new Orders.Change("CONFIRMED",""),owner);
+        orders.transition(code,new Orders.Change("SHIPPING",""),owner);
+        orders.transition(code,new Orders.Change("DELIVERED",""),owner);
+        var invalid=new Invoices.Attachment(0,"HD-TEST01",issued.issuedOn(),"https://invoice.fixture.test@other.test");
+        assertEquals(400,assertThrows(Problem.class,()->invoices.attach(code,invalid,owner)).status);
+        invoices.request(code,details,buyer);
+        assertEquals(409,assertThrows(Problem.class,()->invoices.attach(code,issued,owner)).status);
+        invoices.attach(code,new Invoices.Attachment(1,issued.invoiceNumber(),issued.issuedOn(),issued.lookupUrl()),owner);
+        assertEquals(issued.lookupUrl(),invoices.detail(code,buyer).get("lookupUrl"));
+        assertEquals("EXTERNAL",invoices.detail(code,buyer).get("source"));
+        assertEquals(409,assertThrows(Problem.class,()->invoices.request(code,details,buyer)).status);
+    }
+    @Test void payosInvoiceSyncUsesThePaidLinkAndDownloadsOnlyForOrderParticipants() throws Exception {
+        var details=new Invoices.Details("PERSONAL","Khách thử","invoice@fixture.test",null,null);
+        var request=new Checkout.Request(UUID.randomUUID(),"Khách thử","0912345678","Số 1 đường Kiểm Thử",
+            "","",false,List.of(new Checkout.Item(first,1,10000000)),null,null,details);
+        String code=checkout.online(request,buyer).getFirst();
+        long payment=db.queryForObject("SELECT order_code FROM payos_payments WHERE buyer=4 AND token=?",Long.class,request.token().toString());
+        db.update("UPDATE payos_payments SET link_id='INVOICE_TEST_LINK' WHERE order_code=?",payment);
+        assertEquals(409,assertThrows(Problem.class,()->invoices.sync(code,new Invoices.Sync(0),owner)).status);
+        payments.webhook(webhook(payment,10000000,"INVOICE_TEST_LINK"));
+        assertEquals(403,assertThrows(Problem.class,()->invoices.sync(code,new Invoices.Sync(0),buyer)).status);
+        doReturn(List.of(new PayGateway.IssuedInvoice("invoice-123","0000123",java.time.LocalDate.of(2026,1,2))))
+            .when(gateway).issuedInvoices("INVOICE_TEST_LINK");
+        invoices.sync(code,new Invoices.Sync(0),owner);
+        assertEquals("PAYOS",invoices.detail(code,buyer).get("source"));
+        assertEquals(403,assertThrows(Problem.class,()->invoices.download(code,other)).status);
+        byte[] file="%PDF-1.7 test fixture".getBytes(java.nio.charset.StandardCharsets.US_ASCII);
+        doReturn(file).when(gateway).invoicePdf("INVOICE_TEST_LINK","invoice-123");
+        var pdf=invoices.download(code,buyer);
+        assertArrayEquals(file,pdf.getBody());
+        assertEquals(org.springframework.http.MediaType.APPLICATION_PDF,pdf.getHeaders().getContentType());
+        assertTrue(pdf.getHeaders().getFirst("Content-Disposition").contains("attachment"));
+    }
+    @Test void installmentOnlyReservesStockAfterVerifiedSettlementAndIsNotCod() throws Exception {
+        var form=new Installments.Request(UUID.randomUUID(),first,10000000,"FINANCE",6,2000000,
+            "Khách thử","0912345678","Số 1 đường Kiểm Thử",null,null);
+        var submitted=installments.submit(form,buyer);
+        long id=submitted.get("id");
+        assertEquals(submitted,installments.submit(form,buyer));
+        assertTrue(installments.list(false,other).isEmpty());
+        assertEquals(403,assertThrows(Problem.class,()->installments.list(true,other)).status);
+        var terms=new Installments.Quote("Đối tác kiểm thử",6,2000000,1500000,1500000,100000,"Báo giá dùng trong môi trường thử.");
+        assertEquals(403,assertThrows(Problem.class,()->installments.quote(id,terms,buyer)).status);
+        installments.quote(id,terms,owner);
+        assertEquals(11100000L,((Number)installments.list(false,buyer).getFirst().get("total")).longValue());
+        var settlement=new Installments.Settlement(10000000,"SETTLE-TEST01");
+        assertEquals(409,assertThrows(Problem.class,()->installments.settle(id,settlement,owner)).status);
+        assertEquals(403,assertThrows(Problem.class,()->installments.choose(id,new Installments.Choice("ACCEPTED"),other)).status);
+        installments.choose(id,new Installments.Choice("ACCEPTED"),buyer);
+        assertEquals(2,stock(first));
+        assertEquals(400,assertThrows(Problem.class,()->installments.settle(id,new Installments.Settlement(9900000,"WRONG"),owner)).status);
+        db.update("UPDATE offers SET stock=0 WHERE id=?",first);
+        assertEquals(409,assertThrows(Problem.class,()->installments.settle(id,settlement,owner)).status);
+        db.update("UPDATE offers SET stock=2 WHERE id=?",first);
+        var result=installments.settle(id,settlement,owner);
+        assertEquals(result,installments.settle(id,settlement,owner));
+        assertEquals(1,stock(first));
+        String code=result.get("code");
+        assertEquals("INSTALLMENT",orders.list(false,buyer).stream().filter(row->row.get("code").equals(code)).findFirst().orElseThrow().get("payment"));
+        assertEquals(409,assertThrows(Problem.class,()->orders.transition(code,new Orders.Change("CANCELLED","Hủy thử"),buyer)).status);
+        orders.transition(code,new Orders.Change("CONFIRMED",""),owner);
+        orders.transition(code,new Orders.Change("SHIPPING",""),owner);
+        orders.transition(code,new Orders.Change("UNDELIVERED","Đã nhận lại máy"),owner);
+        orders.transition(code,new Orders.Change("REFUNDED","REF-TEST-INST"),owner);
+        assertEquals(2,stock(first));
     }
     @Test void pickupUsesAnActiveLocationAndKeepsItsSnapshot() throws Exception {
         var settings=new PickupLocations.Settings("Điểm nhận kiểm thử","10 đường Kiểm Thử, Thành phố Mẫu","09:00–18:00",true,0);
@@ -197,7 +289,15 @@ class CommerceTest {
         assertEquals(409,assertThrows(Problem.class,()->tradeIns.decide(id,new TradeIns.Decision("QUOTED",1000000L,""),owner)).status);
         assertEquals("WITHDRAWN",db.queryForObject("SELECT status FROM trade_ins WHERE id=?",String.class,id));
     }
-    @Test void addressAndPassword(){
+    String capturedCode(EmailCodes.Purpose purpose,String email) throws Exception {
+        String hex=HexFormat.of().formatHex(email.getBytes(StandardCharsets.UTF_8));
+        Path file=Path.of("target/test-mail",purpose.name()+"-"+hex+".txt");
+        for(int i=0;i<100&&!Files.exists(file);i++)Thread.sleep(25);
+        String code=Files.readString(file);
+        Files.delete(file);
+        return code;
+    }
+    @Test void addressAndPassword() throws Exception {
         var d=new Accounts.Delivery("Khách hàng","0900000000","Địa chỉ nhận hàng mẫu");
         accounts.updateAddress(d,buyer);
         assertNotEquals(accounts.address(buyer),accounts.address(other));
@@ -210,12 +310,94 @@ class CommerceTest {
         stale.setAttribute("loginVersion",loginVersion(4));
         var request=new MockHttpServletRequest();
         request.setSession(buyer);
-        assertThrows(Problem.class,()->accounts.password(new Accounts.Password("wrong","New-password-123"),request));
-        accounts.password(new Accounts.Password("Test-old-123","New-password-123"),request);
+        assertThrows(Problem.class,()->accounts.password(new Accounts.Password("wrong","New-password-123",null),request));
+        assertThrows(Problem.class,()->accounts.password(new Accounts.Password("Test-old-123","New-password-123",null),request));
+        accounts.requestCode(new Accounts.EmailCode(EmailCodes.Purpose.CHANGE,null),request);
+        String code=capturedCode(EmailCodes.Purpose.CHANGE,accounts.current(buyer).email());
+        accounts.password(new Accounts.Password("Test-old-123","New-password-123",code),request);
         assertEquals(4,accounts.current(buyer).id());
         assertThrows(Problem.class,()->accounts.current(stale));
     }
+    @Test void signupAndPasswordResetRequireAValidSingleUseCodeForTheirOwnPurpose() throws Exception {
+        String email="qa-"+UUID.randomUUID()+"@fixture.test";
+        var request=new MockHttpServletRequest();
+        assertThrows(Problem.class,()->accounts.register(new Accounts.Registration("Khách thử",email,"Local-password-01",null),request));
+        accounts.requestCode(new Accounts.EmailCode(EmailCodes.Purpose.REGISTER,email),request);
+        String code=capturedCode(EmailCodes.Purpose.REGISTER,email);
+        assertThrows(Problem.class,()->accounts.reset(new Accounts.Reset(email,code,"Local-password-02"),request));
+        String wrong=code.equals("00000000")?"00000001":"00000000";
+        assertThrows(Problem.class,()->accounts.register(new Accounts.Registration("Khách thử",email,"Local-password-01",wrong),request));
+        assertEquals(1,db.queryForObject("SELECT attempts FROM email_challenges WHERE email=? AND purpose='REGISTER'",Integer.class,email));
+        var signed=accounts.register(new Accounts.Registration("Khách thử",email,"Local-password-01",code),request);
+        assertEquals(email,signed.email());
+        assertThrows(Problem.class,()->accounts.register(new Accounts.Registration("Khách thử",email,"Local-password-01",code),request));
+
+        accounts.requestCode(new Accounts.EmailCode(EmailCodes.Purpose.RESET,email),request);
+        String resetCode=capturedCode(EmailCodes.Purpose.RESET,email);
+        var resetRequest=new MockHttpServletRequest();
+        accounts.reset(new Accounts.Reset(email,resetCode,"Local-password-02"),resetRequest);
+        assertThrows(Problem.class,()->accounts.current(request.getSession()));
+        assertThrows(Problem.class,()->accounts.reset(new Accounts.Reset(email,resetCode,"Local-password-03"),resetRequest));
+        assertThrows(Problem.class,()->accounts.login(new Accounts.Credentials(null,email,"Local-password-01"),resetRequest));
+        assertEquals(signed.id(),accounts.login(new Accounts.Credentials(null,email,"Local-password-02"),resetRequest).id());
+    }
+    @Test void deliveryRequiresTheExactDepositAndRestoresStockOnceAfterRefund() throws Exception {
+        var production=new Checkout(db,accounts,gateway,invoices,10);
+        var r=request("MOBI200",item());
+        var price=production.quote(r,buyer).getFirst();
+        assertEquals(9850000,price.total());
+        assertEquals(985000,price.deposit());
+        assertEquals(8865000,price.balance());
+        assertEquals(409,assertThrows(Problem.class,()->production.checkout(r,buyer)).status);
+        assertEquals(2,stock(first));
+        String code=production.online(r,buyer).getFirst();
+        long payment=db.queryForObject("SELECT order_code FROM payos_payments WHERE buyer=4 AND token=?",Long.class,r.token().toString());
+        db.update("UPDATE payos_payments SET link_id='DEPOSIT_TEST_LINK' WHERE order_code=?",payment);
+        assertThrows(Problem.class,()->payments.webhook(webhook(payment,price.total(),"DEPOSIT_TEST_LINK")));
+        payments.webhook(webhook(payment,price.deposit(),"DEPOSIT_TEST_LINK"));
+        move(code,"CONFIRMED");
+        orders.transition(code,new Orders.Change("CANCEL_REQUESTED","Xin hủy giao hàng"),buyer);
+        var row=orders.list(true,owner).stream().filter(o->code.equals(o.get("code"))).findFirst().orElseThrow();
+        assertEquals("DEPOSIT_PAID",row.get("payment"));
+        assertEquals(price.deposit(),((Number)row.get("refundAmount")).longValue());
+        assertEquals(price.balance(),((Number)row.get("balance")).longValue());
+        assertEquals(1,stock(first));
+        assertEquals(403,assertThrows(Problem.class,()->orders.transition(code,new Orders.Change("REFUNDED","REF-TEST1"),buyer)).status);
+        orders.transition(code,new Orders.Change("REFUNDED","REF-TEST1"),owner);
+        assertEquals(2,stock(first));
+        assertThrows(Problem.class,()->orders.transition(code,new Orders.Change("REFUNDED","REF-TEST1"),owner));
+        assertEquals(2,stock(first));
+    }
+    @Test void anUnpaidStoreReservationExpiresAndRestocksOnlyOnce() throws Exception {
+        var production=new Checkout(db,accounts,gateway,invoices,10);
+        var settings=new PickupLocations.Settings("Điểm giữ máy", "Số 1 đường Kiểm Thử", "09:00–18:00", true, 0);
+        pickupLocations.create(settings,owner);
+        var point=pickupLocations.list(false,buyer).stream().filter(p->p.name().equals(settings.name())).findFirst().orElseThrow();
+        var r=new Checkout.Request(UUID.randomUUID(),"Khách thử","0900000000","","","",false,List.of(item()),point.id(),point.version());
+        assertEquals(0,production.quote(r,buyer).getFirst().deposit());
+        assertEquals(409,assertThrows(Problem.class,()->production.online(r,buyer)).status);
+        String code=production.checkout(r,buyer).getFirst();
+        move(code,"CONFIRMED");
+        move(code,"READY_FOR_PICKUP");
+        assertTrue(db.queryForObject("SELECT expires BETWEEN NOW()+INTERVAL 23 HOUR AND NOW()+INTERVAL 24 HOUR FROM pickup_holds WHERE code=?",Boolean.class,code));
+        db.update("UPDATE pickup_holds SET expires=NOW()-INTERVAL 1 SECOND WHERE code=?",code);
+        assertEquals(409,assertThrows(Problem.class,()->move(code,"DELIVERED")).status);
+        orders.expirePickupHolds();
+        orders.expirePickupHolds();
+        assertEquals("CANCELLED",db.queryForObject("SELECT status FROM orders WHERE code=?",String.class,code));
+        assertEquals(2,stock(first));
+    }
     int stock(long id){return db.queryForObject("SELECT stock FROM offers WHERE id=?",Integer.class,id);}
+    @Test void retiredHostRedirectsToTheCanonicalShopAndPreservesThePath() throws Exception {
+        var filter=new RequestFilter("https://mobigo.fixture.test");
+        var request=new MockHttpServletRequest("GET","/payos/return");
+        request.setServerName("former.fixture.test");
+        request.setQueryString("cancel=true&status=CANCELLED");
+        var response=new MockHttpServletResponse();
+        filter.doFilter(request,response,(req,res)->fail("Retired host served the application"));
+        assertEquals(308,response.getStatus());
+        assertEquals("https://mobigo.fixture.test/payos/return?cancel=true&status=CANCELLED",response.getHeader("Location"));
+    }
     Checkout.Request request(String coupon,Checkout.Item... lines){
         return new Checkout.Request(UUID.randomUUID(),"Khách thử","0900000000","Địa chỉ giao thử nghiệm","",coupon,true,List.of(lines));
     }
@@ -393,7 +575,7 @@ class CommerceTest {
     @Test void onlyWebhookBypassesCustomHeader() throws Exception {
         for(String path:List.of("/api/payos/webhook","/api/checkout/payos","/api/payos/webhook/","/api/payos/MG/link")){
             var res=new MockHttpServletResponse();
-            new RequestFilter().doFilter(new MockHttpServletRequest("POST",path),res,(req,response)->{});
+            new RequestFilter("").doFilter(new MockHttpServletRequest("POST",path),res,(req,response)->{});
             assertEquals(path.equals("/api/payos/webhook")?200:403,res.getStatus());
         }
     }

@@ -251,7 +251,7 @@ export function Compare(){
     </div>)}</div>}</>
 }
 export function Product({model:m,offerId}){
-  const {add,models}=useStore()
+  const {add,models,user}=useStore()
   const [id,set]=useState(offerId),[qty,setQty]=useState(1)
   const o=m.offers.find(x=>x.id===id)||m.best
   const similar=models.filter(x=>x.id!==m.id&&x.best.stock).sort((a,b)=>Number(b.brand===m.brand)-Number(a.brand===m.brand)||Math.abs(a.best.price-o.price)-Math.abs(b.best.price-o.price)).slice(0,4)
@@ -273,6 +273,7 @@ export function Product({model:m,offerId}){
       <div className="row"><Quantity value={qty} onChange={setQty} max={o.stock}/><small>Còn {o.stock} máy</small></div>
       <div className="row actions"><button className="outline" disabled={!o.stock} onClick={()=>add(o,qty)}><ShoppingCart size={18}/>Thêm vào giỏ</button>
         <button className="primary" disabled={!o.stock} onClick={()=>add(o,qty,true)}>Mua ngay</button></div>
+      {!!o.stock&&user?.role!=='ADMIN'&&<a className="outline" href={'#installments/'+o.id}><CreditCard size={18}/>Tư vấn trả góp</a>}
       <div className="row terms"><Truck/> Miễn phí giao tiêu chuẩn <ShieldCheck/> Bảo hành 12 tháng</div>
       <a className="trade-product-link" href={'#trade-in/'+m.id}><Repeat2 size={19}/><span><b>Thu cũ đổi lên {m.name}</b><small>Gửi tình trạng máy cũ để nhận báo giá dự kiến</small></span><ArrowRight size={18}/></a>
     </div>

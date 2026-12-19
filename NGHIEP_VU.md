@@ -4,15 +4,17 @@
 
 | Luồng công khai tham khảo | Cách vận hành tại MobiGo |
 | --- | --- |
-| Chọn giao tận nơi hoặc nhận tại cửa hàng, thanh toán khi nhận hoặc trực tuyến. [Hướng dẫn mua hàng CellphoneS](https://cellphones.com.vn/huong-dan-mua-hang-online) | Khách chọn điểm nhận được chủ cửa hàng mở, dùng thanh toán khi nhận hoặc payOS, và đến nhận sau khi đơn sẵn sàng. |
+| Chọn giao tận nơi hoặc nhận tại cửa hàng. [Hướng dẫn mua hàng CellphoneS](https://cellphones.com.vn/huong-dan-mua-hang-online) | Khách đến nhận thì giữ máy miễn phí và trả tại quầy. Khách giao tận nơi đặt cọc qua payOS rồi thanh toán số dư khi nhận. |
 | Chọn tình trạng máy, xem giá dự kiến, kiểm tra máy và chốt giá thu. [Thu cũ đổi mới CellphoneS](https://cellphones.com.vn/thu-cu-doi-moi) | Chủ cửa hàng lưu riêng hai mức giá. Khách xác nhận mức chốt trước khi hai bên bàn giao và đối soát. |
 | Tra cứu và xử lý bảo hành theo IMEI hoặc số sê-ri. [Tra cứu bảo hành CellphoneS](https://cellphones.com.vn/kiem-tra-thoi-han-bao-hanh) | Khách mở hồ sơ từ sản phẩm đã nhận và tra cứu trong tài khoản. Chủ cửa hàng xác minh máy và ghi lại từng bước tiếp nhận, kiểm tra và trả máy. |
 
-MobiGo áp dụng quy trình bán lẻ trên với thiết kế và điều kiện kinh doanh của cửa hàng. Trả góp, phát hành hóa đơn điện tử và thông báo từ đơn vị vận chuyển cần tích hợp với đối tác tương ứng.
+MobiGo áp dụng điều kiện mua hàng, giữ máy và đặt cọc của cửa hàng. Địa chỉ chính thức là [mobigo.duckdns.org](https://mobigo.duckdns.org). Các tên đã công bố trước đây chuyển hướng về địa chỉ này.
 
 ## Cửa hàng và phân quyền
 
 MobiGo bán điện thoại trực tiếp. Chủ cửa hàng quản lý danh mục, giá, kho, đơn hàng và đối soát. Khách đăng ký được mua hàng, lưu địa chỉ, đổi mật khẩu, xem đơn của mình, hủy theo điều kiện, yêu cầu trả hàng và đánh giá những máy đã nhận.
+
+Đăng ký, đổi mật khẩu và quên mật khẩu dùng mã email riêng theo thao tác. Mã gồm 8 chữ số, dùng một lần trong 10 phút và hết hiệu lực sau 5 lần nhập sai. Đổi mật khẩu trong tài khoản còn yêu cầu mật khẩu hiện tại. Đổi hoặc đặt lại mật khẩu thu hồi các phiên cũ, còn phiên đang dùng được giữ nếu khách đổi từ mục tài khoản.
 
 | Tác nhân | Thao tác |
 | --- | --- |
@@ -39,7 +41,7 @@ Một lượt mua tạo một đơn. Vận chuyển tiêu chuẩn dự kiến 3�
 
 **Tổng phải trả = tổng số lượng × đơn giá từng dòng − giảm giá + phí vận chuyển.**
 
-COD được thu khi giao. Với payOS, một mã thanh toán ứng với toàn bộ đơn. Ví dụ, hai máy giá 10 triệu và 9 triệu đồng, giao nhanh và áp dụng MOBI200 thì tổng thanh toán là 18.850.000 đồng.
+Khi giao tận nhà, hệ thống giữ hàng tối đa 15 phút để khách cọc 10% tổng đơn bằng payOS. Sau khi nhận đúng số tiền, đơn chuyển sang chờ cửa hàng xác nhận. Thời gian giao dự kiến tính từ lúc cửa hàng xác nhận. Khách thanh toán phần còn lại khi nhận. Ví dụ, đơn 18.850.000 đồng cần cọc 1.885.000 đồng và trả 16.965.000 đồng khi nhận.
 
 Máy chủ xác nhận lại người mua, điện thoại, địa chỉ, giá và tồn. Khi đặt, máy chủ khóa các dòng theo thứ tự mã hàng, ghi đơn, lưu giá và tên phiên bản tại thời điểm mua rồi trừ kho trong cùng giao dịch. Một dòng lỗi khiến toàn bộ lần đặt thất bại. Mỗi lượt thanh toán có UUID gắn với tài khoản. Gửi lại cùng nội dung và UUID nhận lại mã đơn cũ, dùng UUID cũ cho nội dung khác bị từ chối.
 
@@ -49,8 +51,14 @@ Nếu mất phản hồi, trang thanh toán tra cứu các mã đơn của chín
 
 - Chủ cửa hàng vào **Quản lý cửa hàng → Điểm nhận hàng**, nhập tên, địa chỉ và giờ mở cửa, rồi bật nhận đơn tại điểm đó. Chỉ điểm đang hoạt động xuất hiện khi thanh toán. Bản thử nghiệm không tự tạo địa chỉ bán lẻ.
 - Báo giá và đặt đơn kiểm tra phiên bản thông tin điểm nhận. Nếu địa chỉ hoặc giờ mở cửa thay đổi trong lúc thanh toán, khách cần xác nhận lại. Tên, địa chỉ và giờ của đơn cũ được giữ theo thời điểm đặt.
-- MobiGo quản lý kho chung. Chủ cửa hàng chỉ báo **Sẵn sàng nhận tại cửa hàng** khi đã chuẩn bị máy đúng điểm nhận. Khách theo dõi trạng thái và mang mã đơn khi đến nhận. Chủ cửa hàng xác nhận bàn giao và ghi nhận tiền tại quầy nếu khách chưa trả trước.
-- Với đơn nhận tại cửa hàng đã sẵn sàng, khách có thể hủy nếu trả tại quầy. Khi khách không đến, chủ cửa hàng có thể kết thúc giữ hàng để trả tồn đúng một lần. Đơn đã trả qua payOS được đưa vào danh sách cần đối soát hoàn tiền.
+- MobiGo quản lý kho chung. Lượt giữ máy chờ chuẩn bị có hạn 48 giờ. Khi máy đã được chuẩn bị, chủ cửa hàng báo **Sẵn sàng nhận tại cửa hàng** và hệ thống giữ máy thêm 24 giờ. Khách mang mã đơn đến nhận và thanh toán tại quầy.
+- Khách có thể hủy lượt giữ máy đang chờ xác nhận hoặc đã sẵn sàng. Lượt hết hạn tự hủy và trả lại tồn đúng một lần.
+
+## Trả góp và hóa đơn điện tử
+
+- Khách chọn phiên bản còn hàng, trả góp qua thẻ tín dụng hoặc công ty tài chính, kỳ hạn và khoản trả trước dự kiến. Chủ cửa hàng lấy báo giá của đối tác và nhập số tiền trả trước, số tiền từng kỳ, phí cùng tổng chi phí để khách xác nhận. Sau khi có phê duyệt và đối soát đủ tiền hàng, cửa hàng ghi nhận mã đối soát để hệ thống tạo đơn. [Trả góp CellphoneS](https://cellphones.com.vn/tra-gop)
+- Khách yêu cầu hóa đơn cá nhân hoặc doanh nghiệp tại trang thanh toán hay trong lịch sử đơn. Với doanh nghiệp, khách điền tên, mã số thuế, địa chỉ xuất hóa đơn và email nhận. Chủ cửa hàng gắn đường dẫn của hóa đơn đã phát hành sau khi bàn giao. Khách mở hóa đơn từ đơn hàng.
+- Hóa đơn đã phát hành qua payOS có thể đồng bộ và tải PDF với giao dịch thanh toán toàn bộ cho đúng một đơn. Khoản cọc không dùng để đồng bộ hóa đơn cho toàn giá trị đơn. Việc phát hành hóa đơn cần cấu hình và tài khoản của nhà cung cấp. [API payOS](https://payos.vn/docs/api/) · [Hóa đơn mua hàng CellphoneS](https://cellphones.com.vn/quy-dinh-ve-hoa-don-mua-hang)
 
 ## Thu cũ đổi mới và tư vấn
 
@@ -65,10 +73,11 @@ Nếu mất phản hồi, trang thanh toán tra cứu các mã đơn của chín
 | --- | --- | --- | --- |
 | Chờ thanh toán | Hệ thống | Chữ ký, mã, số tiền và liên kết payOS hợp lệ | Chuyển đơn sang chờ xác nhận, giữ nguyên tồn |
 | Chờ thanh toán | Hệ thống | Chưa mở được liên kết sau 15 phút hoặc payOS xác nhận đã hủy, hết hạn, thất bại và số đã thu bằng 0 | Hủy đơn và hoàn kho đúng một lần |
-| Chờ xác nhận | Khách hoặc chủ cửa hàng | Hủy đơn COD và nhập lý do | Hoàn kho đúng một lần |
+| Chờ xác nhận | Khách hoặc chủ cửa hàng | Hủy đơn trả tại quầy hoặc yêu cầu hủy và hoàn cọc | Đơn trả tại quầy hoàn kho khi hủy. Đơn cọc chờ xác nhận hoàn tiền |
 | Chờ xác nhận | Chủ cửa hàng | Xác nhận | Giữ số lượng đã trừ |
-| Đã xác nhận | Chủ cửa hàng | Giao hàng hoặc hủy COD kèm lý do | Hủy thì hoàn kho |
-| Đang giao | Chủ cửa hàng | Xác nhận giao và thu tiền nếu là COD | Không thu thêm với payOS |
+| Đã xác nhận | Chủ cửa hàng | Bắt đầu giao, báo sẵn sàng nhận hoặc xử lý hủy | Khách có thể yêu cầu hoàn cọc trước khi bắt đầu giao |
+| Chờ hoàn cọc | Chủ cửa hàng | Xác nhận đã hoàn đúng khoản cọc, kèm mã đối soát | Hoàn kho đúng một lần |
+| Đang giao | Chủ cửa hàng | Xác nhận bàn giao và đã thu số tiền còn lại | Đơn đã đối soát đủ qua đối tác không có số dư phải thu |
 | Đang giao | Chủ cửa hàng | Xác nhận giao thất bại và đã nhận lại máy | Hoàn kho, không thu COD |
 | Giao thất bại, đã trả payOS | Chủ cửa hàng | Ghi mã đối soát sau khi đã hoàn tiền bên ngoài | Chỉ ghi nhận cho đơn này, không hoàn kho lần hai |
 | Đã giao | Khách | Yêu cầu trả toàn đơn trong 7 ngày | Chờ chủ cửa hàng kiểm tra |
@@ -76,7 +85,7 @@ Nếu mất phản hồi, trang thanh toán tra cứu các mã đơn của chín
 
 Mỗi bước có lịch sử thời gian, người thực hiện và lý do nếu cần. Khách đã nhận được hàng mới có thể đánh giá, mỗi dòng một lần.
 
-Bộ lọc **Cần đối soát hoàn tiền** hiển thị những đơn đã trả payOS, giao thất bại và đã nhập lại hàng. Quản trị viên kiểm tra giao dịch gốc, số tiền của từng đơn và chứng từ hoàn bên ngoài trước khi ghi mã nội bộ. Mã xuất hiện trong lịch sử đơn nên không chứa dữ liệu cá nhân hoặc ngân hàng. Việc xác nhận giữ nguyên trạng thái thu tiền của lần thanh toán chung và không thay đổi các đơn khác.
+Bộ lọc **Cần đối soát hoàn tiền** hiển thị đơn đang chờ hoàn cọc và đơn đã thanh toán trước bị giao thất bại. Quản trị viên kiểm tra giao dịch gốc, số tiền cần hoàn và chứng từ hoàn bên ngoài trước khi ghi mã nội bộ. Mã xuất hiện trong lịch sử đơn nên không chứa dữ liệu cá nhân hoặc ngân hàng.
 
 ## Hồ sơ bảo hành
 
@@ -94,6 +103,6 @@ Chủ cửa hàng xác minh thiết bị và điều kiện bảo hành lúc ti�
 
 ## Trước khi vận hành thương mại
 
-Đây là môi trường phát triển một máy. Cần thay dữ liệu mẫu bằng danh mục, ảnh có quyền sử dụng, thông số và giá đã xác minh. Tách tài khoản mẫu khỏi môi trường thật, bổ sung xác thực liên hệ, khôi phục mật khẩu, giới hạn tần suất, HTTPS, quản lý bí mật, theo dõi, sao lưu và thử phục hồi. Cần đánh giá chịu tải, phân trang danh mục và đơn, di chuyển lược đồ theo phiên bản và kiểm thử bảo mật trước khi mở truy cập ngoài máy.
+Đây là môi trường thử nghiệm một máy. Trước khi bán thật, chủ cửa hàng cần xác nhận danh mục, giá, tồn kho, ảnh có quyền sử dụng, điểm nhận, điều kiện giao nhận và chính sách hoàn tiền. Chuẩn bị sao lưu, thử khôi phục và đánh giá chịu tải.
 
-Cần chốt trách nhiệm bảo hành, khiếu nại, dữ liệu cá nhân, thuế, hóa đơn, quy trình pháp lý và đối soát tiền. Phần mềm hiện chưa kết nối vận chuyển, gửi SMS/email, tự động hoàn tiền hay tính công nợ. COD và xác nhận hoàn tiền hiện do chủ cửa hàng ghi nhận thủ công. Nếu thanh toán thiếu, thừa, đến muộn, hoặc một đơn trả trước giao thất bại, cần kiểm tra trực tiếp trên payOS trước khi xử lý tiền.
+Chủ cửa hàng đối soát đơn giao thu số dư, cọc thiếu, thừa hoặc đến muộn và khoản hoàn tiền thực hiện ngoài website. Công ty tài chính, ngân hàng, đơn vị vận chuyển và dịch vụ phát hành hóa đơn vẫn do cửa hàng làm việc trực tiếp.
