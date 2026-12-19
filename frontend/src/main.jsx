@@ -1,12 +1,15 @@
 import {useEffect,useMemo,useRef,useState} from 'react'
 import {createRoot} from 'react-dom/client'
-import {Heart,Search,UserRound,ShoppingCart,Package,LogOut,Store as Shop,ChevronDown,ShieldCheck,X,Info,CheckCircle2,Truck,ArrowUpRight} from 'lucide-react'
+import {Heart,Search,UserRound,ShoppingCart,Package,LogOut,Store as Shop,ChevronDown,ShieldCheck,X,Info,CheckCircle2,Truck,ArrowUpRight,Repeat2} from 'lucide-react'
 import {Store,useStore,Mark,api,go,sum,unique,Busy,Modal,Field,Fail,formData,getLocal,saveLocal,Empty,Heading,DeliveryFields,useQuery,Phone,money,matchCatalog} from './ui'
 import {Home,Product,Favorites,Compare} from './catalog'
 import {Cart,Checkout,Success} from './basket'
 import {Orders,Management} from './work'
+import {TradeIn,TradeDesk} from './trade-in'
+import {Advisor} from './advisor'
 import './style.css'
 import './storefront.css'
+import './services.css'
 
 function SearchBox(){
   const {models,query,search}=useStore()
@@ -40,7 +43,7 @@ function SearchBox(){
   return <form className="search" role="search" onSubmit={submit} onBlur={e=>{if(!e.currentTarget.contains(e.relatedTarget))setFocused(false)}}>
     <Search size={20}/><input type="search" role="combobox" aria-label="Tìm kiếm điện thoại" ref={input} placeholder="Thử tìm iPhone, Galaxy, 256 GB…"
       value={query} autoComplete="off" aria-expanded={expanded} aria-autocomplete="list" aria-controls={expanded?'search-items':undefined}
-      aria-activedescendant={expanded&&index>=0?'search-item-'+suggestions[index].id:undefined}
+      aria-activedescendant={expanded&&suggestions[index]?'search-item-'+suggestions[index].id:undefined}
       onFocus={()=>{setFocused(true);setIndex(-1)}} onKeyDown={keys} onChange={e=>{setFocused(true);setIndex(-1);search(e.target.value)}}/>
     {query?<button type="button" className="icon" aria-label="Xóa tìm kiếm" onClick={()=>{search('');input.current.focus()}}><X size={17}/></button>:<kbd>/</kbd>}
     {expanded&&<div className="search-items box" id="search-items" role="listbox" aria-label="Gợi ý sản phẩm">
@@ -67,6 +70,7 @@ function Header(){
   }
   return <header><div className="utilities"><div className="wrap row between">
     <span><Truck size={14}/> Giao tiêu chuẩn miễn phí</span>
+    <a href="#trade-in" aria-current={route==='trade-in'?'page':undefined}><Repeat2 size={14}/> Thu cũ đổi mới</a>
     <button onClick={()=>setDialog('info')}><Info size={14}/> Hỗ trợ mua hàng</button>
   </div></div><div className="wrap navbar">
     <button className="brand" onClick={home} aria-label="MobiGo trang chủ"><Mark/></button>
@@ -79,6 +83,7 @@ function Header(){
         <b>{user.name}</b><small>{user.email}</small>
         <a href="#profile"><UserRound/>Tài khoản của tôi</a>
         <a href="#orders"><Package/>Đơn mua của tôi</a>
+        <a href={user.role==='ADMIN'?'#trade-desk':'#trade-in'}><Repeat2/>{user.role==='ADMIN'?'Quản lý thu cũ':'Thu cũ đổi mới'}</a>
         {user.role==='ADMIN'&&<>
           <a href="#management"><Shop/>Quản lý cửa hàng</a>
           <a href="#sales"><Package/>Đơn bán</a></>}
@@ -253,7 +258,7 @@ function App(){
   }
   if(error)return <Empty title={error} action={()=>location.reload()} label="Thử lại"/>
   if(!catalog)return <Busy/>
-  const required=!user&&['profile','checkout','buy','orders','management','sales','success'].includes(route)
+  const required=!user&&['profile','checkout','buy','orders','management','sales','success','trade-desk'].includes(route)
   const staff=user?.role==='ADMIN'
   let content
   switch(route){
@@ -269,6 +274,8 @@ function App(){
     case 'orders':content=<Orders key="orders"/>;break
     case 'sales':content=staff&&<Orders key="sales" sales/>;break
     case 'management':content=staff&&<Management/>;break
+    case 'trade-in':content=<TradeIn key={url} targetId={+id}/>;break
+    case 'trade-desk':content=staff&&<TradeDesk/>;break
   }
   return <Store.Provider value={{user,cart,changeCart,add,likes,toggleLike,compare,toggleCompare,models,query,search,notify,
     logout,setAuth,signIn,home,route,refresh,setDialog,recent}}>
@@ -278,10 +285,12 @@ function App(){
     <footer><div className="wrap row between"><button onClick={home}><Mark/></button>
       <button onClick={()=>setDialog('info')}><Info/> Hướng dẫn mua hàng</button>
       <button onClick={()=>setDialog('info')}><ShieldCheck/> Đổi trả và bảo hành</button>
+      <a className="footer-trade" href="#trade-in"><Repeat2 size={18}/> Thu cũ đổi mới</a>
       <small>© 2026 MobiGo · Bản thử nghiệm</small>
     </div></footer>
     {(auth||required)&&<Auth required={required}/>}
     {dialog&&<InfoDialog close={()=>setDialog('')}/>}
+    {!staff&&<Advisor key={key}/>}
     {toast&&<div className="toast row" role="status"><CheckCircle2 size={18}/>{toast}</div>}
   </Store.Provider>
 }
