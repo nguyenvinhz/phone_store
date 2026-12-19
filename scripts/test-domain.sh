@@ -47,3 +47,10 @@ bash "$scratch/activate" --activate
 bash "$scratch/activate" --activate
 grep -Fxq 'MOBIGO_PUBLIC_URL=https://mobigo.duckdns.org' "$scratch/service.env"
 grep -Fxq 'MOBIGO_PUBLIC_URL=https://mobigo.10b26924.nip.io' "$scratch/service.env.before-duckdns"
+
+# A freshly provisioned host already has a single public origin.
+echo 'mobigo.duckdns.org {' > "$scratch/Caddyfile"
+bash "$scratch/activate"
+bash "$scratch/activate" --activate
+grep -Fxq 'mobigo.duckdns.org {' "$scratch/Caddyfile"
+grep -Fxq 'MOBIGO_PUBLIC_URL=https://mobigo.duckdns.org' "$scratch/service.env"

@@ -75,11 +75,11 @@ class RequestFilter extends OncePerRequestFilter {
         res.setHeader("Content-Security-Policy","default-src 'self'; img-src 'self' https: data:; style-src 'self' 'unsafe-inline'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'");
         res.setHeader("Referrer-Policy","no-referrer");
         String host=req.getServerName();
-        boolean local=!req.isSecure()&&("127.0.0.1".equals(host)||"localhost".equalsIgnoreCase(host));
-        if(!canonicalHost.isBlank()&&!canonicalHost.equalsIgnoreCase(host)&&!local) {
-            String query=req.getQueryString();
-            res.setStatus(308);
-            res.setHeader("Location","https://"+canonicalHost+req.getRequestURI()+(query==null?"":"?"+query));
+        boolean healthProbe="127.0.0.1".equals(host)&&"127.0.0.1".equals(req.getRemoteAddr())&&
+            "GET".equals(req.getMethod())&&"/api/health".equals(req.getRequestURI());
+        if(!canonicalHost.isBlank()&&!canonicalHost.equalsIgnoreCase(host)&&!healthProbe) {
+            res.setHeader("Cache-Control","no-store");
+            res.setStatus(HttpServletResponse.SC_GONE);
             return;
         }
         if (req.getRequestURI().startsWith("/api/")) res.setHeader("Cache-Control","no-store");

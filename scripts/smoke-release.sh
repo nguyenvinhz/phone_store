@@ -25,16 +25,24 @@ sudo systemd-run --unit "$unit" --uid=nobody --working-directory="$dir" \
   -p NoNewPrivileges=yes -p ProtectHome=yes -p IPAddressDeny=169.254.169.254 \
   "$JAVA_HOME/bin/java" -Xmx272m -Xss512k -XX:+UseSerialGC -Duser.timezone=Asia/Ho_Chi_Minh -jar app.jar
 trap 'sudo systemctl stop "$unit" || true' EXIT
+shop() {
+  curl --max-time 5 -fsS -H 'Host: example.test' "http://127.0.0.1:8080$1"
+}
 for attempt in {1..45}; do
   if curl -fsS --max-time 3 http://127.0.0.1:8080/api/health 2>/dev/null | jq -e '.revision=="smoke" and .payos==true and .webhook==false'; then
-    curl -fsS http://127.0.0.1:8080/ | grep -q 'MobiGo'
-    curl -fsS http://127.0.0.1:8080/trade-in.webp -o /dev/null
-    curl -fsS http://127.0.0.1:8080/hero-phones.webp -o /dev/null
+    shop / | grep -q 'MobiGo'
+    shop /trade-in.webp >/dev/null
+    shop /hero-phones.webp >/dev/null
     for photo in hero-galaxy-s25-ultra hero-iphone-17-pro-max hero-iphone-17; do
-      curl -fsS "http://127.0.0.1:8080/$photo.webp" -o /dev/null
+      shop "/$photo.webp" >/dev/null
     done
-    test "$(curl -sS -o /dev/null -w '%{http_code}' http://127.0.0.1:8080/api/trade-ins)" = 401
-    curl -fsS http://127.0.0.1:8080/api/catalog | jq -e '
+    for host in mobigo.10b26924.nip.io mobigo.16.178.105.36.sslip.io; do
+      for path in / /api/health /main.js; do
+        test "$(curl -sS --max-time 5 -H "Host: $host" -o /dev/null -w '%{http_code}:%{redirect_url}' "http://127.0.0.1:8080$path")" = '410:'
+      done
+    done
+    test "$(curl -sS -H 'Host: example.test' -o /dev/null -w '%{http_code}' http://127.0.0.1:8080/api/trade-ins)" = 401
+    shop /api/catalog | jq -e '
       (.models | length > 0) and (.offers | length > 0) and
       (.offers | all(has("seller")==false and has("shop")==false)) and
       ((.offers | unique_by(.model,.storage,.color) | length) == (.offers | length))'

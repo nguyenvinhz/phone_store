@@ -29,7 +29,10 @@ export function matchCatalog(models,query){
   return models.filter(m=>terms.every(term=>normalize(`${m.brand} ${m.name} ${m.cpu} ${m.os} ${m.offers.map(o=>`${o.color} ${o.storage}GB`).join(' ')}`).includes(term)))
 }
 export const sum=(arr,by)=>arr.reduce((v,x)=>v+by(x),0)
-export const go=page=>{location.hash=page||'home'}
+export function go(page='home'){
+  if(page==='home'&&!location.hash)return
+  location.hash=page
+}
 export const formData=e=>Object.fromEntries(new FormData(e.currentTarget))
 export const getLocal=(key,initial=[])=>{try{return JSON.parse(localStorage.getItem('mg-'+key))??initial}catch{return initial}}
 export const saveLocal=(key,val)=>localStorage.setItem('mg-'+key,JSON.stringify(val))
