@@ -45,12 +45,13 @@ function Hero({browse,deals,models}){
     const timer=setTimeout(()=>turn((p+1)%slides.length),7500)
     return ()=>clearTimeout(timer)
   },[rotating,p,slides.length])
-  const move=index=>{setPaused(true);turn(index)}
+  const move=next=>{setPaused(true);turn(next)}
+  const step=delta=>move(current=>(current+slides.length+delta)%slides.length)
   return <div className={'spotlight'+(animated?' motion-active':'')}>
     <section className={'hero'+(m?' hero-featured':'')+(rotating?' rotating':'')} aria-label="Sản phẩm tiêu điểm" ref={hero}
       onPointerEnter={e=>{if(e.pointerType==='mouse')setHovered(true)}} onPointerLeave={()=>setHovered(false)}
       onFocus={()=>setFocused(true)} onBlur={e=>{if(!e.currentTarget.contains(e.relatedTarget))setFocused(false)}}>
-      <div className="herocopy" key={m?.id||0} aria-live={rotating?'off':'polite'}>
+      <div className="herocopy" aria-live={rotating?'off':'polite'} aria-atomic="true">
         <span className="hero-category"><Smartphone size={15}/>{m?.brand||'Cửa hàng điện thoại'}</span>
         <h1>{m?m.name.replace('Samsung ',''):<>Tìm điện thoại<br/>hợp với bạn.</>}</h1>
         {m?<div className="from">Từ <strong>{money(m.best.price)}</strong></div>:
@@ -70,8 +71,8 @@ function Hero({browse,deals,models}){
           if(paused){setHovered(false);setFocused(false)}
           setPaused(!paused)
         }}>{paused?<Play/>:<Pause/>}</button>
-          <button aria-label="Ảnh trước" onClick={()=>move((p+slides.length-1)%slides.length)}><ChevronLeft/></button>
-          <button aria-label="Ảnh sau" onClick={()=>move((p+1)%slides.length)}><ChevronRight/></button></div>
+          <button aria-label="Ảnh trước" onClick={()=>step(-1)}><ChevronLeft/></button>
+          <button aria-label="Ảnh sau" onClick={()=>step(1)}><ChevronRight/></button></div>
         {rotating&&<span aria-hidden="true" className="hero-progress" key={p}/>}</>}
     </section>
     <aside className="offer-panel">

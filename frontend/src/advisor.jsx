@@ -38,7 +38,7 @@ export function Advisor(){
   const {models}=useStore()
   const [open,setOpen]=useState(false),[question,setQuestion]=useState(''),[messages,setMessages]=useState(initial)
   const [prefs,setPrefs]=useState(blank),[pending,setPending]=useState(false),[lastQuery,setLastQuery]=useState(null)
-  const launcher=useRef(null),field=useRef(null),log=useRef(null),sequence=useRef(0),locked=useRef(false)
+  const dock=useRef(null),launcher=useRef(null),field=useRef(null),log=useRef(null),sequence=useRef(0),locked=useRef(false)
 
   function close(){setOpen(false);launcher.current?.focus()}
   function append(...entries){
@@ -52,7 +52,13 @@ export function Advisor(){
     append({text:key==='budget'?budgetQuestion:useQuestion})
   }
 
-  useEffect(()=>{if(open)field.current?.focus({preventScroll:true})},[open])
+  useEffect(()=>{
+    if(!open)return
+    field.current?.focus({preventScroll:true})
+    const outside=e=>{if(!dock.current?.contains(e.target))setOpen(false)}
+    document.addEventListener('pointerdown',outside)
+    return ()=>document.removeEventListener('pointerdown',outside)
+  },[open])
   useEffect(()=>{
     const area=log.current,last=area?.lastElementChild
     if(!open||!last)return
@@ -113,7 +119,10 @@ export function Advisor(){
   }
 
   const prompts=!prefs.budget?budgetOptions:!prefs.use?useOptions:[]
-  return <div className="advisor-dock">
+  return <div className="advisor-dock" ref={dock}>
+    <button className="advisor-launcher" ref={launcher} aria-label="Chat tư vấn" aria-expanded={open} aria-controls={open?'mobigo-advisor':undefined} onClick={()=>open?close():setOpen(true)}>
+      <MessageCircle size={21}/><span>Tư vấn</span>
+    </button>
     {open&&<section className="advisor-panel" role="dialog" aria-labelledby="advisor-title" id="mobigo-advisor"
       onKeyDown={e=>{if(e.key==='Escape'){e.stopPropagation();close()}}}>
       <div className="advisor-header"><span className="advisor-avatar" aria-hidden="true"><Bot size={23}/></span>
@@ -147,8 +156,5 @@ export function Advisor(){
         <button className="primary" type="submit" aria-label="Gửi câu hỏi" disabled={pending||!question.trim()}><Send size={17}/></button>
       </form>
     </section>}
-    <button className="advisor-launcher" ref={launcher} aria-label="Chat tư vấn" aria-expanded={open} aria-controls={open?'mobigo-advisor':undefined} onClick={()=>open?close():setOpen(true)}>
-      <MessageCircle size={23}/><span>Tư vấn</span>
-    </button>
   </div>
 }

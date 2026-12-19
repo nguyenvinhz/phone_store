@@ -72,6 +72,7 @@ function Header(){
     <button className="brand" onClick={home} aria-label="MobiGo trang chủ"><Mark/></button>
     <SearchBox/>
     <nav aria-label="Điều hướng cửa hàng">{link('favorites',Heart,'Yêu thích',likes.length)}{link('orders',Package,'Đơn hàng')}{link('cart',ShoppingCart,'Giỏ hàng',sum(cart,l=>l.qty))}
+    {user?.role!=='ADMIN'&&<Advisor key={user?.id||'guest'}/>}
     <div className="account" ref={panel}>
       <button className="login" aria-label={user?.name||'Đăng nhập'} aria-expanded={user?open:undefined} onClick={()=>user?menu(!open):setAuth(true)}>
         <UserRound size={20}/><span>{user?user.name.split(' ').at(-1):'Đăng nhập'}</span>{user&&<ChevronDown size={15}/>}</button>
@@ -270,7 +271,6 @@ function App(){
     </div></footer>
     {(auth||required)&&<Auth required={required}/>}
     {dialog&&<InfoDialog close={()=>setDialog('')}/>}
-    {!staff&&<Advisor key={key}/>}
     {toast&&<div className="toast row" role="status"><CheckCircle2 size={18}/>{toast}</div>}
   </Store.Provider>
 }

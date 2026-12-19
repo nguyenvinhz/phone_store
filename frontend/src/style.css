@@ -89,10 +89,7 @@ footer .wrap{flex-wrap:wrap;gap:20px}
 footer button{font-size:14px}
 footer .word{font-size:22px}
 footer .word img{width:26px}
-.hero{position:relative;isolation:isolate;border-radius:22px;overflow:hidden;height:clamp(302px,25.1vw,346px);background-color:#ffebdf;background-size:100% auto;background-repeat:no-repeat;background-position:center top}
-.herocopy{position:absolute;left:5.1%;top:46%;transform:translateY(-50%);animation:fade .3s}
-@keyframes fade{from{opacity:.85}to{opacity:1}}
-.herocopy h1{font:bold clamp(36px,3.8vw,54px)/1.1 Arial,sans-serif;letter-spacing:-2.35px;margin:12px 0 14px;color:#151516}
+.hero{position:relative;overflow:hidden}
 .logo{font-size:20px;letter-spacing:-.8px;font-weight:600;gap:5px;line-height:1}
 .logo.Apple{font:bold 20px Arial;letter-spacing:-.85px}
 .hero .logo.Apple{font-size:24px;letter-spacing:-1px}
@@ -115,7 +112,6 @@ footer .word img{width:26px}
 .indicators [aria-pressed=true]:before{width:24px;background:var(--orange)}
 .arrows{position:absolute;right:24px;bottom:21px;gap:9px}
 .arrows button{width:37px;height:37px;background:#ffffffe8;box-shadow:0 2px 8px #1515150d}
-.arrows button:hover{background:white;transform:scale(1.07)}
 .arrows svg{width:20px}
 .brands{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:13px;margin:22px 0 34px}
 .brands button{height:67px;background:white;justify-content:center;gap:8px;border:1px solid #e7e9ed;border-radius:15px;font-size:16px;font-weight:650;box-shadow:0 2px 3px #20202002;color:#17181c}
@@ -198,14 +194,14 @@ td small{margin-top:3px}
  .brands{gap:8px}.brands button{height:60px}.logo.Samsung{font-size:14px}
  .cardlink{padding:44px 15px 14px}.cardfoot{margin:0 15px}.grid{gap:13px}.card h3{font-size:17px}
  .prices b{font-size:19px}.prices del{font-size:13px}.product{grid-template-columns:1fr 1.2fr}
- .hero{height:28vw;min-height:266px}.herocopy h1{letter-spacing:-1.6px}.cta{margin-top:18px}.from strong{font-size:24px}
+ .cta{margin-top:18px}.from strong{font-size:24px}
 }
 @media(max-width:900px){
  .grid{grid-template-columns:repeat(3,minmax(0,1fr))}.brands{display:flex;overflow:auto;scrollbar-width:none;margin:16px 0 24px}
  .brands button{min-width:116px;height:54px}.toolbar h2{font-size:24px}.pricefilter{display:none}
  .split,.product{grid-template-columns:1fr}.visual .phone{width:260px}.summary{position:static}
  .login span,.login svg+span+svg{display:none}.login{width:40px;padding:0}
- .hero{height:29.8vw;min-height:218px}.herocopy h1{font-size:4vw;margin:8px 0}.hero .logo.Apple{font-size:20px}
+ .hero .logo.Apple{font-size:20px}
  .cta{height:38px;font-size:14px;padding:0 18px}.from{font-size:16px}.from strong{font-size:21px}
  .indicators{bottom:3%}.arrows{right:15px;bottom:14px}
 }
@@ -214,8 +210,6 @@ td small{margin-top:3px}
  .word{font-size:25px}.word img{width:32px;margin-right:4px}.navbar .search{order:3;min-width:100%;height:40px;padding:0 14px}
  .navbar .search input{font-size:14px}.search svg,.navitem svg{width:20px}.login{width:34px;height:34px}nav{gap:17px}
  main.wrap{margin:15px auto 35px}.grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:11px}
- .hero{height:37vw;min-height:182px;border-radius:16px;background-size:auto 100%;background-position:48% top}
- .herocopy{left:5%;top:45%}.herocopy h1{font-size:4.5vw;max-width:41vw;letter-spacing:-1px}
  .hero .logo.Apple{font-size:16px}.hero .logo.Samsung{font-size:12px}
  .from{font-size:13px;gap:5px}.from strong{font-size:18px;letter-spacing:-.45px}
  .cta{margin-top:13px;font-size:12px;gap:9px;padding:0 14px;height:33px}.cta svg{width:16px}
@@ -240,8 +234,7 @@ td small{margin-top:3px}
  .product,.split{gap:14px}.order .wraprow button{white-space:normal}.terms{font-size:12px}footer .wrap{align-items:flex-start;flex-direction:column;gap:14px}
 }
 @media(max-width:510px){
- .hero{height:202px;background-position:42% top}.herocopy h1{font-size:clamp(22px,6vw,28px);max-width:43vw}
- .herocopy{top:45%}.from{font-size:12px}.from strong{font-size:16px}.hero .logo.Apple{font-size:15px}
+ .from{font-size:12px}.from strong{font-size:16px}.hero .logo.Apple{font-size:15px}
  .hero .cta{margin-top:12px}.logo.OPPO,.logo.vivo{font-size:23px}
 }
 @media(max-width:510px){
