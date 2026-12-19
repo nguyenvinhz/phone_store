@@ -59,13 +59,14 @@ export function Checkout({direct}){
   const [saved,,addressError]=useQuery("address")
   const [options]=useQuery("health")
   const [policy,,policyError]=useQuery('store-policy')
-  const [locations,reloadLocations]=useQuery('pickup-locations')
+  const [locations,reloadLocations,locationError]=useQuery('pickup-locations')
+  const pickupAvailable=!locationError&&!!locations?.length
   const [online,setOnline]=useState(false)
   const product=lines[0]?.offer
   const back=direct?(product?'phone/'+product.model+'/'+direct.id:'home'):'cart'
   const [coupon,apply]=useState(''),[code,type]=useState(''),[express,toggle]=useState(false)
   const [pickupMode,choosePickupMode]=useState(false),[pickupId,selectPickup]=useState('')
-  const pickup=pickupMode?locations?.find(location=>location.id===Number(pickupId)):null
+  const pickup=pickupMode&&pickupAvailable?locations.find(location=>location.id===Number(pickupId)):null
   const depositRequired=(policy?.depositPercent||0)>0
   const payOnline=depositRequired?!pickupMode:online
   const [quote,setQuote]=useState(null),[error,fail]=useState(''),[busy,setBusy]=useState(false)
@@ -171,16 +172,19 @@ export function Checkout({direct}){
         <div className="stack box"><h2 className="row">{pickupMode?<Store/>:<Truck/>}Cách nhận hàng</h2>
           <div className="choices" role="group" aria-label="Cách nhận hàng">
             <label className="row"><input type="radio" name="fulfillment" checked={!pickupMode} disabled={busy} onChange={()=>choosePickupMode(false)}/>Giao tận nơi</label>
-            <label className="row"><input type="radio" name="fulfillment" checked={pickupMode} disabled={busy} onChange={()=>choosePickupMode(true)}/>Nhận tại cửa hàng</label>
+            <label className="row"><input type="radio" name="fulfillment" checked={pickupMode} disabled={busy||!pickupAvailable} aria-describedby={pickupAvailable?undefined:'pickup-status'} onChange={()=>choosePickupMode(true)}/>Nhận tại cửa hàng</label>
           </div>
-          {pickupMode?<><label className="field">Điểm nhận hàng
+          {!pickupAvailable&&<div id="pickup-status" className="stack hint" role="status">
+            <span>{locationError?'Chưa tải được danh sách điểm nhận.':locations?'Hiện chưa có điểm nhận mở. Bạn có thể chọn giao tận nơi.':'Đang kiểm tra điểm nhận…'}</span>
+            {(locationError||locations)&&<div className="row"><button className="link" type="button" disabled={busy} onClick={()=>{selectPickup('');reloadLocations()}}><RefreshCw size={15}/> Tải lại điểm nhận</button></div>}
+          </div>}
+          {pickupMode?pickupAvailable&&<><label className="field">Điểm nhận hàng
             <select value={pickup?.id||''} required disabled={busy} onChange={e=>selectPickup(e.target.value)}>
               <option value="">Chọn điểm nhận</option>
               {locations?.map(location=><option value={location.id} key={location.id}>{location.name} · {location.address}</option>)}
             </select></label>
             {pickup&&<div className="stack hint"><b>{pickup.address}</b><span>{pickup.hours}</span>
               <span>Đến nhận sau khi đơn chuyển sang “Sẵn sàng nhận tại cửa hàng”.</span></div>}
-            {!locations?.length&&<p className="hint">Hiện chưa có điểm nhận mở. Bạn có thể chọn giao tận nơi.</p>}
           </>:<>
             <label className="row"><input type="radio" name="shipping" value="standard" checked={!express} disabled={busy} onChange={()=>toggle(false)}/>Tiêu chuẩn · 3–5 ngày · Miễn phí</label>
             <label className="row"><input type="radio" name="shipping" value="express" checked={express} disabled={busy} onChange={()=>toggle(true)}/>Giao nhanh · 1–2 ngày · 50.000₫ cho cả đơn</label>
