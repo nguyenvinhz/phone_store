@@ -1,5 +1,5 @@
 import {useState,useEffect,useRef} from 'react'
-import {Store,Trash2,ArrowRight,Truck,CheckCircle2,TicketPercent,Banknote,RefreshCw} from 'lucide-react'
+import {Store,Trash2,ArrowRight,Truck,CheckCircle2,TicketPercent,Banknote,RefreshCw,Clock3} from 'lucide-react'
 import {useStore,api,money,go,sum,size,Phone,Heading,Empty,Field,Fail,Busy,formData,useQuery,DeliveryFields,getLocal} from './ui'
 import {Quantity} from './catalog'
 import {CheckoutInvoice,readInvoice} from './invoice'
@@ -65,8 +65,8 @@ export function Checkout({direct}){
   const product=lines[0]?.offer
   const back=direct?(product?'phone/'+product.model+'/'+direct.id:'home'):'cart'
   const [coupon,apply]=useState(''),[code,type]=useState(''),[express,toggle]=useState(false)
-  const [pickupMode,choosePickupMode]=useState(false),[pickupId,selectPickup]=useState('')
-  const pickup=pickupMode&&pickupAvailable?locations.find(location=>location.id===Number(pickupId)):null
+  const [pickupMode,choosePickupMode]=useState(false),[selection,selectPickup]=useState(null)
+  const pickup=pickupMode&&pickupAvailable?locations.find(p=>p.id===selection?.id&&p.version===selection.version):null
   const depositRequired=(policy?.depositPercent||0)>0
   const payOnline=depositRequired?!pickupMode:online
   const [quote,setQuote]=useState(null),[error,fail]=useState(''),[busy,setBusy]=useState(false)
@@ -176,15 +176,20 @@ export function Checkout({direct}){
           </div>
           {!pickupAvailable&&<div id="pickup-status" className="stack hint" role="status">
             <span>{locationError?'Chưa tải được danh sách điểm nhận.':locations?'Hiện chưa có điểm nhận mở. Bạn có thể chọn giao tận nơi.':'Đang kiểm tra điểm nhận…'}</span>
-            {(locationError||locations)&&<div className="row"><button className="link" type="button" disabled={busy} onClick={()=>{selectPickup('');reloadLocations()}}><RefreshCw size={15}/> Tải lại điểm nhận</button></div>}
+            {(locationError||locations)&&<div className="row"><button className="link" type="button" disabled={busy} onClick={()=>{selectPickup(null);reloadLocations()}}><RefreshCw size={15}/> Tải lại điểm nhận</button></div>}
           </div>}
-          {pickupMode?pickupAvailable&&<><label className="field">Điểm nhận hàng
-            <select value={pickup?.id||''} required disabled={busy} onChange={e=>selectPickup(e.target.value)}>
-              <option value="">Chọn điểm nhận</option>
-              {locations?.map(location=><option value={location.id} key={location.id}>{location.name} · {location.address}</option>)}
-            </select></label>
-            {pickup&&<div className="stack hint"><b>{pickup.address}</b><span>{pickup.hours}</span>
-              <span>Đến nhận sau khi đơn chuyển sang “Sẵn sàng nhận tại cửa hàng”.</span></div>}
+          {pickupMode?pickupAvailable&&<>
+            <div className="row between"><b>Điểm nhận hàng</b>
+              <button type="button" className="link" onClick={reloadLocations} disabled={busy}><RefreshCw size={15}/> Tải lại điểm nhận</button>
+            </div>
+            {selection&&!pickup&&<p role="alert" className="fail">Điểm nhận vừa thay đổi. Vui lòng chọn lại cửa hàng.</p>}
+            <div className="pickup-choices" role="radiogroup" aria-label="Điểm nhận hàng">
+              {locations.map(point=><label key={point.id}>
+                <input type="radio" name="pickup" required checked={pickup?.id===point.id} disabled={busy} onChange={()=>selectPickup(point)}/>
+                <span><b>{point.name}</b><small>{point.address}</small><small><Clock3 size={14}/> {point.hours}</small></span>
+              </label>)}
+            </div>
+            {pickup&&<p>Đến nhận sau khi đơn chuyển sang “Sẵn sàng nhận tại cửa hàng”.</p>}
           </>:<>
             <label className="row"><input type="radio" name="shipping" value="standard" checked={!express} disabled={busy} onChange={()=>toggle(false)}/>Tiêu chuẩn · 3–5 ngày · Miễn phí</label>
             <label className="row"><input type="radio" name="shipping" value="express" checked={express} disabled={busy} onChange={()=>toggle(true)}/>Giao nhanh · 1–2 ngày · 50.000₫ cho cả đơn</label>

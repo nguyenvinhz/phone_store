@@ -28,6 +28,13 @@ class Seed implements ApplicationRunner {
         if(password.length()<12) throw new IllegalStateException("Set MOBIGO_SEED_PASSWORD (12+ characters) before first run.");
         account(1,"admin","Chủ cửa hàng","ADMIN");
         account(4,"buyer","Ngọc Anh","BUYER");
+        // New demo databases only. Never republish a point that an operator closed or renamed.
+        db.update("""
+            INSERT INTO pickup_locations(name,address,hours,active) VALUES
+            ('MobiGo Bến Thành','Quầy A01, khu trải nghiệm MobiGo, Bến Thành, TP. Hồ Chí Minh (mô phỏng)','08:00–21:00 hằng ngày',true),
+            ('MobiGo Hoàn Kiếm','Quầy B02, khu trải nghiệm MobiGo, Hoàn Kiếm, Hà Nội (mô phỏng)','08:30–21:00 hằng ngày',true),
+            ('MobiGo Hải Châu','Quầy C03, khu trải nghiệm MobiGo, Hải Châu, Đà Nẵng (mô phỏng)','08:00–20:30 hằng ngày',true)
+            """);
         phone(1,"Apple","iPhone 17 Pro Max","6.9″ OLED · 120 Hz","Apple A19 Pro","48 + 48 + 48 MP",256,34990,37990,6000,"Cam vũ trụ","Bạc","Xanh đậm");
         phone(2,"Samsung","Samsung Galaxy S25 Ultra","6.9″ AMOLED · 120 Hz","Snapdragon 8 Elite","200 + 50 + 50 + 10 MP",256,25990,33990,3500,"Xám titan","Đen titan","Xanh titan");
         phone(3,"Apple","iPhone 17","6.3″ OLED · 120 Hz","Apple A19","48 + 48 MP",256,21990,24990,5500,"Tím oải hương","Trắng","Đen");

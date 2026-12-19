@@ -18,7 +18,7 @@ class PickupLocations {
     }
 
     record Location(long id,String name,String address,String hours,boolean active,int version) {}
-    record Settings(String name,String address,String hours,boolean active,int version) {}
+    record Settings(String name,String address,String hours,Boolean active,Integer version) {}
 
     @GetMapping
     List<Location> list(@RequestParam(defaultValue="false") boolean manage,HttpSession session) {
@@ -42,6 +42,7 @@ class PickupLocations {
     void update(@PathVariable long id,@RequestBody Settings input,HttpSession session) {
         allow(accounts.current(session).admin());
         var settings=validate(input);
+        check(settings.version!=null&&settings.version>=0,"Thiếu phiên bản điểm nhận. Vui lòng tải lại danh sách.");
         if(db.update("""
             UPDATE pickup_locations SET name=?,address=?,hours=?,active=?,version=version+1
             WHERE id=? AND version=?
@@ -50,6 +51,7 @@ class PickupLocations {
     }
 
     private static Settings validate(Settings input) {
+        check(input.active!=null,"Chọn trạng thái nhận đơn của cửa hàng.");
         return new Settings(clean(input.name,2,90,"Tên điểm nhận"),
             clean(input.address,12,250,"Địa chỉ điểm nhận"),clean(input.hours,2,120,"Giờ mở cửa"),
             input.active,input.version);

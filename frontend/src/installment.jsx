@@ -52,6 +52,7 @@ export function InstallmentRequest({offerId}){
           <option value="">Giao tiêu chuẩn tận nơi</option>
           {points.map(point=><option key={point.id} value={point.id}>Nhận tại {point.name} · {point.address}</option>)}
         </select></label>}
+        {point&&<p className="hint">{point.address} · {point.hours}</p>}
         {saved||addressError?<DeliveryFields user={user} saved={saved} pickup={!!point}/>:<Busy/>}
         <Fail message={error}/>
         <button className="primary" disabled={busy||!saved&&!addressError}>{busy?'Đang gửi…':'Gửi yêu cầu tư vấn trả góp'}</button>

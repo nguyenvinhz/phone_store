@@ -49,7 +49,9 @@ Nếu mất phản hồi, trang thanh toán tra cứu các mã đơn của chín
 
 ### Nhận tại cửa hàng
 
-- Chủ cửa hàng vào **Quản lý cửa hàng → Điểm nhận hàng**, nhập tên, địa chỉ và giờ mở cửa, rồi bật nhận đơn tại điểm đó. Chỉ điểm đang hoạt động xuất hiện khi thanh toán. Bản thử nghiệm không tự tạo địa chỉ bán lẻ.
+- Chủ cửa hàng vào **Quản lý cửa hàng → Điểm nhận hàng** để thêm hoặc sửa tên, địa chỉ và giờ mở cửa. Chọn **Mở điểm nhận** hoặc **Đóng điểm nhận** trên từng thẻ để thay đổi nơi nhận đơn mới. Có thể tìm theo địa chỉ, tên và lọc theo trạng thái.
+- Khách xem các điểm đang nhận đơn ở **Cửa hàng** cuối trang. Khi thanh toán, chọn **Nhận tại cửa hàng**, chọn địa chỉ và kiểm tra giờ nhận. Đóng một điểm không hủy lượt giữ đã tạo ở đó.
+- Cơ sở dữ liệu demo mới có ba điểm mô phỏng tại Bến Thành, Hoàn Kiếm và Hải Châu. Các điểm này chỉ dùng để thử đặt hàng. Khi khởi động lại, ứng dụng giữ nguyên mọi chỉnh sửa và trạng thái của quản trị viên. Với cơ sở dữ liệu đã có sẵn, quản trị viên tự thêm điểm nhận.
 - Báo giá và đặt đơn kiểm tra phiên bản thông tin điểm nhận. Nếu địa chỉ hoặc giờ mở cửa thay đổi trong lúc thanh toán, khách cần xác nhận lại. Tên, địa chỉ và giờ của đơn cũ được giữ theo thời điểm đặt.
 - MobiGo quản lý kho chung. Lượt giữ máy chờ chuẩn bị có hạn 48 giờ. Khi máy đã được chuẩn bị, chủ cửa hàng báo **Sẵn sàng nhận tại cửa hàng** và hệ thống giữ máy thêm 24 giờ. Khách mang mã đơn đến nhận và thanh toán tại quầy.
 - Khách có thể hủy lượt giữ máy đang chờ xác nhận hoặc đã sẵn sàng. Lượt hết hạn tự hủy và trả lại tồn đúng một lần.
