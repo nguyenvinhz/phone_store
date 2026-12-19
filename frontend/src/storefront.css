@@ -213,3 +213,5 @@ footer {border-top:1px solid var(--border)}
 .store-choice small {color:#4d5976}
 .card-art img[src^="/phones/"] {mix-blend-mode:multiply}
 @media(max-width:760px) {.toolbar .yearfilter {display:none}}
+/* Avoid moving controls when the vertical scrollbar appears or disappears. */
+html {scrollbar-gutter:stable}

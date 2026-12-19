@@ -557,11 +557,13 @@ async function checkPickupAndWarranty(buyer,staff){
   await shot('pickup-admin')
 
   page=buyer
+  await buyer.bringToFront()
   await link('Cửa hàng')
   await page.getByRole('searchbox',{name:'Tìm điểm nhận'}).fill('diem nhan '+point.split(' ').at(-1))
   await page.getByRole('article',{name:point,exact:true}).getByText('09:30–19:30').waitFor()
   await shot('pickup-stores')
-  await click('Chọn cửa hàng này')
+  await page.getByRole('article',{name:point,exact:true}).getByRole('button',{name:'Chọn cửa hàng này'}).click()
+  await page.waitForURL(base)
   await page.locator('.store-choice').getByText(point,{exact:true}).waitFor()
   await page.goto(base+'#phone/1')
   await page.route('**/api/pickup-locations',route=>route.abort('failed'),{times:1})
