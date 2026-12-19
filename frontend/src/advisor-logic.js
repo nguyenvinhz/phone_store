@@ -17,7 +17,7 @@ const amount=raw=>{
 }
 
 export function parseBudget(input,expectingBudget=false){
-  const text=words(input)
+  const text=words(input.replace(/cũ/gi,'đã dùng'))
   const range=text.match(new RegExp(`(?<![\\w.,])(${priceNumber})(?:${million})?\\s*(?:[-–—]|den|toi)\\s*(${priceNumber})(?:${million}|\\s*(?:d|vnd)\\b|\\s*$)`))
   if(range){
     const min=amount(range[1]),max=amount(range[2])
@@ -65,15 +65,15 @@ export function namedDevices(input,models){
       const index=text.indexOf(alias)
       return index>=0&&!/^(?:pro|max|ultra|plus|lite|mini|fe) /.test(text.slice(index+alias.length))
     }))
-  return matches.filter(m=>!matches.some(other=>other.id!==m.id&&other.name.includes(m.name))).map(m=>m.id)
+  return matches.map(m=>m.id)
 }
 
 // Use the catalog's chip families and display/camera specifications as sorting signals.
 function chipTier(cpu){
   const key=normalize(cpu)
-  if(/a19pro|a18pro|snapdragon8elite/.test(key))return 5
-  if(/a19|a18|a17|dimensity8[34]/.test(key))return 4
-  if(/a16|tensor|exynos15|snapdragon7|dimensity7/.test(key))return 3
+  if(/a20|a19pro|a18pro|snapdragon8elite|dimensity9|exynos26/.test(key))return 5
+  if(/a19|a18|a17|dimensity8[345]|snapdragon8[+]?gen[123]|exynos2[45]/.test(key))return 4
+  if(/a1[456]|tensor|exynos(1[456]|2[12])|snapdragon[78]|dimensity7/.test(key))return 3
   if(/snapdragon6gen|exynos13|helio/.test(key))return 2
   return 1
 }
@@ -89,9 +89,10 @@ function fit(model,offer,use){
   return chipTier(model.cpu)*3+frequency/20+Math.min(offer.storage,512)/32-offer.price/1e6
 }
 
-export function recommend(models,{budget,use,brand,os},named=[]){
+export function recommend(models,{budget,use,brand,os,preowned},named=[]){
   const explicit=named.length>=2||(!budget&&named.length===1)
   const candidates=models.flatMap(model=>{
+    if(preowned!=null&&!!model.preowned!==preowned)return []
     if(explicit ? !named.includes(model.id) : (brand&&model.brand!==brand)||(os&&model.os!==os))return []
     const offer=model.offers.filter(o=>o.stock>0&&(!budget||(o.price>=budget.min&&(budget.exclusive?o.price<budget.max:o.price<=budget.max))))
       .sort((a,b)=>a.price-b.price||b.storage-a.storage)[0]

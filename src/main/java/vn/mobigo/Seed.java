@@ -6,6 +6,11 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.core.io.ClassPathResource;
+import tools.jackson.databind.ObjectMapper;
+import java.io.IOException;
+import java.util.List;
+import java.util.Map;
 
 @Component
 class Seed implements ApplicationRunner {
@@ -14,14 +19,52 @@ class Seed implements ApplicationRunner {
     Seed(JdbcTemplate db, @Value("${mobigo.seed-password:}") String password) {
         this.db=db; this.password=password;
     }
-    @Override @Transactional
-    public void run(ApplicationArguments args) {
+    @Override @Transactional(rollbackFor=IOException.class)
+    public void run(ApplicationArguments args) throws IOException {
         if(db.queryForObject("SELECT COUNT(*) FROM accounts",Integer.class)>0) {
             migrateDemoInventory();
         } else {
             createDemoStore();
         }
         expandDemoCatalog();
+        importPriceSnapshot();
+    }
+
+    record Snapshot(String observedOn,Map<String,Integer> releaseYears,List<Device> devices) {}
+    record Device(String name,String brand,int year,boolean used,String image,String screen,String cpu,
+                  String camera,String source,boolean available,List<Variant> variants) {}
+    record Variant(int storage,String color,long price) {}
+
+    void importPriceSnapshot() throws IOException {
+        if(db.update("INSERT IGNORE INTO catalog_imports(name) VALUES('price-snapshot-2026-12-19')")==0)return;
+        Snapshot data;
+        try(var stream=new ClassPathResource("phones-2026-12-19.json").getInputStream()){
+            data=new ObjectMapper().readValue(stream,Snapshot.class);
+        }
+        data.releaseYears.forEach((name,year)->db.update("""
+            INSERT IGNORE INTO model_editions(model,release_year,preowned)
+            SELECT id,?,false FROM models WHERE name=?
+            """,year,name));
+        for(var phone:data.devices){
+            if(db.update("""
+                INSERT INTO models(brand,name,image,screen,cpu,camera,system_name)
+                SELECT ?,?,?,?,?,?,? FROM DUAL WHERE NOT EXISTS (SELECT 1 FROM models WHERE name=?)
+                """,phone.brand,phone.name,phone.image,phone.screen,phone.cpu,phone.camera,
+                phone.brand.equals("Apple")?"iOS":"Android",phone.name)==0)continue;
+            int model=db.queryForObject("SELECT id FROM models WHERE name=?",Integer.class,phone.name);
+            db.update("INSERT INTO model_editions VALUES(?,?,?)",model,phone.year,phone.used);
+            for(var variant:phone.variants){
+                // Quantities are fixtures for this demo, independent of the retailer's inventory.
+                db.update("""
+                    INSERT INTO offers(model,seller,color,storage,price,original,stock)
+                    VALUES(?,?,?,?,?,?,?)
+                    """,model,Accounts.OWNER,variant.color,variant.storage,variant.price,variant.price,!phone.available?0:phone.used?2:5);
+                db.update("""
+                    INSERT INTO offer_references(offer,source_url,reference_price,observed_on,source_available)
+                    VALUES(LAST_INSERT_ID(),?,?,?,?)
+                    """,phone.source,variant.price,data.observedOn,phone.available);
+            }
+        }
     }
 
     private void createDemoStore() {

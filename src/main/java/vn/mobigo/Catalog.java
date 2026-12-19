@@ -18,12 +18,15 @@ class Catalog {
     @Transactional(readOnly=true)
     Map<String,List<Map<String,Object>>> catalog() {
         return Map.of("models",db.queryForList("""
-            SELECT id,brand,name,image,screen,cpu,camera,system_name AS os FROM models
+            SELECT id,brand,name,image,screen,cpu,camera,system_name AS os,e.release_year AS releaseYear,
+                e.preowned FROM models m LEFT JOIN model_editions e ON e.model=m.id
             WHERE active=1 ORDER BY id
             """),
             "offers",db.queryForList("""
-            SELECT o.id,model,color,storage,price,original,stock FROM offers o
-            JOIN models m ON m.id=o.model
+            SELECT o.id,o.model,color,storage,price,original,stock,r.source_url AS sourceUrl,
+                r.reference_price AS referencePrice,DATE_FORMAT(r.observed_on,'%Y-%m-%d') AS observedOn,
+                r.source_available AS sourceAvailable FROM offers o
+            JOIN models m ON m.id=o.model LEFT JOIN offer_references r ON r.offer=o.id
             WHERE o.seller=? AND o.active AND m.active ORDER BY price,o.id
             """,Accounts.OWNER),
             "reviews",db.queryForList("""

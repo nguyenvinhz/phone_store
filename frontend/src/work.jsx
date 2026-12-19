@@ -15,7 +15,7 @@ function actionTitle(status,online,pickup,deposit){
 const actions={CONFIRMED:'Xác nhận đơn',SHIPPING:'Bắt đầu giao',READY_FOR_PICKUP:'Báo sẵn sàng nhận',DELIVERED:'Đã giao và thu COD',CANCEL_REQUESTED:'Yêu cầu hủy và hoàn cọc',CANCELLED:'Hủy đơn',UNDELIVERED:'Đã nhận lại hàng giao thất bại',RETURN_REQUESTED:'Yêu cầu trả hàng',REFUNDED:'Đã nhận hàng và hoàn tiền',REJECTED:'Từ chối trả hàng'}
 const next={NEW:['CONFIRMED','CANCELLED'],CONFIRMED:['SHIPPING','CANCELLED'],SHIPPING:['DELIVERED','UNDELIVERED'],RETURN_REQUESTED:['REFUNDED','REJECTED']}
 const pickupNext={CONFIRMED:['READY_FOR_PICKUP','CANCELLED'],READY_FOR_PICKUP:['DELIVERED','UNDELIVERED','CANCELLED']}
-const date=time=>new Date(time).toLocaleString('vi-VN')
+const date=time=>new Date(time).toLocaleString('vi-VN',{timeZone:'Asia/Ho_Chi_Minh'})
 function OrderDialog({data,close,done}){
   const {code,status,item,refundDue,total}=data
   const [error,fail]=useState(''),[busy,setBusy]=useState(false)
@@ -50,11 +50,19 @@ export function Orders({sales=false}){
   const [filter,set]=useState(''),[modal,open]=useState(null),[query,search]=useState('')
   const [paying,setPaying]=useState(false),[reordering,setReordering]=useState(false)
   const pending=orders?.some(o=>o.payment==='PENDING')
+  const watching=!sales&&!modal&&(pending||orders?.some(o=>o.pickupName&&['NEW','CONFIRMED','READY_FOR_PICKUP'].includes(o.status)))
   useEffect(()=>{
-    if(!pending||sales)return
-    const interval=setInterval(()=>{if(!document.hidden)reload()},8000)
-    return ()=>clearInterval(interval)
-  },[pending,sales])
+    if(!watching)return
+    const update=()=>{if(!document.hidden)reload()}
+    const interval=setInterval(update,pending?8000:15000)
+    window.addEventListener('focus',update)
+    document.addEventListener('visibilitychange',update)
+    return ()=>{
+      clearInterval(interval)
+      window.removeEventListener('focus',update)
+      document.removeEventListener('visibilitychange',update)
+    }
+  },[watching,pending])
   async function resume(order){
     setPaying(true)
     try{const {url}=await api('payos/'+order+'/link',{}); location.assign(url)}
@@ -83,16 +91,17 @@ export function Orders({sales=false}){
       notify(`Đã thêm ${added}/${requested} máy vào giỏ theo tồn kho hiện tại`)
     }finally{setReordering(false)}
   }
-  if(error)return <Empty title={error} label="Tải lại" action={()=>location.reload()}/>
+  if(error&&!orders)return <Empty title={error} label="Tải lại" action={()=>location.reload()}/>
   if(!orders)return <Busy/>
-  const visible=orders.filter(o=>(!filter||filter===o.status||(filter==='REFUND_DUE'&&o.refundDue))&&normalize(o.code+o.phone+o.recipient+o.items.map(i=>i.label)).includes(normalize(query)))
+  const visible=orders.filter(o=>(!filter||filter===o.status||(filter==='REFUND_DUE'&&o.refundDue))&&normalize(o.code+o.phone+o.recipient+(o.pickupName||'')+o.address+o.items.map(i=>i.label)).includes(normalize(query)))
   return <><Heading title={sales?'Đơn bán':'Đơn hàng của tôi'} back={sales?'management':'home'}>
     {!sales&&<a className="outline" href="#warranty"><ShieldCheck size={18}/>Hồ sơ bảo hành</a>}
     <button className="icon" aria-label="Tải lại" onClick={reload}><RefreshCw/></button></Heading>
     <div className="stack">
       {sales&&<div className="box row between"><b>{orders.length} đơn</b><span>Tiền thu khi nhận hàng <b>{money(sum(orders.filter(o=>['COD','DEPOSIT_PAID'].includes(o.payment)&&['DELIVERED','REJECTED','RETURN_REQUESTED'].includes(o.status)),o=>o.balance??o.total))}</b></span></div>}
+      {error&&<p role="status" className="hint">Chưa cập nhật được đơn hàng. Đang hiển thị dữ liệu lần trước.</p>}
       {pending&&!sales&&<p role="status" className="hint">Đang chờ xác nhận từ payOS. Nếu đã chuyển tiền, vui lòng đợi cập nhật và không thanh toán lại.</p>}
-      <div className="row orderfilter"><input type="search" placeholder="Tìm mã đơn, điện thoại, người nhận…" value={query} onChange={e=>search(e.target.value)}/>
+      <div className="row orderfilter"><input type="search" placeholder="Tìm mã đơn, điện thoại, người nhận, cửa hàng…" value={query} onChange={e=>search(e.target.value)}/>
         <select aria-label="Trạng thái" value={filter} onChange={e=>set(e.target.value)}><option value="">Tất cả trạng thái</option>
         <option value="REFUND_DUE">Cần đối soát hoàn tiền</option>
         {Object.entries(names).map(([k,v])=><option value={k} key={k}>{v}</option>)}</select>
@@ -115,7 +124,7 @@ export function Orders({sales=false}){
           !online?(pickup?'Thanh toán tại cửa hàng':'COD'):o.status==='REFUNDED'?'payOS · Đã hoàn tiền':o.payment==='PAID'?'payOS · Đã thanh toán':o.payment==='PENDING'?'payOS · Chưa thanh toán':'payOS · Đã hủy'
         return <article className="box stack order" key={o.code}>
           <div className="row between wraprow"><h3 className="row"><Store/>{o.code}</h3><span className="badge">{stateTitle(o.status,pickup,deposit)}</span></div>
-          <small>{date(o.created)}</small>
+          <small>{date(o.createdMs??o.created)}</small>
           {pickup&&<div className="hint stack"><b>Nhận tại {o.pickupName}</b><span>{o.address} · {o.pickupHours}</span>
             {o.status==='READY_FOR_PICKUP'&&o.pickupExpires&&<span>Giữ đến {date(Number(o.pickupExpires))}.</span>}
             {!sales&&o.status==='READY_FOR_PICKUP'&&<span>Mang theo mã đơn và số điện thoại đã dùng để đặt hàng.</span>}</div>}
@@ -134,7 +143,7 @@ export function Orders({sales=false}){
             <p>{o.recipient} · {o.phone}{!pickup&&' · '+o.address}</p>
             {o.note&&<p>Ghi chú · {o.note}</p>}
             <p>{pickup?'Nhận tại cửa hàng':o.shipping?'Giao nhanh':'Tiêu chuẩn'} · {money(o.shipping)} &nbsp; Giảm giá · {money(o.discount)}</p>
-            {o.events.map((ev,i)=><p key={i}>{date(ev.created)} · <b>{stateTitle(ev.status,pickup,deposit)}</b> {ev.reason}</p>)}
+            {o.events.map((ev,i)=><p key={i}>{date(ev.createdMs??ev.created)} · <b>{stateTitle(ev.status,pickup,deposit)}</b> {ev.reason}</p>)}
           </details>
           <div className="row between wraprow"><div>{method} <strong>{money(o.total)}</strong></div><div className="row wraprow">
             {!sales&&o.payment==='PENDING'&&<button className="primary" disabled={paying} onClick={()=>resume(o.code)}>{deposit?'Đặt cọc qua payOS':'Mở payOS'} · {money(o.paymentTotal)}</button>}

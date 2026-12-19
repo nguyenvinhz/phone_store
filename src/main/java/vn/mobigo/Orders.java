@@ -30,7 +30,7 @@ class Orders {
         if(sales) allow(user.admin());
         var rows=db.queryForList("""
             SELECT t.code,t.recipient,t.phone,t.address,t.note,t.subtotal,t.shipping,t.discount,
-                t.subtotal+t.shipping-t.discount AS total,t.status,t.created,
+                t.subtotal+t.shipping-t.discount AS total,t.status,t.created,UNIX_TIMESTAMP(t.created)*1000 AS createdMs,
                 IFNULL(t.delivered>=NOW()-INTERVAL 7 DAY,0) AS returnable,t.delivered IS NOT NULL AS received,
                 CASE WHEN f.id IS NOT NULL THEN 'INSTALLMENT'
                      WHEN d.code IS NOT NULL AND p.state='PAID' THEN 'DEPOSIT_PAID'
@@ -57,7 +57,7 @@ class Orders {
             JOIN models m ON m.id=o.model LEFT JOIN reviews r ON r.code=l.code AND r.offer=l.offer
             WHERE l.code IN (
             """+keys+") ORDER BY l.code,l.offer",codes);
-        var events=db.queryForList("SELECT code,status,reason,created FROM order_events WHERE code IN ("+keys+") ORDER BY id",codes);
+        var events=db.queryForList("SELECT code,status,reason,created,UNIX_TIMESTAMP(created)*1000 AS createdMs FROM order_events WHERE code IN ("+keys+") ORDER BY id",codes);
         var itemsByOrder=byOrder(lines);
         var historyByOrder=byOrder(events);
         for(var row:rows) {

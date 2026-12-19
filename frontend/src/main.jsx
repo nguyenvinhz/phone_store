@@ -51,7 +51,7 @@ function SearchBox(){
     {query?<button type="button" className="icon" aria-label="Xóa tìm kiếm" onClick={()=>{search('');input.current.focus()}}><X size={17}/></button>:<kbd>/</kbd>}
     {expanded&&<div className="search-items box" id="search-items" role="listbox" aria-label="Gợi ý sản phẩm">
       {suggestions.map((m,i)=><a key={m.id} id={'search-item-'+m.id} role="option" aria-selected={index===i} href={'#phone/'+m.id} tabIndex={-1} onClick={()=>setFocused(false)}
-        onPointerMove={()=>setIndex(i)}><Phone image={m.image}/><span>{m.name}<small>{money(m.best.price)}</small></span><ArrowUpRight size={16}/></a>)}
+        onPointerMove={()=>setIndex(i)}><Phone image={m.image}/><span>{m.name}<small>{m.preowned?'Máy cũ · ':''}{money(m.best.price)}{!m.best.stock&&' · Hết hàng'}</small></span><ArrowUpRight size={16}/></a>)}
     </div>}
   </form>
 }
@@ -75,6 +75,7 @@ function Header(){
     <button className="brand" onClick={home} aria-label="MobiGo trang chủ"><Mark/></button>
     <SearchBox/>
     <nav aria-label="Điều hướng cửa hàng">{link('favorites',Heart,'Yêu thích',likes.length)}{link('orders',Package,'Đơn hàng')}{link('cart',ShoppingCart,'Giỏ hàng',sum(cart,l=>l.qty))}
+    {user?.role!=='ADMIN'&&<Advisor key={user?.id||'guest'}/>}
     <div className="account" ref={panel}>
       <button className="login" aria-label={user?.name||'Đăng nhập'} aria-expanded={user?open:undefined} onClick={()=>user?menu(!open):setAuth(true)}>
         <UserRound size={20}/><span>{user?user.name.split(' ').at(-1):'Đăng nhập'}</span>{user&&<ChevronDown size={15}/>}</button>
@@ -219,6 +220,7 @@ function App(){
   const [query,setQuery]=useState(''),[auth,setAuth]=useState(false),[dialog,setDialog]=useState('')
   const [cart,setCart]=useState([]),[likes,setLikes]=useState([]),[compare,setCompare]=useState([])
   const [recent,setRecent]=useState(()=>getLocal('recent'))
+  const [preferredStore,preferStore]=useState(null)
   const [toast,tell]=useState(''),[error,fail]=useState(''),[reset,resetHome]=useState(0)
   const timer=useRef()
   const [route,id,offerId]=url.split('/')
@@ -244,7 +246,7 @@ function App(){
     setUser(u);setAuth(false)
   }
   async function logout(){
-    try{await api('logout',{});setUser(null);loadLocal('guest');setCompare([]);home()}
+    try{await api('logout',{});setUser(null);preferStore(null);loadLocal('guest');setCompare([]);home()}
     catch(e){notify(e.message)}
   }
   async function refresh(){
@@ -256,7 +258,7 @@ function App(){
   }
   useEffect(()=>{
     function handle(){setUrl(path());setDialog('');window.scrollTo(0,0)}
-    function expired(){setUser(null);setDialog('');loadLocal('guest');setCompare([]);setAuth(true)}
+    function expired(){setUser(null);preferStore(null);setDialog('');loadLocal('guest');setCompare([]);setAuth(true)}
     window.addEventListener('session-ended',expired)
     window.addEventListener('hashchange',handle)
     Promise.all([api('catalog'),api('me')]).then(([data,u])=>{
@@ -291,7 +293,7 @@ function App(){
     let current=cart.find(x=>x.id===o.id),next=(current?.qty||0)+qty
     if(next>Math.min(o.stock,10))return notify('Vượt số lượng có thể mua. Vui lòng kiểm tra giỏ hàng.')
     if(!current&&cart.length>=40)return notify('Giỏ đã có 40 phiên bản. Hãy đặt đơn hoặc xóa bớt sản phẩm.')
-    const line={id:o.id,qty:next,label:o.name+' · '+o.color+' · '+o.storage+' GB'}
+    const line={id:o.id,qty:next,label:o.name+(o.preowned?' · Cũ':'')+' · '+o.color+' · '+o.storage+' GB'}
     changeCart(current?cart.map(x=>x.id===o.id?line:x):[...cart,line])
     notify('Đã thêm vào giỏ hàng')
   }
@@ -325,7 +327,7 @@ function App(){
     case 'invoice-desk':content=staff&&<InvoiceDesk key="invoice-desk" manage/>;break
   }
   return <Store.Provider value={{user,cart,changeCart,add,likes,toggleLike,compare,toggleCompare,models,query,search,notify,
-    logout,setAuth,signIn,home,route,refresh,setDialog,recent}}>
+    logout,setAuth,signIn,home,route,refresh,setDialog,recent,preferredStore,preferStore}}>
     <a className="skip" href="#store-main" onClick={e=>{e.preventDefault();document.getElementById('store-main').focus()}}>Đến nội dung chính</a>
     <Header/>
     <main className="wrap" id="store-main" tabIndex={-1}>{required?<Busy/>:content||<Empty title="Trang không tồn tại"/>}</main>
@@ -339,7 +341,6 @@ function App(){
     </div></footer>
     {(auth||required)&&<Auth required={required}/>}
     {dialog&&<InfoDialog close={()=>setDialog('')}/>}
-    {!staff&&<Advisor key={key}/>}
     {toast&&<div className="toast row" role="status"><CheckCircle2 size={18}/>{toast}</div>}
   </Store.Provider>
 }
