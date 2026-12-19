@@ -37,6 +37,39 @@ async function transition(name){
   await page.locator('dialog .primary').click()
   await page.waitForSelector('dialog',{state:'detached'})
 }
+async function checkFeaturedArt(){
+  const hero=page.getByRole('region',{name:'Sản phẩm tiêu điểm'})
+  const artwork=hero.locator('.hero-devices')
+  for(const [name,path] of [
+    ['Samsung Galaxy S25 Ultra','/hero-galaxy-s25-ultra.webp'],
+    ['iPhone 17 Pro Max','/hero-iphone-17-pro-max.webp'],
+    ['iPhone 17','/hero-iphone-17.webp']
+  ]){
+    await hero.getByRole('button',{name,exact:true}).click()
+    assert.equal(await artwork.getAttribute('src'),path)
+    const transparent=await artwork.evaluate(async img=>{
+      await img.decode()
+      const canvas=document.createElement('canvas')
+      canvas.width=canvas.height=32
+      const context=canvas.getContext('2d')
+      context.drawImage(img,0,0,32,32)
+      const alpha=(x,y)=>context.getImageData(x,y,1,1).data[3]
+      return [[0,0],[31,0],[0,31],[31,31]].every(([x,y])=>alpha(x,y)===0)&&alpha(16,16)>240
+    })
+    assert.equal(transparent,true,name+' has a transparent canvas and opaque device')
+    await hero.getByRole('button',{name:'Bật tự chuyển banner',exact:true}).click()
+    const stage=hero.locator('.hero-scene')
+    const initial=await stage.boundingBox()
+    await page.waitForFunction(()=>{
+      const img=document.querySelector('.hero-product-devices')
+      const sway=img?.getAnimations().find(animation=>animation.animationName==='hero-sway')
+      return sway?.currentTime>2100&&!new DOMMatrix(getComputedStyle(img).transform).isIdentity
+    })
+    assert.deepEqual(await stage.boundingBox(),initial)
+    assert.equal(await stage.evaluate(el=>el.getAnimations({subtree:true}).filter(animation=>animation.effect.target!==el.querySelector('img')).length),0)
+  }
+  await hero.getByRole('button',{name:'Giới thiệu cửa hàng',exact:true}).click()
+}
 async function run(){
   browser=await chromium.launch({channel:'chrome',headless:true})
   await start()
@@ -56,6 +89,7 @@ async function run(){
     const anim=document.querySelector('.hero-devices')?.getAnimations().find(a=>a.animationName==='hero-sway')
     return anim&&anim.currentTime>2100&&!new DOMMatrix(getComputedStyle(anim.effect.target).transform).isIdentity
   })
+  await checkFeaturedArt()
   await page.emulateMedia({reducedMotion:'reduce'})
   await page.waitForFunction(()=>document.querySelector('.hero-devices')?.getAnimations().length===0)
   await click('Chat tư vấn')

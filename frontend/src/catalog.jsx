@@ -13,12 +13,20 @@ function Brand({name}){
   return <span className={'logo '+name}>{name==='Apple'&&<Apple/>}
     {name==='Xiaomi'&&<svg width="24" height="24" viewBox="0 0 24 24"><rect width="24" height="24" rx="7" fill="#ff6900"/><path d="M5 17V8h6q4 0 4 4v5m-5-5.5V17m9-10v10" fill="none" stroke="white" strokeWidth="2.1"/></svg>}{name}</span>
 }
+const featuredPhones=[
+  {id:2,sprite:'1',asset:'/hero-galaxy-s25-ultra.webp',tone:'steel'},
+  {id:1,sprite:'0',asset:'/hero-iphone-17-pro-max.webp',tone:'amber'},
+  {id:3,sprite:'2',asset:'/hero-iphone-17.webp',tone:'violet'}
+]
 function Hero({browse,deals,models}){
   const [page,turn]=useState(0),[paused,setPaused]=useState(false)
   const [hovered,setHovered]=useState(false),[focused,setFocused]=useState(false),[canMove,setCanMove]=useState(false)
   const hero=useRef(null)
-  const slides=[null,...[2,1,3].map(id=>models.find(m=>m.id===id&&m.best.stock)).filter(Boolean)]
-  const p=page%slides.length,m=slides[p]
+  const slides=[{asset:'/hero-phones.webp',tone:'indigo'},...featuredPhones.flatMap(phone=>{
+    const model=models.find(m=>m.id===phone.id&&m.best.stock)
+    return model?[{model,asset:model.image===phone.sprite?phone.asset:null,tone:phone.tone}]:[]
+  })]
+  const p=page%slides.length,{model:m,asset,tone}=slides[p]
   useEffect(()=>{
     const preference=matchMedia('(prefers-reduced-motion: reduce)')
     let visible=true
@@ -39,7 +47,7 @@ function Hero({browse,deals,models}){
   },[rotating,p,slides.length])
   const move=index=>{setPaused(true);turn(index)}
   return <div className={'spotlight'+(animated?' motion-active':'')}>
-    <section className={'hero '+(m?'hero-phone':'hero-store')+(rotating?' rotating':'')} aria-label="Sản phẩm tiêu điểm" ref={hero}
+    <section className={'hero'+(rotating?' rotating':'')} aria-label="Sản phẩm tiêu điểm" ref={hero}
       onPointerEnter={e=>{if(e.pointerType==='mouse')setHovered(true)}} onPointerLeave={()=>setHovered(false)}
       onFocus={()=>setFocused(true)} onBlur={e=>{if(!e.currentTarget.contains(e.relatedTarget))setFocused(false)}}>
       <div className="herocopy" key={m?.id||0} aria-live={rotating?'off':'polite'}>
@@ -50,13 +58,14 @@ function Hero({browse,deals,models}){
         {m?<a href={'#phone/'+m.id} className="cta">Xem sản phẩm <ArrowRight size={18}/></a>:
           <button type="button" className="cta" onClick={browse}>Khám phá điện thoại <ArrowRight size={18}/></button>}
       </div>
-      {m?<div className="hero-art" key={m.id}><Phone image={m.image}/></div>:
-        <div className="hero-scene" aria-hidden="true">
-          <div className="hero-glow"/><span className="hero-ground"/>
-          <img className="hero-devices" src="/hero-phones.webp" width="880" height="880" alt="" fetchPriority="high" decoding="async"/>
-        </div>}
+      <div className={'hero-scene hero-scene-'+tone} aria-hidden="true">
+        <div className="hero-glow"/><span className="hero-ground"/>
+        {asset?<img className={'hero-devices'+(m?' hero-product-devices':'')} key={asset} src={asset}
+          width="880" height="880" alt="" fetchPriority={m?'auto':'high'} decoding="async"/>:
+          <div className="hero-fallback"><Phone image={m.image}/></div>}
+      </div>
       {slides.length>1&&<>
-        <div className="indicators">{slides.map((x,i)=><button key={x?.id||0} aria-label={x?.name||'Giới thiệu cửa hàng'} aria-pressed={i===p} onClick={()=>move(i)}/>)}</div>
+        <div className="indicators">{slides.map(({model},i)=><button key={model?.id||0} aria-label={model?.name||'Giới thiệu cửa hàng'} aria-pressed={i===p} onClick={()=>move(i)}/>)}</div>
         <div className="arrows"><button className="rotation-toggle" aria-label={paused?'Bật tự chuyển banner':'Tạm dừng banner'} onClick={()=>{
           if(paused){setHovered(false);setFocused(false)}
           setPaused(!paused)
