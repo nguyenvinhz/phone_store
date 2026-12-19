@@ -199,7 +199,11 @@ function InfoDialog({close}){
     <b>Về bản chạy thử</b><p>Giá và tồn kho để minh họa. Không giao hàng thật. Vui lòng dùng thông tin giả. QR payOS có thể nhận tiền thật, không chuyển tiền khi dùng thử.</p>
   </div></Modal>
 }
-const path=()=>location.hash.slice(1)||'home'
+function path(){
+  const route=location.hash.slice(1)||'home'
+  if(route==='home'&&location.href!==location.origin+'/')history.replaceState(history.state,'','/')
+  return route
+}
 function App(){
   const [url,setUrl]=useState(path),[user,setUser]=useState(null),[catalog,setCatalog]=useState(null)
   const [query,setQuery]=useState(''),[auth,setAuth]=useState(false),[dialog,setDialog]=useState('')

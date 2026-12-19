@@ -191,6 +191,7 @@ async function run(){
   await shot('product')
   await click('Thêm vào giỏ')
   await click('MobiGo trang chủ')
+  await page.waitForURL(base)
   await click('Thêm Samsung Galaxy S25 Ultra vào giỏ')
   await link('Giỏ hàng')
   await click('Tăng số lượng')

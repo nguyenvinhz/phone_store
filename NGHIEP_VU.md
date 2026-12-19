@@ -8,7 +8,7 @@
 | Chọn tình trạng máy, xem giá dự kiến, kiểm tra máy và chốt giá thu. [Thu cũ đổi mới CellphoneS](https://cellphones.com.vn/thu-cu-doi-moi) | Chủ cửa hàng lưu riêng hai mức giá. Khách xác nhận mức chốt trước khi hai bên bàn giao và đối soát. |
 | Tra cứu và xử lý bảo hành theo IMEI hoặc số sê-ri. [Tra cứu bảo hành CellphoneS](https://cellphones.com.vn/kiem-tra-thoi-han-bao-hanh) | Khách mở hồ sơ từ sản phẩm đã nhận và tra cứu trong tài khoản. Chủ cửa hàng xác minh máy và ghi lại từng bước tiếp nhận, kiểm tra và trả máy. |
 
-MobiGo áp dụng điều kiện mua hàng, giữ máy và đặt cọc của cửa hàng. Địa chỉ chính thức là [mobigo.duckdns.org](https://mobigo.duckdns.org). Các tên đã công bố trước đây chuyển hướng về địa chỉ này.
+MobiGo áp dụng điều kiện mua hàng, giữ máy và đặt cọc của cửa hàng. Địa chỉ duy nhất của cửa hàng là [mobigo.duckdns.org](https://mobigo.duckdns.org). Các tên miền cũ đã ngừng phục vụ.
 
 ## Cửa hàng và phân quyền
 

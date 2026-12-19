@@ -6,7 +6,7 @@
 
 - Vào [AWS Projects](https://settings.aws.com/projects), chọn **MobiGo** trong tài khoản cá nhân, vùng Sydney `ap-southeast-2`. Stack CloudFormation tên `mobigo`. Kiểm tra đúng project trước khi thao tác.
 - EC2 ARM `t4g.micro` chạy Java 21, MySQL 8.4 và Caddy. Cổng 80 chuyển sang HTTPS, 443 xử lý web. Ứng dụng và MySQL lắng nghe trên loopback. Không mở SSH hoặc cổng dữ liệu từ Internet.
-- Bản ghi IPv4 của `mobigo.duckdns.org` trỏ trực tiếp đến Elastic IP. Khi IP thay đổi, cập nhật IPv4 trong Duck DNS. Caddy giữ chứng chỉ cho các tên cũ đã công bố để chuyển hướng HTTPS về tên trong `MOBIGO_PUBLIC_URL`.
+- Bản ghi IPv4 của `mobigo.duckdns.org` trỏ trực tiếp đến Elastic IP. Khi IP thay đổi, cập nhật IPv4 trong Duck DNS. Cửa hàng chỉ phục vụ tên miền của `MOBIGO_PUBLIC_URL`. Với các tên miền cũ còn chứng chỉ HTTPS, ứng dụng trả HTTP 410 và không chuyển hướng.
 - Ứng dụng và cơ sở dữ liệu dùng chung một máy. Dữ liệu MySQL nằm trên đĩa hệ thống mã hóa 12 GiB, chưa có sao lưu tự động. **Không xóa stack hoặc thay máy trước khi sao lưu và thử khôi phục**. Việc thay máy sẽ tạo dữ liệu mẫu mới. Dừng máy ngắt dịch vụ, IP tĩnh và đĩa vẫn có thể tiêu hao tín dụng.
 - Xem mức sử dụng tại [Billing](https://settings.aws.com/billing). Dự toán ban đầu khoảng 12–13 USD tín dụng/tháng cho máy chạy liên tục, IP và đĩa. Lưu lượng, CPU vượt hạn mức, lưu trữ bản phát hành và tài nguyên ở các project khác có thể làm tín dụng hết sớm.
 
@@ -62,8 +62,6 @@ Sau khi máy nhận bản mới, kiểm tra `/api/health` qua HTTPS. Đối chi�
 
 ### Địa chỉ Duck DNS trên EC2 Sydney
 
-Máy Sydney gọi [enable-domain.sh](enable-domain.sh) trong bộ đồng bộ bản phát hành dưới tên `/opt/mobigo/enable-domain`. Sau khi kiểm tra DNS trỏ đúng Elastic IP, script thêm địa chỉ ngắn vào Caddy. Khi nạp cấu hình lỗi, script phục hồi nội dung Caddyfile từ bản sao và trả lỗi.
+Máy mới dùng `mobigo.duckdns.org` cho Caddy và `MOBIGO_PUBLIC_URL` ngay từ lần cài đặt đầu. Trỏ Duck DNS về Elastic IP để Caddy cấp chứng chỉ. Biến GitHub `MOBIGO_URL` và URL đăng ký webhook của payOS cần cùng dùng tên miền này.
 
-1. Kiểm tra HTTPS trên đích Duck DNS. Để đổi URL callback của payOS, tạm dừng `mobigo-sync.timer` và đợi lượt đồng bộ đang chạy kết thúc. Chạy `/opt/mobigo/enable-domain --activate` với quyền quản trị. Script xác nhận HTTPS ở cả hai địa chỉ và kiểm tra mã bản phát hành hiện tại trước khi đổi `MOBIGO_PUBLIC_URL`.
-2. Khởi động lại `mobigo.service`, kiểm tra `payos` và `webhook` đều là `true` qua HTTPS ở tên mới rồi bật lại timer. Biến `MOBIGO_URL` trên GitHub dùng địa chỉ Duck DNS để kiểm tra các bản phát hành tiếp theo. Các địa chỉ cũ trả HTTP 308 và giữ nguyên đường dẫn cùng tham số.
-3. Để hoàn tác URL thanh toán, khôi phục `service.env.before-duckdns` thành `service.env`, khởi động lại dịch vụ và kiểm tra webhook trên URL vừa khôi phục. Nếu cần gỡ hẳn tên Duck DNS khỏi Caddy, vô hiệu lời gọi `enable-domain` trong bộ đồng bộ trước khi phục hồi nội dung từ `Caddyfile.before-duckdns` vào tệp Caddy đang gắn. Tải lại Caddy rồi kiểm tra HTTPS và cập nhật biến GitHub về địa chỉ cũ.
+Máy Sydney đã hoàn tất chuyển đổi từ các tên miền cũ. Kiểm tra trang chủ và API qua HTTPS với tên mới. Yêu cầu qua các tên cũ phải bị từ chối, kể cả yêu cầu tra cứu đơn hoặc gọi API. Bộ đồng bộ kiểm tra mã phát hành qua `http://127.0.0.1:8080/api/health` ngay trên EC2.

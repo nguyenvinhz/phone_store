@@ -8,6 +8,10 @@ mode=${1:-stage}
 domain=mobigo.duckdns.org
 nip=mobigo.10b26924.nip.io
 first=$(head -1 Caddyfile)
+if [[ "$first" = "$domain {" ]]; then
+  grep -Fxq "MOBIGO_PUBLIC_URL=https://$domain" service.env
+  exit 0
+fi
 first_host=${first%%[ ,]*}
 [[ "$first_host" =~ ^mobigo\.([0-9]+\.[0-9]+\.[0-9]+\.[0-9]+)\.sslip\.io$ ]] || exit 1
 old=${BASH_REMATCH[1]}

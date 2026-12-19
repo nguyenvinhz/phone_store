@@ -157,7 +157,7 @@ Resources:
           DB
             echo "SPRING_DATASOURCE_PASSWORD=$password" >service.env
             echo "MOBIGO_SEED_PASSWORD=$(openssl rand -hex 18)" >>service.env
-            echo 'MOBIGO_PUBLIC_URL=https://mobigo.${Address}.sslip.io' >>service.env
+            echo 'MOBIGO_PUBLIC_URL=https://mobigo.duckdns.org' >>service.env
           fi
           if ! test -f seeded; then
             mobigo-status 'Saving the initial password'
@@ -182,7 +182,7 @@ Resources:
             mobigo-status 'Starting HTTPS'
             pull caddy:2-alpine
             cat > Caddyfile <<'CADDY'
-          mobigo.${Address}.sslip.io {
+          mobigo.duckdns.org {
             encode gzip
             request_body {
               max_size 128KB
@@ -280,6 +280,6 @@ Outputs:
   Bucket:
     Value: !Ref Releases
   Site:
-    Value: !Sub 'https://mobigo.${Address}.sslip.io'
+    Value: 'https://mobigo.duckdns.org'
   Region:
     Value: !Ref AWS::Region

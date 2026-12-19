@@ -388,15 +388,33 @@ class CommerceTest {
         assertEquals(2,stock(first));
     }
     int stock(long id){return db.queryForObject("SELECT stock FROM offers WHERE id=?",Integer.class,id);}
-    @Test void retiredHostRedirectsToTheCanonicalShopAndPreservesThePath() throws Exception {
+    @Test void retiredHostsNeverServeTheShopOrRedirectToIt() throws Exception {
         var filter=new RequestFilter("https://mobigo.fixture.test");
-        var request=new MockHttpServletRequest("GET","/payos/return");
-        request.setServerName("former.fixture.test");
-        request.setQueryString("cancel=true&status=CANCELLED");
-        var response=new MockHttpServletResponse();
-        filter.doFilter(request,response,(req,res)->fail("Retired host served the application"));
-        assertEquals(308,response.getStatus());
-        assertEquals("https://mobigo.fixture.test/payos/return?cancel=true&status=CANCELLED",response.getHeader("Location"));
+        for(String host:List.of("mobigo.10b26924.nip.io","mobigo.16.178.105.36.sslip.io","127.0.0.1","other.test")) {
+            for(String path:List.of("/","/main.js","/payos/return","/api/health","/api/catalog","/api/payos/webhook")) {
+                String method=path.endsWith("/webhook")?"POST":"GET";
+                var request=new MockHttpServletRequest(method,path);
+                request.setServerName(host);
+                request.setRemoteAddr("192.0.2.5");
+                request.setQueryString("source=test");
+                var response=new MockHttpServletResponse();
+                filter.doFilter(request,response,(req,res)->fail("Retired host served the application"));
+                assertEquals(410,response.getStatus());
+                assertNull(response.getHeader("Location"));
+                assertEquals(0,response.getContentAsByteArray().length);
+            }
+        }
+    }
+    @Test void publicDomainAndPrivateReleaseProbeStillReachTheApplication() throws Exception {
+        var filter=new RequestFilter("https://mobigo.fixture.test");
+        for(String host:List.of("mobigo.fixture.test","127.0.0.1")) {
+            var request=new MockHttpServletRequest("GET",host.equals("127.0.0.1")?"/api/health":"/");
+            request.setServerName(host);
+            request.setRemoteAddr("127.0.0.1");
+            var response=new MockHttpServletResponse();
+            filter.doFilter(request,response,(req,res)->res.getWriter().write("ok"));
+            assertEquals("ok",response.getContentAsString());
+        }
     }
     Checkout.Request request(String coupon,Checkout.Item... lines){
         return new Checkout.Request(UUID.randomUUID(),"Khách thử","0900000000","Địa chỉ giao thử nghiệm","",coupon,true,List.of(lines));
