@@ -17,8 +17,10 @@ class TradeIns {
     private static final Set<String> CONDITIONS=Set.of("GOOD","WORN","DAMAGED");
     private static final String LIST="""
         SELECT t.id,t.device,t.storage,t.device_condition AS deviceCondition,m.name AS target,
-               t.note,t.status,t.amount,t.decision_note AS decisionNote,t.closing_note AS closingNote,t.created,t.updated
+               t.note,t.status,t.amount,t.decision_note AS decisionNote,t.closing_note AS closingNote,t.created,t.updated,
+               q.amount AS finalAmount,q.note AS inspectionNote
         FROM trade_ins t LEFT JOIN models m ON m.id=t.target_model
+        LEFT JOIN trade_in_final_quotes q ON q.trade_id=t.id
         """;
     private final JdbcTemplate db;
     private final Accounts accounts;
@@ -35,7 +37,7 @@ class TradeIns {
         var user=accounts.current(session);
         if(manage) {
             allow(user.admin());
-            return db.queryForList(LIST+" ORDER BY (t.status IN ('SUBMITTED','INSPECTION_REQUESTED')) DESC,t.id DESC LIMIT 100");
+            return db.queryForList(LIST+" ORDER BY (t.status IN ('SUBMITTED','INSPECTION_REQUESTED','FINAL_ACCEPTED')) DESC,t.id DESC LIMIT 100");
         }
         return db.queryForList(LIST+" WHERE t.buyer=? ORDER BY t.id DESC LIMIT 100",user.id());
     }
@@ -72,19 +74,27 @@ class TradeIns {
     }
 
     @PostMapping("/{id}/decision")
+    @Transactional
     void decide(@PathVariable long id,@RequestBody Decision decision,HttpSession session) {
         allow(accounts.current(session).admin());
         String next=clean(decision.status,2,25,"Trạng thái");
         boolean quote=next.equals("QUOTED");
+        boolean inspected=next.equals("FINAL_QUOTED");
         boolean close=next.equals("CLOSED");
-        check(quote||close||next.equals("REJECTED"),"Thao tác không hợp lệ.");
+        check(quote||inspected||close||next.equals("REJECTED"),"Thao tác không hợp lệ.");
         Long amount=decision.amount;
-        check(quote?amount!=null&&amount>0&&amount<=500000000:amount==null,"Giá dự kiến chưa hợp lệ.");
+        check(quote||inspected?amount!=null&&amount>0&&amount<=500000000:amount==null,"Giá thu chưa hợp lệ.");
         String note=clean(singleLine(decision.note),quote?0:3,300,"Nội dung phản hồi");
+        if(inspected) {
+            if(db.update("UPDATE trade_ins SET status=? WHERE id=? AND status='INSPECTION_REQUESTED'",next,id)!=1)changed();
+            db.update("INSERT INTO trade_in_final_quotes(trade_id,amount,note) VALUES(?,?,?)",id,amount,note);
+            return;
+        }
         if(db.update("""
             UPDATE trade_ins SET status=?,amount=COALESCE(?,amount),decision_note=COALESCE(?,decision_note),closing_note=?
-            WHERE id=? AND status=?
-            """,next,amount,close?null:note,close?note:null,id,close?"INSPECTION_REQUESTED":"SUBMITTED")==0) changed();
+            WHERE id=? AND ((? AND status IN ('INSPECTION_REQUESTED','FINAL_ACCEPTED')) OR
+                (NOT ? AND status='SUBMITTED'))
+            """,next,amount,close?null:note,close?note:null,id,close,close)!=1)changed();
     }
 
     @PostMapping("/{id}/choice")
@@ -92,12 +102,14 @@ class TradeIns {
         var buyer=accounts.current(session);
         allow(!buyer.admin());
         String next=clean(choice.status,2,25,"Trạng thái");
-        boolean proceed=next.equals("INSPECTION_REQUESTED");
-        check(proceed||next.equals("WITHDRAWN"),"Thao tác không hợp lệ.");
-        if(db.update("""
-            UPDATE trade_ins SET status=? WHERE id=? AND buyer=? AND
-                (status='QUOTED' OR (? AND status IN ('SUBMITTED','INSPECTION_REQUESTED')))
-            """,next,id,buyer.id(),!proceed)==0) changed();
+        String from=switch(next) {
+            case "INSPECTION_REQUESTED" -> "'QUOTED'";
+            case "FINAL_ACCEPTED" -> "'FINAL_QUOTED'";
+            case "WITHDRAWN" -> "'SUBMITTED','QUOTED','INSPECTION_REQUESTED','FINAL_QUOTED'";
+            default -> throw new Problem(400,"Thao tác không hợp lệ.");
+        };
+        if(db.update("UPDATE trade_ins SET status=? WHERE id=? AND buyer=? AND status IN ("+from+")",
+            next,id,buyer.id())!=1)changed();
     }
 
     private static void changed() {

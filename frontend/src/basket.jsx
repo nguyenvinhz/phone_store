@@ -57,10 +57,13 @@ export function Checkout({direct}){
   const lines=useLines(direct)
   const [saved,,addressError]=useQuery("address")
   const [options]=useQuery("health")
+  const [locations,reloadLocations]=useQuery('pickup-locations')
   const [online,setOnline]=useState(false)
   const product=lines[0]?.offer
   const back=direct?(product?'phone/'+product.model+'/'+direct.id:'home'):'cart'
   const [coupon,apply]=useState(''),[code,type]=useState(''),[express,toggle]=useState(false)
+  const [pickupMode,choosePickupMode]=useState(false),[pickupId,selectPickup]=useState('')
+  const pickup=pickupMode?locations?.find(location=>location.id===Number(pickupId)):null
   const [quote,setQuote]=useState(null),[error,fail]=useState(''),[busy,setBusy]=useState(false)
   const [refreshable,setRefreshable]=useState(false),[requoting,setRequoting]=useState(false),[quoteVersion,nextQuote]=useState(0)
   const pendingKey='mg-pending-'+user.id
@@ -88,20 +91,24 @@ export function Checkout({direct}){
     return ()=>{active=false}
   },[pending,retry])
   const items=lines.map(l=>({offer:l.id,qty:l.qty,price:l.offer?.price||0}))
-  const request={items,coupon,express}
+  const request={items,coupon,express:!pickupMode&&express,...(pickup&&{pickupLocation:pickup.id,pickupVersion:pickup.version})}
   const fingerprint=JSON.stringify(request)
   useEffect(()=>{
-    if(!items.length||pending)return
+    if(!items.length||pending||pickupMode&&!pickup){
+      setQuote(null);fail('');setRefreshable(false)
+      return
+    }
     let active=true
     fail('');setQuote(null);setRefreshable(false)
     api('quote',request).then(result=>{if(active)setQuote({result,fingerprint,quoteVersion})}).catch(e=>{
       if(active){fail(e.message);setRefreshable(!e.status||e.status>=500||e.status===409)}
     })
     return ()=>{active=false}
-  },[fingerprint,pending,quoteVersion])
-  const parcels=quote?.fingerprint===fingerprint&&quote.quoteVersion===quoteVersion?quote.result:null
+  },[fingerprint,pending,quoteVersion,pickupMode,pickup?.id])
+  const parcels=(!pickupMode||pickup)&&quote?.fingerprint===fingerprint&&quote.quoteVersion===quoteVersion?quote.result:null
   async function refreshQuote(){
     setRequoting(true)
+    if(pickupMode)reloadLocations()
     if(await refresh())nextQuote(n=>n+1)
     setRequoting(false)
   }
@@ -155,15 +162,29 @@ export function Checkout({direct}){
     <form className="split" onSubmit={place}>
       <div className="stack">
         <div className="stack box"><h2>Thông tin nhận hàng</h2>
-          {saved||addressError?<DeliveryFields user={user} saved={saved}/>:<Busy/>}
+          {saved||addressError?<DeliveryFields user={user} saved={saved} pickup={pickupMode}/>:<Busy/>}
           <Field name="note" label="Ghi chú (tùy chọn)" required={false} maxLength="300"/>
         </div>
-        <div className="stack box"><h2 className="row"><Truck/>Vận chuyển</h2>
-          <label className="row"><input type="radio" name="shipping" value="standard" checked={!express} disabled={busy} onChange={()=>toggle(false)}/>Tiêu chuẩn · 3–5 ngày · Miễn phí</label>
-          <label className="row"><input type="radio" name="shipping" value="express" checked={express} disabled={busy} onChange={()=>toggle(true)}/>Giao nhanh · 1–2 ngày · 50.000₫ cho cả đơn</label>
+        <div className="stack box"><h2 className="row">{pickupMode?<Store/>:<Truck/>}Cách nhận hàng</h2>
+          {(locations?.length>0||pickupMode)&&<div className="choices" role="group" aria-label="Cách nhận hàng">
+            <label className="row"><input type="radio" name="fulfillment" checked={!pickupMode} disabled={busy} onChange={()=>choosePickupMode(false)}/>Giao tận nơi</label>
+            <label className="row"><input type="radio" name="fulfillment" checked={pickupMode} disabled={busy} onChange={()=>choosePickupMode(true)}/>Nhận tại cửa hàng</label>
+          </div>}
+          {pickupMode?<><label className="field">Điểm nhận hàng
+            <select value={pickup?.id||''} required disabled={busy} onChange={e=>selectPickup(e.target.value)}>
+              <option value="">Chọn điểm nhận</option>
+              {locations?.map(location=><option value={location.id} key={location.id}>{location.name} · {location.address}</option>)}
+            </select></label>
+            {pickup&&<div className="stack hint"><b>{pickup.address}</b><span>{pickup.hours}</span>
+              <span>Đến nhận sau khi đơn chuyển sang “Sẵn sàng nhận tại cửa hàng”.</span></div>}
+            {!locations?.length&&<p className="hint">Hiện chưa có điểm nhận mở. Bạn có thể chọn giao tận nơi.</p>}
+          </>:<>
+            <label className="row"><input type="radio" name="shipping" value="standard" checked={!express} disabled={busy} onChange={()=>toggle(false)}/>Tiêu chuẩn · 3–5 ngày · Miễn phí</label>
+            <label className="row"><input type="radio" name="shipping" value="express" checked={express} disabled={busy} onChange={()=>toggle(true)}/>Giao nhanh · 1–2 ngày · 50.000₫ cho cả đơn</label>
+          </>}
         </div>
         <div className="stack box"><h2 className="row"><Banknote/>Phương thức thanh toán</h2>
-          <label className="row"><input type="radio" name="payment" value="cod" checked={!online} disabled={busy} onChange={()=>setOnline(false)}/>Thanh toán khi nhận hàng (COD)</label>
+          <label className="row"><input type="radio" name="payment" value="cod" checked={!online} disabled={busy} onChange={()=>setOnline(false)}/>{pickupMode?'Thanh toán tại cửa hàng':'Thanh toán khi nhận hàng (COD)'}</label>
           {options?.payos&&<label className="row"><input type="radio" name="payment" value="payos" checked={online} disabled={busy} onChange={()=>setOnline(true)}/>Chuyển khoản bằng mã QR qua payOS</label>}
           {online?<p className="hint">Thanh toán một lần cho cả đơn. Giữ hàng 15 phút. Đây là bản thử nghiệm dùng tài khoản nhận tiền thật. Không chuyển tiền khi dùng thử.</p>:
           <p>Trả tiền cho toàn bộ đơn khi nhận hàng. Kiểm tra tên máy, màu và dung lượng trước khi xác nhận.</p>}
@@ -174,11 +195,11 @@ export function Checkout({direct}){
           onKeyDown={e=>{if(e.key==='Enter'){e.preventDefault();apply(code.trim())}}}/>
           <button type="button" className="outline" disabled={busy||!code.trim()} onClick={()=>apply(coupon?'':code.trim())}>{coupon?'Gỡ mã':'Áp dụng'}</button></div>
         {!coupon&&<button type="button" className="link" disabled={busy} onClick={()=>{apply('MOBI200');type('MOBI200')}}>Dùng MOBI200 · Giảm 200.000₫ từ 10 triệu</button>}
-        {!error&&!parcels&&<Busy/>}
+        {!error&&!parcels&&(!pickupMode||pickup)&&<Busy/>}
         {parcels?.map(p=><div className="parcel" key="order">
           <h3>MobiGo</h3>
           {p.lines.map(l=><p key={l.id}>{l.qty} × {l.label} · {money(l.price)}</p>)}
-          <div className="row between"><span>Phí giao</span>{money(p.shipping)}</div>
+          <div className="row between"><span>{pickupMode?'Nhận tại cửa hàng':'Phí giao'}</span>{money(p.shipping)}</div>
           {p.discount>0&&<div className="row between accent"><span>Giảm giá</span>−{money(p.discount)}</div>}
           <div className="row between"><b>{online?'Giá trị đơn':'Trả khi nhận'}</b><b>{money(p.total)}</b></div></div>)}
         {parcels&&<div className="row between"><b>Tổng cộng</b><strong>{money(sum(parcels,p=>p.total))}</strong></div>}

@@ -6,6 +6,7 @@ import {Home,Product,Favorites,Compare} from './catalog'
 import {Cart,Checkout,Success} from './basket'
 import {Orders,Management} from './work'
 import {TradeIn,TradeDesk} from './trade-in'
+import {PickupDesk,WarrantyDesk} from './retail'
 import {Advisor} from './advisor'
 import './style.css'
 import './storefront.css'
@@ -79,9 +80,11 @@ function Header(){
         <b>{user.name}</b><small>{user.email}</small>
         <a href="#profile"><UserRound/>Tài khoản của tôi</a>
         <a href="#orders"><Package/>Đơn mua của tôi</a>
+        <a href={user.role==='ADMIN'?'#warranty-desk':'#warranty'}><ShieldCheck/>{user.role==='ADMIN'?'Quản lý bảo hành':'Hồ sơ bảo hành'}</a>
         <a href={user.role==='ADMIN'?'#trade-desk':'#trade-in'}><Repeat2/>{user.role==='ADMIN'?'Quản lý thu cũ':'Thu cũ đổi mới'}</a>
         {user.role==='ADMIN'&&<>
           <a href="#management"><Shop/>Quản lý cửa hàng</a>
+          <a href="#pickup-desk"><Shop/>Điểm nhận hàng</a>
           <a href="#sales"><Package/>Đơn bán</a></>}
         <button onClick={logout}><LogOut/>Đăng xuất</button>
       </div>}
@@ -149,8 +152,8 @@ function Profile(){
 function InfoDialog({close}){
   return <Modal title="Hướng dẫn mua hàng" close={close}><div className="stack">
     <b>Đặt hàng và thanh toán</b><p>MobiGo bán và giao trực tiếp. Mỗi lần đặt tạo một đơn. Bạn có thể trả tiền khi nhận hàng hoặc quét mã QR qua payOS.</p>
-    <b>Vận chuyển</b><p>Tiêu chuẩn miễn phí, dự kiến 3–5 ngày. Giao nhanh 50.000₫ cho cả đơn, dự kiến 1–2 ngày.</p>
-    <b>Hủy đơn, đổi trả và bảo hành</b><p>Bạn có thể hủy đơn COD trước khi MobiGo xác nhận. Với payOS, hủy tại trang thanh toán trước khi chuyển tiền. Đơn đã trả tiền cần liên hệ MobiGo để đối soát. Trong 7 ngày sau khi nhận, vào Đơn hàng để yêu cầu trả hàng.</p>
+    <b>Vận chuyển</b><p>Tiêu chuẩn miễn phí, dự kiến 3–5 ngày. Giao nhanh 50.000₫ cho cả đơn, dự kiến 1–2 ngày. Khi có điểm nhận, bạn có thể đặt nhận tại cửa hàng và đến sau khi đơn sẵn sàng.</p>
+    <b>Hủy đơn, đổi trả và bảo hành</b><p>Bạn có thể hủy đơn COD trước khi MobiGo xác nhận hoặc khi đơn nhận tại cửa hàng đã sẵn sàng. Với payOS, hủy tại trang thanh toán trước khi chuyển tiền. Đơn đã trả tiền cần liên hệ MobiGo để đối soát. Trong 7 ngày sau khi nhận, vào Đơn hàng để yêu cầu trả hàng. Tại đây bạn cũng có thể gửi yêu cầu bảo hành theo từng máy.</p>
     <b>Về bản chạy thử</b><p>Giá và tồn kho để minh họa. Không giao hàng thật. Vui lòng dùng thông tin giả. QR payOS có thể nhận tiền thật, không chuyển tiền khi dùng thử.</p>
   </div></Modal>
 }
@@ -238,7 +241,7 @@ function App(){
   }
   if(error)return <Empty title={error} action={()=>location.reload()} label="Thử lại"/>
   if(!catalog)return <Busy/>
-  const required=!user&&['profile','checkout','buy','orders','management','sales','success','trade-desk'].includes(route)
+  const required=!user&&['profile','checkout','buy','orders','management','sales','success','trade-desk','warranty','warranty-desk','pickup-desk'].includes(route)
   const staff=user?.role==='ADMIN'
   let content
   switch(route){
@@ -256,6 +259,9 @@ function App(){
     case 'management':content=staff&&<Management/>;break
     case 'trade-in':content=<TradeIn key={url} targetId={+id}/>;break
     case 'trade-desk':content=staff&&<TradeDesk/>;break
+    case 'pickup-desk':content=staff&&<PickupDesk/>;break
+    case 'warranty':content=<WarrantyDesk key="warranty"/>;break
+    case 'warranty-desk':content=staff&&<WarrantyDesk key="warranty-desk" manage/>;break
   }
   return <Store.Provider value={{user,cart,changeCart,add,likes,toggleLike,compare,toggleCompare,models,query,search,notify,
     logout,setAuth,signIn,home,route,refresh,setDialog,recent}}>

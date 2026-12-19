@@ -101,13 +101,13 @@ export function Price({offer:o}){
 export function Field({label,...props}){
   return <label className="field">{label}<input required {...props}/></label>
 }
-export function DeliveryFields({saved,user}){
+export function DeliveryFields({saved,user,pickup=false}){
   return <>
     <div className="formgrid">
       <Field name="recipient" label="Họ và tên" defaultValue={saved?.recipient||user.name} autoComplete="name" minLength="2" maxLength="80"/>
       <Field name="phone" label="Số điện thoại" defaultValue={saved?.phone} type="tel" autoComplete="tel" pattern="0[35789][0-9]{8}" title="Số di động Việt Nam có 10 chữ số" placeholder="09xxxxxxxx"/>
     </div>
-    <Field name="address" label="Địa chỉ giao hàng" defaultValue={saved?.address} autoComplete="street-address" minLength="12" maxLength="250" placeholder="Số nhà, đường, phường/xã, tỉnh/thành phố"/>
+    <div hidden={pickup}><Field name="address" label="Địa chỉ giao hàng" defaultValue={saved?.address} autoComplete="street-address" minLength="12" maxLength="250" required={!pickup} disabled={pickup} placeholder="Số nhà, đường, phường/xã, tỉnh/thành phố"/></div>
   </>
 }
 export function Fail({message}){return message?<p className="fail" role="alert">{message}</p>:null}

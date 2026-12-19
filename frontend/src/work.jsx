@@ -1,11 +1,19 @@
 import {useState,useEffect} from 'react'
-import {Store,Package,Plus,RefreshCw,Pencil,Star,ShoppingCart} from 'lucide-react'
+import {Store,Package,Plus,RefreshCw,Pencil,Star,ShoppingCart,ShieldCheck} from 'lucide-react'
 import {useStore,money,size,go,api,Phone,Modal,Empty,Heading,Fail,Busy,Field,formData,useQuery,normalize,sum} from './ui'
+import {WarrantyRequest} from './retail'
 
-const names={AWAITING_PAYMENT:'Chờ thanh toán',NEW:'Chờ xác nhận',CONFIRMED:'Đã xác nhận',SHIPPING:'Đang giao',DELIVERED:'Đã giao',CANCELLED:'Đã hủy',UNDELIVERED:'Giao thất bại',RETURN_REQUESTED:'Yêu cầu trả hàng',REFUNDED:'Đã hoàn tiền',REJECTED:'Từ chối trả hàng'}
-const actionTitle=(s,online)=>online&&s==='DELIVERED'?'Đã giao hàng':actions[s]
-const actions={CONFIRMED:'Xác nhận đơn',SHIPPING:'Bắt đầu giao',DELIVERED:'Đã giao và thu COD',CANCELLED:'Hủy đơn',UNDELIVERED:'Đã nhận lại hàng giao thất bại',RETURN_REQUESTED:'Yêu cầu trả hàng',REFUNDED:'Đã nhận hàng và hoàn tiền',REJECTED:'Từ chối trả hàng'}
+const names={AWAITING_PAYMENT:'Chờ thanh toán',NEW:'Chờ xác nhận',CONFIRMED:'Đã xác nhận',SHIPPING:'Đang giao',READY_FOR_PICKUP:'Sẵn sàng nhận tại cửa hàng',DELIVERED:'Đã giao',CANCELLED:'Đã hủy',UNDELIVERED:'Giao thất bại',RETURN_REQUESTED:'Yêu cầu trả hàng',REFUNDED:'Đã hoàn tiền',REJECTED:'Từ chối trả hàng'}
+const pickupNames={DELIVERED:'Đã nhận tại cửa hàng',UNDELIVERED:'Khách không đến nhận'}
+const stateTitle=(status,pickup)=>pickup&&pickupNames[status]||names[status]
+function actionTitle(status,online,pickup){
+  if(status==='DELIVERED')return pickup?(online?'Xác nhận đã bàn giao máy':'Đã bàn giao và thu tiền'):online?'Đã giao hàng':actions.DELIVERED
+  if(status==='UNDELIVERED'&&pickup)return 'Kết thúc giữ hàng do khách không đến'
+  return actions[status]
+}
+const actions={CONFIRMED:'Xác nhận đơn',SHIPPING:'Bắt đầu giao',READY_FOR_PICKUP:'Báo sẵn sàng nhận',DELIVERED:'Đã giao và thu COD',CANCELLED:'Hủy đơn',UNDELIVERED:'Đã nhận lại hàng giao thất bại',RETURN_REQUESTED:'Yêu cầu trả hàng',REFUNDED:'Đã nhận hàng và hoàn tiền',REJECTED:'Từ chối trả hàng'}
 const next={NEW:['CONFIRMED','CANCELLED'],CONFIRMED:['SHIPPING','CANCELLED'],SHIPPING:['DELIVERED','UNDELIVERED'],RETURN_REQUESTED:['REFUNDED','REJECTED']}
+const pickupNext={CONFIRMED:['READY_FOR_PICKUP','CANCELLED'],READY_FOR_PICKUP:['DELIVERED','UNDELIVERED','CANCELLED']}
 const date=time=>new Date(time).toLocaleString('vi-VN')
 function OrderDialog({data,close,done}){
   const {code,status,item,refundDue,total}=data
@@ -21,17 +29,17 @@ function OrderDialog({data,close,done}){
       done()
     }catch(e){fail(e.message)}finally{setBusy(false)}
   }
-  return <Modal title={item?'Đánh giá sản phẩm':actionTitle(status,data.online)} close={close}>
+  return <Modal title={item?'Đánh giá sản phẩm':actionTitle(status,data.online,data.pickup)} close={close}>
     <form className="stack" onSubmit={submit}>
       <b>{item?.label||code}</b>
       {item?<><label className="field">Số sao<select name="rating">{[5,4,3,2,1].map(x=><option value={x} key={x}>{x} sao</option>)}</select></label>
         <Field label="Nhận xét" name="body" minLength="3" maxLength="500"/></>:
         refundDue&&status==='REFUNDED'?<>
-          <p>Chỉ ghi nhận sau khi đã hoàn {money(total)} cho riêng đơn này bên ngoài MobiGo. Thao tác không chuyển tiền. Hàng đã được nhập kho khi giao thất bại.</p>
+          <p>Chỉ ghi nhận sau khi đã hoàn {money(total)} cho riêng đơn này bên ngoài MobiGo. Thao tác không chuyển tiền. Hàng đã được trả về tồn kho.</p>
           <Field label="Mã đối soát nội bộ" name="reason" minLength="3" maxLength="64" pattern="[a-zA-Z0-9][a-zA-Z0-9_.\/\-]{2,63}"/>
           <small>Mã sẽ hiện trong lịch sử đơn. Không nhập thông tin ngân hàng hoặc thông tin cá nhân.</small>
         </>:reason?<><p>{status==='REFUNDED'?'Chỉ xác nhận sau khi đã hoàn tiền ngoài hệ thống. Máy trả về cần kiểm tra trước khi nhập lại kho.':'Thao tác áp dụng cho toàn bộ đơn hàng.'}</p>
-          <Field label={status==='REFUNDED'?'Mã đối soát hoàn tiền':'Lý do'} name="reason" minLength="3" maxLength="300"/></>:<p>Bạn xác nhận chuyển đơn hàng sang trạng thái “{names[status]}”?</p>}
+          <Field label={status==='REFUNDED'?'Mã đối soát hoàn tiền':'Lý do'} name="reason" minLength="3" maxLength="300"/></>:<p>Bạn xác nhận chuyển đơn hàng sang trạng thái “{stateTitle(status,data.pickup)}”?</p>}
       <Fail message={error}/><button className="primary" disabled={busy}>Xác nhận</button>
     </form></Modal>
 }
@@ -78,6 +86,7 @@ export function Orders({sales=false}){
   if(!orders)return <Busy/>
   const visible=orders.filter(o=>(!filter||filter===o.status||(filter==='REFUND_DUE'&&o.refundDue))&&normalize(o.code+o.phone+o.recipient+o.items.map(i=>i.label)).includes(normalize(query)))
   return <><Heading title={sales?'Đơn bán':'Đơn hàng của tôi'} back={sales?'management':'home'}>
+    {!sales&&<a className="outline" href="#warranty"><ShieldCheck size={18}/>Hồ sơ bảo hành</a>}
     <button className="icon" aria-label="Tải lại" onClick={reload}><RefreshCw/></button></Heading>
     <div className="stack">
       {sales&&<div className="box row between"><b>{orders.length} đơn</b><span>COD đã thu sau hoàn tiền <b>{money(sum(orders.filter(o=>o.payment==='COD'&&['DELIVERED','REJECTED','RETURN_REQUESTED'].includes(o.status)),o=>o.total))}</b></span></div>}
@@ -89,36 +98,45 @@ export function Orders({sales=false}){
       </div>
       {!visible.length&&<Empty title="Chưa có đơn phù hợp"/>}
       {visible.map(o=>{
-        let steps=sales?next[o.status]||[]:o.status==='NEW'?['CANCELLED']:o.status==='DELIVERED'&&+o.returnable?['RETURN_REQUESTED']:[]
+        const pickup=!!o.pickupName
+        const canCancel=o.status==='NEW'||pickup&&o.status==='READY_FOR_PICKUP'
+        let steps=sales?(pickup&&pickupNext[o.status]||next[o.status]||[]):canCancel?['CANCELLED']:o.status==='DELIVERED'&&+o.returnable?['RETURN_REQUESTED']:[]
         const online=o.payment!=='COD'
         if(sales&&o.canProcess===false)steps=[]
         if(sales&&o.canRecordRefund)steps=['REFUNDED']
         if(online)steps=steps.filter(s=>s!=='CANCELLED')
-        const method=!online?'COD':o.status==='REFUNDED'?'payOS · Đã hoàn tiền':o.payment==='PAID'?'payOS · Đã thanh toán':o.payment==='PENDING'?'payOS · Chưa thanh toán':'payOS · Đã hủy'
+        const method=!online?(pickup?'Thanh toán tại cửa hàng':'COD'):o.status==='REFUNDED'?'payOS · Đã hoàn tiền':o.payment==='PAID'?'payOS · Đã thanh toán':o.payment==='PENDING'?'payOS · Chưa thanh toán':'payOS · Đã hủy'
         return <article className="box stack order" key={o.code}>
-          <div className="row between"><h3 className="row"><Store/>{o.code}</h3><span className="badge">{names[o.status]}</span></div>
+          <div className="row between wraprow"><h3 className="row"><Store/>{o.code}</h3><span className="badge">{stateTitle(o.status,pickup)}</span></div>
           <small>{date(o.created)}</small>
-          {o.refundDue&&<p className="hint">Đã nhận lại hàng. Quản trị viên cần đối soát khoản hoàn {money(o.total)} cho đơn này. Không chuyển tiền thêm.</p>}
+          {pickup&&<div className="hint stack"><b>Nhận tại {o.pickupName}</b><span>{o.address} · {o.pickupHours}</span>
+            {!sales&&o.status==='READY_FOR_PICKUP'&&<span>Mang theo mã đơn và số điện thoại đã dùng để đặt hàng.</span>}</div>}
+          {o.refundDue&&<p className="hint">Hàng đã được trả về tồn kho. Quản trị viên cần đối soát khoản hoàn {money(o.total)} cho đơn này.</p>}
           {o.items.map(l=><div className="cartline" key={l.offer}><Phone image={l.image}/><div className="lineinfo">
             <b>{l.label}</b><small>{l.qty} × {money(l.price)}</small></div>
-            {!sales&&+o.received===1&&
-              (l.rating?<span>{l.rating} ★</span>:<button className="outline" onClick={()=>open({code:o.code,item:l})}><Star size={15}/>Đánh giá</button>)}
+            {!sales&&+o.received===1&&<div className="row wraprow">
+              {l.rating?<span>{l.rating} ★</span>:<button className="outline" onClick={()=>open({code:o.code,item:l})}><Star size={15}/>Đánh giá</button>}
+              {['DELIVERED','REJECTED'].includes(o.status)&&<button className="outline"
+                onClick={()=>open({code:o.code,item:l,warranty:true})}><ShieldCheck size={15}/>Yêu cầu bảo hành</button>}
+            </div>}
           </div>)}
           <details><summary>Chi tiết và lịch sử đơn</summary>
-            <p>{o.recipient} · {o.phone} · {o.address}</p>
+            <p>{o.recipient} · {o.phone}{!pickup&&' · '+o.address}</p>
             {o.note&&<p>Ghi chú · {o.note}</p>}
-            <p>{o.shipping?'Giao nhanh':'Tiêu chuẩn'} · {money(o.shipping)} &nbsp; Giảm giá · {money(o.discount)}</p>
-            {o.events.map((ev,i)=><p key={i}>{date(ev.created)} · <b>{names[ev.status]}</b> {ev.reason}</p>)}
+            <p>{pickup?'Nhận tại cửa hàng':o.shipping?'Giao nhanh':'Tiêu chuẩn'} · {money(o.shipping)} &nbsp; Giảm giá · {money(o.discount)}</p>
+            {o.events.map((ev,i)=><p key={i}>{date(ev.created)} · <b>{stateTitle(ev.status,pickup)}</b> {ev.reason}</p>)}
           </details>
           <div className="row between wraprow"><div>{method} <strong>{money(o.total)}</strong></div><div className="row wraprow">
             {!sales&&o.payment==='PENDING'&&<button className="primary" disabled={paying} onClick={()=>resume(o.code)}>Mở payOS · {money(o.paymentTotal)}</button>}
             {!sales&&['DELIVERED','CANCELLED','UNDELIVERED','REFUNDED','REJECTED'].includes(o.status)&&<button className="outline" disabled={reordering} onClick={()=>buyAgain(o)}><ShoppingCart size={16}/>Mua lại</button>}
-            {steps.map((s,i)=><button key={s} className={i||!sales?'outline':'primary'} onClick={()=>open({status:s,code:o.code,online,refundDue:o.refundDue,total:o.total})}>{actionTitle(s,online)}</button>)}</div>
+            {steps.map((s,i)=><button key={s} className={i||!sales?'outline':'primary'} onClick={()=>open({status:s,code:o.code,online,pickup,refundDue:o.refundDue,total:o.total})}>{actionTitle(s,online,pickup)}</button>)}</div>
           </div>
         </article>
       })}
     </div>
-    {modal&&<OrderDialog data={modal} close={()=>open(null)} done={()=>{open(null);reload();refresh();notify('Đã cập nhật đơn hàng')}}/>}
+    {modal?.warranty&&<WarrantyRequest code={modal.code} item={modal.item} close={()=>open(null)}
+      done={()=>{open(null);go('warranty');notify('Đã gửi yêu cầu bảo hành')}}/>}
+    {modal&&!modal.warranty&&<OrderDialog data={modal} close={()=>open(null)} done={()=>{open(null);reload();refresh();notify('Đã cập nhật đơn hàng')}}/>}
   </>
 }
 function Edit({data,models,close,done}){
@@ -175,7 +193,12 @@ export function Management(){
   const out=offers.filter(o=>status(o)==='out').length,low=offers.filter(o=>status(o)==='low').length
   const matchingOffers=offers.filter(o=>(stockFilter==='all'||status(o)===stockFilter)&&normalize(o.name+o.color+size(o.storage)).includes(normalize(query)))
   const matchingModels=models.filter(m=>normalize(m.name+' '+m.brand).includes(normalize(query)))
-  return <><Heading title="Quản lý cửa hàng"><div className="row wraprow"><a className="outline" href="#trade-desk">Thu cũ</a><a className="primary" href="#sales"><Package size={18}/>Đơn bán</a></div></Heading>
+  return <><Heading title="Quản lý cửa hàng"/><div className="row wraprow retail-admin-links">
+    <a className="primary" href="#sales"><Package size={18}/>Đơn bán</a>
+    <a className="outline" href="#pickup-desk"><Store size={18}/>Điểm nhận hàng</a>
+    <a className="outline" href="#warranty-desk"><ShieldCheck size={18}/>Bảo hành</a>
+    <a className="outline" href="#trade-desk">Thu cũ</a>
+  </div>
     <div className="stack box">
       <div className="row wraprow between"><div className="choices">
         {['Kho hàng','Mẫu máy'].map(t=><button className={'choice '+(tab===t?'selected':'')} key={t} aria-pressed={tab===t} onClick={()=>{setTab(t);search('')}}>{t}</button>)}</div>

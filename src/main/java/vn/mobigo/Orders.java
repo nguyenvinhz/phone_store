@@ -12,7 +12,12 @@ import static vn.mobigo.Problem.*;
 class Orders {
     private final JdbcTemplate db;
     private final Accounts accounts;
-    Orders(JdbcTemplate db, Accounts accounts) {this.db=db; this.accounts=accounts;}
+    private final Warranties warranties;
+    Orders(JdbcTemplate db, Accounts accounts,Warranties warranties) {
+        this.db=db;
+        this.accounts=accounts;
+        this.warranties=warranties;
+    }
 
     @GetMapping
     @Transactional(readOnly=true)
@@ -23,9 +28,11 @@ class Orders {
             SELECT t.code,t.recipient,t.phone,t.address,t.note,t.subtotal,t.shipping,t.discount,
                 t.subtotal+t.shipping-t.discount AS total,t.status,t.created,
                 IFNULL(t.delivered>=NOW()-INTERVAL 7 DAY,0) AS returnable,t.delivered IS NOT NULL AS received,
-                COALESCE(p.state,'COD') AS payment,IF(?,NULL,p.amount) AS paymentTotal,t.buyer AS buyerId
+                COALESCE(p.state,'COD') AS payment,IF(?,NULL,p.amount) AS paymentTotal,t.buyer AS buyerId,
+                k.location_name AS pickupName,k.hours AS pickupHours
             FROM orders t
             LEFT JOIN payos_payments p ON p.buyer=t.buyer AND p.token=t.token
+            LEFT JOIN order_pickups k ON k.code=t.code
             WHERE (? OR t.buyer=?) ORDER BY t.created DESC,t.code
             """,sales,sales,user.id());
         if(rows.isEmpty()) return rows;
@@ -61,14 +68,15 @@ class Orders {
         "SHIPPING",Set.of("DELIVERED","UNDELIVERED"),
         "RETURN_REQUESTED",Set.of("REFUNDED","REJECTED"));
     record Change(String status,String reason) {}
-    record State(long buyer,String status,boolean withinWeek) {}
+    record State(long buyer,String status,boolean withinWeek,boolean pickup) {}
     @PostMapping("/{code}")
     @Transactional
     void transition(@PathVariable String code,@RequestBody Change c,HttpSession session) {
         var u=accounts.current(session);
         var t=db.queryForObject("""
-            SELECT buyer,status,delivered>=NOW()-INTERVAL 7 DAY FROM orders WHERE code=? FOR UPDATE
-            """,(rs,i)->new State(rs.getLong(1),rs.getString(2),rs.getBoolean(3)),code);
+            SELECT o.buyer,o.status,o.delivered>=NOW()-INTERVAL 7 DAY,k.code IS NOT NULL
+            FROM orders o LEFT JOIN order_pickups k ON k.code=o.code WHERE o.code=? FOR UPDATE
+            """,(rs,i)->new State(rs.getLong(1),rs.getString(2),rs.getBoolean(3),rs.getBoolean(4)),code);
         boolean buyer=t.buyer==u.id(), staff=u.admin();
         allow(buyer||staff);
         String next=clean(c.status,2,30,"Trạng thái");
@@ -88,9 +96,15 @@ class Orders {
             WHERE o.code=?
             """,Integer.class,code)>0) throw new Problem(409,"Đơn payOS phải được đối soát trước khi hủy.");
         boolean canReturn=buyer && next.equals("RETURN_REQUESTED") && t.status.equals("DELIVERED") && t.withinWeek;
-        boolean canCancel=buyer && next.equals("CANCELLED") && t.status.equals("NEW");
-        boolean canProcess=staff && !buyer && STEPS.getOrDefault(t.status,Set.of()).contains(next);
+        boolean canCancel=buyer && next.equals("CANCELLED") &&
+            (t.status.equals("NEW") || t.pickup && t.status.equals("READY_FOR_PICKUP"));
+        Set<String> steps=STEPS.getOrDefault(t.status,Set.of());
+        if(t.pickup && t.status.equals("CONFIRMED"))steps=Set.of("READY_FOR_PICKUP","CANCELLED");
+        if(t.pickup && t.status.equals("READY_FOR_PICKUP"))steps=Set.of("DELIVERED","UNDELIVERED","CANCELLED");
+        boolean canProcess=staff && !buyer && steps.contains(next);
         if(!canCancel && !canReturn && !canProcess && !failedDeliveryRefund) throw new Problem(409,"Không thể chuyển trạng thái này. Hãy tải lại đơn hàng.");
+        if(canReturn && warranties.hasOpenCases(code))
+            throw new Problem(409,"Đơn đang có hồ sơ bảo hành. Vui lòng đóng hồ sơ trước khi yêu cầu trả hàng.");
         boolean required=Set.of("CANCELLED","RETURN_REQUESTED","REJECTED","UNDELIVERED","REFUNDED").contains(next);
         String reason=clean(c.reason,required?3:0,300,"Lý do hoặc mã đối soát");
         if(failedDeliveryRefund)check(reason.matches("[a-zA-Z0-9][a-zA-Z0-9_./-]{2,63}"),

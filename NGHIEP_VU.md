@@ -1,5 +1,15 @@
 # Quy trình nghiệp vụ MobiGo
 
+## Tham chiếu quy trình bán lẻ
+
+| Luồng công khai tham khảo | Cách vận hành tại MobiGo |
+| --- | --- |
+| Chọn giao tận nơi hoặc nhận tại cửa hàng, thanh toán khi nhận hoặc trực tuyến. [Hướng dẫn mua hàng CellphoneS](https://cellphones.com.vn/huong-dan-mua-hang-online) | Khách chọn điểm nhận được chủ cửa hàng mở, dùng thanh toán khi nhận hoặc payOS, và đến nhận sau khi đơn sẵn sàng. |
+| Chọn tình trạng máy, xem giá dự kiến, kiểm tra máy và chốt giá thu. [Thu cũ đổi mới CellphoneS](https://cellphones.com.vn/thu-cu-doi-moi) | Chủ cửa hàng lưu riêng hai mức giá. Khách xác nhận mức chốt trước khi hai bên bàn giao và đối soát. |
+| Tra cứu và xử lý bảo hành theo IMEI hoặc số sê-ri. [Tra cứu bảo hành CellphoneS](https://cellphones.com.vn/kiem-tra-thoi-han-bao-hanh) | Khách mở hồ sơ từ sản phẩm đã nhận và tra cứu trong tài khoản. Chủ cửa hàng xác minh máy và ghi lại từng bước tiếp nhận, kiểm tra và trả máy. |
+
+MobiGo áp dụng quy trình bán lẻ trên với thiết kế và điều kiện kinh doanh của cửa hàng. Trả góp, phát hành hóa đơn điện tử và thông báo từ đơn vị vận chuyển cần tích hợp với đối tác tương ứng.
+
 ## Cửa hàng và phân quyền
 
 MobiGo bán điện thoại trực tiếp. Chủ cửa hàng quản lý danh mục, giá, kho, đơn hàng và đối soát. Khách đăng ký được mua hàng, lưu địa chỉ, đổi mật khẩu, xem đơn của mình, hủy theo điều kiện, yêu cầu trả hàng và đánh giá những máy đã nhận.
@@ -25,7 +35,7 @@ Khi cập nhật dữ liệu cũ, mỗi tổ hợp mẫu máy, dung lượng và
 
 ## Báo giá và đặt đơn
 
-Một lượt mua tạo một đơn. Vận chuyển tiêu chuẩn dự kiến 3–5 ngày, miễn phí. Giao nhanh dự kiến 1–2 ngày, phí 50.000 đồng cho cả đơn. Mã MOBI200 giảm một lần 200.000 đồng khi tổng tiền hàng từ 10 triệu đồng. Mức giảm, ngưỡng, thời gian giao và đổi trả là chính sách mẫu cần xác nhận trước khi bán thật.
+Một lượt mua tạo một đơn. Vận chuyển tiêu chuẩn dự kiến 3–5 ngày, miễn phí. Giao nhanh dự kiến 1–2 ngày, phí 50.000 đồng cho cả đơn. Nhận tại cửa hàng không tính phí giao. Mã MOBI200 giảm một lần 200.000 đồng khi tổng tiền hàng từ 10 triệu đồng. Mức giảm, ngưỡng, thời gian giao và đổi trả là chính sách mẫu cần xác nhận trước khi bán thật.
 
 **Tổng phải trả = tổng số lượng × đơn giá từng dòng − giảm giá + phí vận chuyển.**
 
@@ -35,11 +45,18 @@ Máy chủ xác nhận lại người mua, điện thoại, địa chỉ, giá v
 
 Nếu mất phản hồi, trang thanh toán tra cứu các mã đơn của chính người mua theo UUID. Tải lại trong cùng thẻ vẫn khôi phục được lượt vừa gửi. Trình duyệt chỉ lưu mã lượt và danh sách mã hàng kèm số lượng của giỏ, không lưu biểu mẫu giao hàng trong dữ liệu khôi phục. Nếu tìm thấy đơn, trang chuyển sang lịch sử để khách kiểm tra và tiếp tục payOS nếu cần. Chỉ xóa giỏ khi nội dung vẫn trùng khớp với giỏ đã gửi. Khi đổi thiết bị hoặc đóng thẻ, hãy xem lịch sử trước khi mua lại.
 
+### Nhận tại cửa hàng
+
+- Chủ cửa hàng vào **Quản lý cửa hàng → Điểm nhận hàng**, nhập tên, địa chỉ và giờ mở cửa, rồi bật nhận đơn tại điểm đó. Chỉ điểm đang hoạt động xuất hiện khi thanh toán. Bản thử nghiệm không tự tạo địa chỉ bán lẻ.
+- Báo giá và đặt đơn kiểm tra phiên bản thông tin điểm nhận. Nếu địa chỉ hoặc giờ mở cửa thay đổi trong lúc thanh toán, khách cần xác nhận lại. Tên, địa chỉ và giờ của đơn cũ được giữ theo thời điểm đặt.
+- MobiGo quản lý kho chung. Chủ cửa hàng chỉ báo **Sẵn sàng nhận tại cửa hàng** khi đã chuẩn bị máy đúng điểm nhận. Khách theo dõi trạng thái và mang mã đơn khi đến nhận. Chủ cửa hàng xác nhận bàn giao và ghi nhận tiền tại quầy nếu khách chưa trả trước.
+- Với đơn nhận tại cửa hàng đã sẵn sàng, khách có thể hủy nếu trả tại quầy. Khi khách không đến, chủ cửa hàng có thể kết thúc giữ hàng để trả tồn đúng một lần. Đơn đã trả qua payOS được đưa vào danh sách cần đối soát hoàn tiền.
+
 ## Thu cũ đổi mới và tư vấn
 
 - Khách đăng nhập gửi tên, dung lượng và tình trạng thiết bị, có thể chọn mẫu máy muốn đổi lên. Khách xem yêu cầu của mình ở mục Thu cũ đổi mới. Mỗi lượt gửi có mã chống tạo trùng khi cần thử lại.
-- Chủ cửa hàng mở **Quản lý thu cũ** để báo giá dự kiến hoặc từ chối kèm lý do. Khách chọn tiếp tục kiểm tra máy hoặc rút yêu cầu. Chủ cửa hàng có thể kết thúc hồ sơ đã chuyển sang kiểm tra và ghi lại kết quả.
-- Giá dự kiến dùng để trao đổi trước khi kiểm tra máy. Xác nhận giá thu thực tế và khoản chênh lệch là bước nghiệp vụ riêng. Đơn, tồn kho và thanh toán được cập nhật trong luồng mua hàng.
+- Chủ cửa hàng mở **Quản lý thu cũ** để báo giá dự kiến hoặc từ chối kèm lý do. Khách chọn tiếp tục kiểm tra máy hoặc rút yêu cầu.
+- Sau khi kiểm tra thực tế, chủ cửa hàng gửi giá chốt kèm nhận xét. Khách đồng ý giá chốt hoặc rút hồ sơ. Chủ cửa hàng kết thúc hồ sơ đã được đồng ý sau khi bàn giao và đối soát bên ngoài. Giá dự kiến và giá chốt được lưu riêng. MobiGo chưa tự trừ giá thu vào đơn mua máy mới.
 - Chat tư vấn hỏi ngân sách và nhu cầu, có thể lọc thêm theo hãng hoặc hệ điều hành. Khi đề xuất, chat kiểm tra giá và tồn kho mới nhất từ danh mục, chọn tối đa ba mẫu rồi so sánh giá, chip, màn hình, camera và dung lượng. Khi có ít mẫu, chat hiển thị đúng số mẫu tìm thấy. Nội dung chat chỉ tồn tại trong trang hiện tại.
 
 ## Vòng đời đơn
@@ -57,16 +74,22 @@ Nếu mất phản hồi, trang thanh toán tra cứu các mã đơn của chín
 | Đã giao | Khách | Yêu cầu trả toàn đơn trong 7 ngày | Chờ chủ cửa hàng kiểm tra |
 | Đang yêu cầu trả | Chủ cửa hàng | Từ chối kèm lý do hoặc xác nhận đã hoàn tiền kèm mã đối soát | Hoàn tiền bằng nghiệp vụ ngoài hệ thống. Kiểm định máy trước khi nhập kho thủ công |
 
-Mỗi bước có lịch sử thời gian, người thực hiện và lý do nếu cần. Khách đã nhận được hàng mới có thể đánh giá, mỗi dòng một lần. Chính sách mẫu có bảo hành hãng 12 tháng, chưa có quản lý tiếp nhận bảo hành hay IMEI.
+Mỗi bước có lịch sử thời gian, người thực hiện và lý do nếu cần. Khách đã nhận được hàng mới có thể đánh giá, mỗi dòng một lần.
 
 Bộ lọc **Cần đối soát hoàn tiền** hiển thị những đơn đã trả payOS, giao thất bại và đã nhập lại hàng. Quản trị viên kiểm tra giao dịch gốc, số tiền của từng đơn và chứng từ hoàn bên ngoài trước khi ghi mã nội bộ. Mã xuất hiện trong lịch sử đơn nên không chứa dữ liệu cá nhân hoặc ngân hàng. Việc xác nhận giữ nguyên trạng thái thu tiền của lần thanh toán chung và không thay đổi các đơn khác.
+
+## Hồ sơ bảo hành
+
+Từ đơn đã nhận, khách chọn **Yêu cầu bảo hành** ở đúng dòng máy, điền IMEI hoặc số sê-ri và mô tả tình trạng. Khách tra cứu hồ sơ theo mã đơn, mã hồ sơ, tên máy hoặc mã thiết bị trong tài khoản. Hồ sơ và mã thiết bị chỉ hiển thị với khách sở hữu đơn và chủ cửa hàng.
+
+Chủ cửa hàng xác minh thiết bị và điều kiện bảo hành lúc tiếp nhận. Chủ cửa hàng ghi nhận đã nhận máy, đang kiểm tra, kết quả và đã bàn giao lại máy. Khách có thể rút yêu cầu trước bước nhận máy. Một mã thiết bị chỉ có một hồ sơ đang mở trên cùng dòng đơn. Khi còn hồ sơ bảo hành đang xử lý, đơn chưa thể chuyển sang quy trình trả hàng.
 
 ## Phạm vi kiểm thử
 
 | Nhóm | Kết quả trên máy phát triển |
 | --- | --- |
-| Spring Boot và MySQL | 27 bài kiểm thử, gồm phân quyền và trạng thái thu cũ, nhập danh mục, xử lý giá thay đổi, tranh mua máy cuối, gửi lại đơn, đối soát, hoàn kho và chữ ký payOS |
-| Chrome và API | Dùng dữ liệu thử để kiểm tra một đơn cho cả giỏ, khôi phục khi mất mạng, mua ngay, chủ quản lý kho, COD, hủy đơn, đánh giá, đổi trả và hộp thoại hoàn tiền mô phỏng |
+| Spring Boot và MySQL | Kiểm tra điểm nhận, giá thu cũ sau kiểm tra, quyền và vòng đời hồ sơ bảo hành, nhập danh mục, thay đổi giá, tranh mua máy cuối, gửi lại đơn, đối soát, hoàn kho và chữ ký payOS |
+| Chrome và API | Dữ liệu thử cho giao tận nơi, nhận tại cửa hàng, bảo hành, thu cũ, khôi phục đặt đơn sau mất mạng, mua ngay, quản lý kho, COD, hủy đơn, đổi trả và hoàn tiền mô phỏng |
 | Hiển thị | Kiểm tra trang chủ ở 320, 390, 768, 1024 và 1440 pixel. Kiểm tra luồng đặt hàng ở 390 pixel |
 
 ## Trước khi vận hành thương mại

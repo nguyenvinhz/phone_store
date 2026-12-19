@@ -23,14 +23,39 @@ class Checkout {
 
     record Item(long offer,int qty,long price) {}
     record Request(UUID token,String recipient,String phone,String address,String note,
-                   String coupon,boolean express,List<Item> items) {}
+                   String coupon,boolean express,List<Item> items,Long pickupLocation,Integer pickupVersion) {
+        Request(UUID token,String recipient,String phone,String address,String note,
+                String coupon,boolean express,List<Item> items) {
+            this(token,recipient,phone,address,note,coupon,express,items,null,null);
+        }
+        String fingerprintInput() {
+            // Keep the recorded representation for delivery requests made before store pickup.
+            String delivery="Request[token=%s, recipient=%s, phone=%s, address=%s, note=%s, coupon=%s, express=%s, items=%s]"
+                .formatted(token,recipient,phone,address,note,coupon,express,items);
+            return pickupLocation==null?delivery:"Pickup %d v%d: %s".formatted(pickupLocation,pickupVersion,delivery);
+        }
+    }
     record Line(long id,String label,int stock,long price,int qty) {}
     record Parcel(long subtotal,long discount,long shipping,long total,List<Line> lines) {}
+    private record Pickup(long id,String name,String address,String hours) {}
 
     @PostMapping("/quote")
     @Transactional(readOnly=true)
     List<Parcel> quote(@RequestBody Request request,HttpSession session) {
-        return calculate(request,accounts.current(session).id(),false);
+        long buyer=accounts.current(session).id();
+        pickup(request,false);
+        return calculate(request,buyer,false);
+    }
+    private Pickup pickup(Request request,boolean lock) {
+        if(request.pickupLocation==null)return null;
+        check(!request.express,"Đơn nhận tại cửa hàng không sử dụng giao nhanh.");
+        check(request.pickupVersion!=null&&request.pickupVersion>=0,"Thiếu thông tin điểm nhận. Vui lòng chọn lại.");
+        var options=db.query("""
+            SELECT id,name,address,hours FROM pickup_locations WHERE id=? AND version=? AND active
+            """+(lock?" FOR SHARE":""),(r,i)->new Pickup(r.getLong(1),r.getString(2),r.getString(3),r.getString(4)),
+            request.pickupLocation,request.pickupVersion);
+        if(options.isEmpty())throw new Problem(409,"Điểm nhận đã thay đổi. Vui lòng cập nhật thông tin hoặc chọn giao tận nơi.");
+        return options.getFirst();
     }
     private List<Parcel> calculate(Request r,long buyer,boolean lock) {
         check(r.items!=null && !r.items.isEmpty() && r.items.size()<=40,"Chọn từ 1 đến 40 phiên bản máy.");
@@ -90,10 +115,9 @@ class Checkout {
         long buyer=accounts.current(session).id();
         check(r.token!=null,"Thiếu mã phiên thanh toán.");
         String token=r.token.toString(), note=clean(r.note,0,300,"Ghi chú");
-        var delivery=Accounts.validateDelivery(r.recipient,r.phone,r.address);
         var digest=MessageDigest.getInstance("SHA-256");
         if(online) digest.update("PAYOS:".getBytes(StandardCharsets.UTF_8));
-        String hash=HexFormat.of().formatHex(digest.digest(r.toString().getBytes(StandardCharsets.UTF_8)));
+        String hash=HexFormat.of().formatHex(digest.digest(r.fingerprintInput().getBytes(StandardCharsets.UTF_8)));
         // Serialize retries for the same buyer. A retry returns the original codes even after a stock change.
         db.queryForObject("SELECT id FROM accounts WHERE id=? FOR UPDATE",Long.class,buyer);
         // Session validation may already have created a snapshot in an enclosing transaction.
@@ -103,6 +127,8 @@ class Checkout {
             if(!hash.equals(used.getFirst())) throw new Problem(409,"Phiên thanh toán đã được sử dụng.");
             return codesFor(buyer,token);
         }
+        var pickup=pickup(r,true);
+        var delivery=Accounts.validateDelivery(r.recipient,r.phone,pickup==null?r.address:pickup.address);
         var p=calculate(r,buyer,true).getFirst();
         db.update("INSERT INTO checkouts VALUES(?,?,?)",buyer,token,hash);
         String status=online?"AWAITING_PAYMENT":"NEW";
@@ -118,6 +144,8 @@ class Checkout {
             INSERT INTO orders(code,buyer,seller,token,recipient,phone,address,note,subtotal,discount,shipping,status)
             VALUES(?,?,?,?,?,?,?,?,?,?,?,?)
             """,code,buyer,Accounts.OWNER,token,delivery.recipient(),delivery.phone(),delivery.address(),note,p.subtotal,p.discount,p.shipping,status);
+        if(pickup!=null) db.update("INSERT INTO order_pickups(code,location_id,location_name,hours) VALUES(?,?,?,?)",
+            code,pickup.id,pickup.name,pickup.hours);
         for(var l:p.lines) {
             if(db.update("UPDATE offers SET stock=stock-?,version=version+1 WHERE id=? AND stock>=?",
                 l.qty,l.id,l.qty)!=1) throw new Problem(409,"Sản phẩm vừa hết hàng.");
