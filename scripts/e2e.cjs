@@ -64,6 +64,70 @@ async function transition(name){
   await page.locator('dialog .primary').click()
   await page.waitForSelector('dialog',{state:'detached'})
 }
+async function checkHeroNavigation(){
+  const hero=page.getByRole('region',{name:'Sản phẩm tiêu điểm'})
+  const names=['Giới thiệu cửa hàng','Samsung Galaxy S25 Ultra','iPhone 17 Pro Max','iPhone 17']
+  const urls=[null,'#phone/2','#phone/1','#phone/3']
+  const prices=[[]]
+  for(const url of urls.slice(1)){
+    prices.push([await page.locator(`.cardlink[href^="${url}/"] .prices b`).innerText()])
+  }
+  const initial=page.viewportSize()
+  for(const width of [320,390,768,1366]){
+    await page.setViewportSize({width,height:initial.height})
+    await click('MobiGo trang chủ')
+    await click(names[0])
+    const controls=await hero.locator('.arrows').boundingBox()
+    let index=0
+    // Go directly between phones, reverse direction and wrap past both ends.
+    for(const delta of [1,1,-1,1,1,1,-1,-1,-1,-1,-1,1]){
+      await click(delta===1?'Ảnh sau':'Ảnh trước')
+      index=(index+delta+names.length)%names.length
+      const state=await hero.evaluate(el=>{
+        const all=selector=>Array.from(el.querySelectorAll(selector))
+        const box=selector=>el.querySelector(selector).getBoundingClientRect()
+        return {
+          headings:all('h1').map(h=>h.innerText.replace(/\s+/g,' ')),
+          selected:all('[aria-pressed=true]').map(b=>b.getAttribute('aria-label')),
+          actions:all('.cta').map(a=>a.getAttribute('href')),
+          prices:all('.from strong').map(s=>s.innerText),
+          clear:box('.herocopy').top>=el.getBoundingClientRect().top&&
+            box('.cta').bottom<Math.min(box('.indicators').top,box('.arrows').top)
+        }
+      })
+      assert.deepEqual(state,{
+        headings:[index?names[index].replace('Samsung ',''):'Tìm điện thoại hợp với bạn.'],
+        selected:[names[index]],actions:[urls[index]],prices:prices[index],clear:true
+      },width+'px '+names[index])
+      assert.deepEqual(await hero.locator('.arrows').boundingBox(),controls,'Arrow buttons moved at '+width+'px')
+    }
+    assert.ok(await page.evaluate(()=>{
+      const brand=document.querySelector('.brand').getBoundingClientRect()
+      const chat=document.querySelector('.advisor-launcher').getBoundingClientRect()
+      return document.documentElement.scrollWidth<=document.documentElement.clientWidth&&
+        chat.top<brand.bottom&&chat.bottom>brand.top
+    }),'Header does not fit at '+width+'px')
+    await click(names[2])
+    await page.screenshot({path:'.local/hero-navigation-'+width+'.png',animations:'disabled'})
+  }
+  await page.setViewportSize(initial)
+  await click('Bật tự chuyển banner')
+  await hero.locator('.hero-progress').waitFor()
+  await hero.getByRole('heading',{name:names[3],exact:true}).waitFor({timeout:10000})
+  await click('Tạm dừng banner')
+  assert.equal(await hero.locator('.hero-progress').count(),0)
+  await click(names[1])
+  await link('Xem sản phẩm')
+  await page.getByRole('heading',{name:names[1],exact:true}).waitFor()
+  await click('Quay lại')
+  await click('Khám phá điện thoại')
+  assert.equal(await page.locator('#store-catalog:focus').count(),1)
+  await click('MobiGo trang chủ')
+  await click('Xem điện thoại đang giảm giá')
+  await see('Xóa bộ lọc')
+  assert.equal(await page.getByLabel('Sắp xếp').inputValue(),'discount')
+  await click('MobiGo trang chủ')
+}
 async function checkFeaturedArt(){
   const hero=page.getByRole('region',{name:'Sản phẩm tiêu điểm'})
   const artwork=hero.locator('.hero-devices')
@@ -98,7 +162,7 @@ async function checkFeaturedArt(){
   await hero.getByRole('button',{name:'Giới thiệu cửa hàng',exact:true}).click()
 }
 async function run(){
-  browser=await chromium.launch({channel:'chrome',headless:true})
+  browser=await chromium.launch({channel:'chrome',headless:true,ignoreDefaultArgs:['--hide-scrollbars']})
   await start()
   await login('admin')
   await page.goto(base+'#management')
@@ -120,10 +184,15 @@ async function run(){
     return anim&&anim.currentTime>2100&&!new DOMMatrix(getComputedStyle(anim.effect.target).transform).isIdentity
   })
   await checkFeaturedArt()
+  await checkHeroNavigation()
   await page.emulateMedia({reducedMotion:'reduce'})
   await page.waitForFunction(()=>document.querySelector('.hero-devices')?.getAnimations().length===0)
   await click('Chat tư vấn')
   const advisor=page.getByRole('dialog',{name:'Tư vấn MobiGo'})
+  await advisor.waitFor()
+  await click('MobiGo trang chủ')
+  await advisor.waitFor({state:'detached'})
+  await click('Chat tư vấn')
   await advisor.getByRole('textbox',{name:'Câu hỏi tư vấn'}).fill('Tôi muốn giữ máy tại cửa hàng')
   await advisor.getByRole('button',{name:'Gửi câu hỏi'}).click()
   await advisor.getByText(/Máy được giữ 24 giờ/).waitFor()
