@@ -2,7 +2,7 @@
 # Exercise the EC2 domain transition without external DNS, Docker, or a network request.
 set -euo pipefail
 scratch=$(mktemp -d)
-trap 'rm -f "$scratch"/{activate,active,Caddyfile,Caddyfile.before-short-domain,service.env,service.env.before-short-domain,service.env.next}; rmdir "$scratch"' EXIT
+trap 'rm -f "$scratch"/{activate,active,Caddyfile,Caddyfile.before-duckdns,service.env,service.env.before-duckdns,service.env.next}; rmdir "$scratch"' EXIT
 sed 's|^cd /opt/mobigo$|cd "$scratch"|' infra/enable-domain.sh > "$scratch/activate"
 grep -qx 'cd "$scratch"' "$scratch/activate"
 getent() { [[ -n "$IP" ]] && echo "$IP STREAM"; }
@@ -22,7 +22,7 @@ if bash "$scratch/activate"; then echo 'Missing reload failure'; exit 1; fi
 grep -Fxq 'mobigo.192.0.2.1.sslip.io {' "$scratch/Caddyfile"
 FAIL=0
 bash "$scratch/activate"
-grep -Fxq 'mobigo.192.0.2.1.sslip.io, mobigo.10b26924.nip.io {' "$scratch/Caddyfile"
+grep -Fxq 'mobigo.192.0.2.1.sslip.io, mobigo.duckdns.org {' "$scratch/Caddyfile"
 grep -Fq 'sslip.io' "$scratch/service.env"
 if bash "$scratch/activate" --activate; then echo 'Unexpected activation with an invalid health response'; exit 1; fi
 ANSWER='{"revision":"2222222222222222222222222222222222222222"}'
@@ -35,5 +35,15 @@ bash "$scratch/activate"
 grep -Fq 'sslip.io' "$scratch/service.env"
 bash "$scratch/activate" --activate
 bash "$scratch/activate" --activate
+grep -Fxq 'MOBIGO_PUBLIC_URL=https://mobigo.duckdns.org' "$scratch/service.env"
+grep -Fxq 'MOBIGO_PUBLIC_URL=https://mobigo.192.0.2.1.sslip.io' "$scratch/service.env.before-duckdns"
+
+echo 'mobigo.192.0.2.1.sslip.io, mobigo.10b26924.nip.io {' > "$scratch/Caddyfile"
+echo 'MOBIGO_PUBLIC_URL=https://mobigo.10b26924.nip.io' > "$scratch/service.env"
+bash "$scratch/activate"
+grep -Fxq 'mobigo.192.0.2.1.sslip.io, mobigo.10b26924.nip.io, mobigo.duckdns.org {' "$scratch/Caddyfile"
 grep -Fxq 'MOBIGO_PUBLIC_URL=https://mobigo.10b26924.nip.io' "$scratch/service.env"
-grep -Fxq 'MOBIGO_PUBLIC_URL=https://mobigo.192.0.2.1.sslip.io' "$scratch/service.env.before-short-domain"
+bash "$scratch/activate" --activate
+bash "$scratch/activate" --activate
+grep -Fxq 'MOBIGO_PUBLIC_URL=https://mobigo.duckdns.org' "$scratch/service.env"
+grep -Fxq 'MOBIGO_PUBLIC_URL=https://mobigo.10b26924.nip.io' "$scratch/service.env.before-duckdns"

@@ -1,12 +1,12 @@
 # Vận hành MobiGo
 
-[Website](https://mobigo.10b26924.nip.io) · [Kiểm tra dịch vụ](https://mobigo.10b26924.nip.io/api/health) · [Các lần phát hành](https://github.com/nguyenvinhz/phone_store/actions/workflows/release.yml)
+[Website](https://mobigo.duckdns.org) · [Kiểm tra dịch vụ](https://mobigo.duckdns.org/api/health) · [Các lần phát hành](https://github.com/nguyenvinhz/phone_store/actions/workflows/release.yml)
 
 ## Môi trường hiện tại
 
 - Vào [AWS Projects](https://settings.aws.com/projects), chọn **MobiGo** trong tài khoản cá nhân, vùng Sydney `ap-southeast-2`. Stack CloudFormation tên `mobigo`. Kiểm tra đúng project trước khi thao tác.
 - EC2 ARM `t4g.micro` chạy Java 21, MySQL 8.4 và Caddy. Cổng 80 chuyển sang HTTPS, 443 xử lý web. Ứng dụng và MySQL lắng nghe trên loopback. Không mở SSH hoặc cổng dữ liệu từ Internet.
-- `mobigo.10b26924.nip.io` phân giải trực tiếp đến Elastic IP. `10b26924` là IP ở dạng thập lục phân. Caddy phục vụ HTTPS trên địa chỉ mới và địa chỉ sslip.io ban đầu. Hai địa chỉ phụ thuộc vào dịch vụ DNS công cộng của nip.io/sslip.io.
+- Bản ghi IPv4 của `mobigo.duckdns.org` trỏ trực tiếp đến Elastic IP trong Duck DNS. Nếu Elastic IP thay đổi, cập nhật IPv4 của đúng tên `mobigo` trong Duck DNS. Caddy cũng phục vụ HTTPS ở hai địa chỉ nip.io và sslip.io đã công bố trước đó.
 - Ứng dụng và cơ sở dữ liệu dùng chung một máy. Dữ liệu MySQL nằm trên đĩa hệ thống mã hóa 12 GiB, chưa có sao lưu tự động. **Không xóa stack hoặc thay máy trước khi sao lưu và thử khôi phục**. Việc thay máy sẽ tạo dữ liệu mẫu mới. Dừng máy ngắt dịch vụ, IP tĩnh và đĩa vẫn có thể tiêu hao tín dụng.
 - Xem mức sử dụng tại [Billing](https://settings.aws.com/billing). Dự toán ban đầu khoảng 12–13 USD tín dụng/tháng cho máy chạy liên tục, IP và đĩa. Lưu lượng, CPU vượt hạn mức, lưu trữ bản phát hành và tài nguyên ở các project khác có thể làm tín dụng hết sớm.
 
@@ -54,10 +54,10 @@ Nếu máy được dựng từ bản có quyền thư mục `0711`, JDK có th�
 
 Sau khi máy nhận bản mới, kiểm tra `/api/health` qua HTTPS. Đối chiếu mã commit với GitHub và chờ cả `payos` lẫn `webhook` thành `true`. Không dùng chức năng tạo lại máy để cập nhật hai tệp này.
 
-### Địa chỉ HTTPS ngắn trên EC2 Sydney
+### Địa chỉ Duck DNS trên EC2 Sydney
 
 Máy Sydney gọi [enable-domain.sh](enable-domain.sh) trong bộ đồng bộ bản phát hành dưới tên `/opt/mobigo/enable-domain`. Sau khi kiểm tra DNS trỏ đúng Elastic IP, script thêm địa chỉ ngắn vào Caddy. Khi nạp cấu hình lỗi, script phục hồi nội dung Caddyfile từ bản sao và trả lỗi.
 
-1. Kiểm tra HTTPS trên địa chỉ ngắn. Để đổi URL callback của payOS, tạm dừng `mobigo-sync.timer` và đợi lượt đồng bộ đang chạy kết thúc. Chạy `/opt/mobigo/enable-domain --activate` với quyền quản trị. Script yêu cầu cả hai địa chỉ trả HTTP 200 và đúng mã bản phát hành qua TLS trước khi cập nhật `MOBIGO_PUBLIC_URL`.
-2. Khởi động lại `mobigo.service`, kiểm tra `payos` và `webhook` đều là `true` qua HTTPS ở cả hai địa chỉ rồi bật lại timer. Biến `MOBIGO_URL` trên GitHub dùng địa chỉ ngắn để kiểm tra các bản phát hành tiếp theo. Hai địa chỉ có phiên đăng nhập và giỏ hàng trình duyệt riêng.
-3. Để hoàn tác URL thanh toán, khôi phục `service.env.before-short-domain` thành `service.env`, khởi động lại dịch vụ và kiểm tra webhook ở địa chỉ sslip.io. Nếu cần gỡ hẳn địa chỉ ngắn, vô hiệu lời gọi `enable-domain` trong bộ đồng bộ trước khi phục hồi nội dung từ `Caddyfile.before-short-domain` vào tệp Caddy đang gắn. Tải lại Caddy rồi kiểm tra HTTPS và cập nhật biến GitHub về địa chỉ cũ.
+1. Kiểm tra HTTPS trên đích Duck DNS. Để đổi URL callback của payOS, tạm dừng `mobigo-sync.timer` và đợi lượt đồng bộ đang chạy kết thúc. Chạy `/opt/mobigo/enable-domain --activate` với quyền quản trị. Script yêu cầu địa chỉ Duck DNS và URL hiện tại trả HTTP 200 và đúng mã bản phát hành qua TLS trước khi cập nhật `MOBIGO_PUBLIC_URL`.
+2. Khởi động lại `mobigo.service`, kiểm tra `payos` và `webhook` đều là `true` qua HTTPS ở tên mới rồi bật lại timer. Biến `MOBIGO_URL` trên GitHub dùng địa chỉ Duck DNS để kiểm tra các bản phát hành tiếp theo. Mỗi địa chỉ có phiên đăng nhập và giỏ hàng trình duyệt riêng.
+3. Để hoàn tác URL thanh toán, khôi phục `service.env.before-duckdns` thành `service.env`, khởi động lại dịch vụ và kiểm tra webhook trên URL vừa khôi phục. Nếu cần gỡ hẳn tên Duck DNS khỏi Caddy, vô hiệu lời gọi `enable-domain` trong bộ đồng bộ trước khi phục hồi nội dung từ `Caddyfile.before-duckdns` vào tệp Caddy đang gắn. Tải lại Caddy rồi kiểm tra HTTPS và cập nhật biến GitHub về địa chỉ cũ.
