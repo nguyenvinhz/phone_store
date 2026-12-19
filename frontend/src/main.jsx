@@ -1,7 +1,7 @@
 import {useEffect,useMemo,useRef,useState} from 'react'
 import {createRoot} from 'react-dom/client'
-import {Heart,Search,UserRound,ShoppingCart,Package,LogOut,Store as Shop,ChevronDown,ShieldCheck,X,Info,CheckCircle2,Truck,ArrowUpRight,Repeat2} from 'lucide-react'
-import {Store,useStore,Mark,api,go,sum,unique,Busy,Modal,Field,Fail,formData,getLocal,saveLocal,Empty,Heading,DeliveryFields,useQuery,Phone,money,matchCatalog} from './ui'
+import {Heart,Search,UserRound,ShoppingCart,Package,LogOut,Store as Shop,ChevronDown,ShieldCheck,X,Info,CheckCircle2,ArrowUpRight,Repeat2} from 'lucide-react'
+import {Store,useStore,Mark,api,go,sum,unique,Busy,Modal,Field,Fail,formData,getLocal,saveLocal,Empty,Heading,DeliveryFields,useQuery,Phone,money,matchCatalog,catalogModels} from './ui'
 import {Home,Product,Favorites,Compare} from './catalog'
 import {Cart,Checkout,Success} from './basket'
 import {Orders,Management} from './work'
@@ -54,7 +54,7 @@ function SearchBox(){
 }
 
 function Header(){
-  const {user,setAuth,home,cart,likes,logout,setDialog,route}=useStore()
+  const {user,setAuth,home,cart,likes,logout,route}=useStore()
   const [open,menu]=useState(false)
   const panel=useRef()
   useEffect(()=>{
@@ -68,11 +68,7 @@ function Header(){
     return <a className={'navitem '+(route===page?'accent':'')} href={'#'+page} aria-label={label} aria-current={route===page?'page':undefined}>
       <span><Icon size={22}/>{badge>0&&<sup>{badge}</sup>}</span><span>{label}</span></a>
   }
-  return <header><div className="utilities"><div className="wrap row between">
-    <span><Truck size={14}/> Giao tiêu chuẩn miễn phí</span>
-    <a href="#trade-in" aria-current={route==='trade-in'?'page':undefined}><Repeat2 size={14}/> Thu cũ đổi mới</a>
-    <button onClick={()=>setDialog('info')}><Info size={14}/> Hỗ trợ mua hàng</button>
-  </div></div><div className="wrap navbar">
+  return <header><div className="wrap navbar">
     <button className="brand" onClick={home} aria-label="MobiGo trang chủ"><Mark/></button>
     <SearchBox/>
     <nav aria-label="Điều hướng cửa hàng">{link('favorites',Heart,'Yêu thích',likes.length)}{link('orders',Package,'Đơn hàng')}{link('cart',ShoppingCart,'Giỏ hàng',sum(cart,l=>l.qty))}
@@ -159,14 +155,6 @@ function InfoDialog({close}){
   </div></Modal>
 }
 const path=()=>location.hash.slice(1)||'home'
-function groupByModel(rows){
-  const grouped=new Map()
-  for(const row of rows){
-    if(!grouped.has(row.model))grouped.set(row.model,[])
-    grouped.get(row.model).push(row)
-  }
-  return grouped
-}
 function App(){
   const [url,setUrl]=useState(path),[user,setUser]=useState(null),[catalog,setCatalog]=useState(null)
   const [query,setQuery]=useState(''),[auth,setAuth]=useState(false),[dialog,setDialog]=useState('')
@@ -218,15 +206,7 @@ function App(){
     }).catch(()=>fail('Không thể tải dữ liệu từ máy chủ.'))
     return ()=>{window.removeEventListener('hashchange',handle);window.removeEventListener('session-ended',expired)}
   },[])
-  const models=useMemo(()=>{
-    if(!catalog)return []
-    const offersByModel=groupByModel(catalog.offers),reviewsByModel=groupByModel(catalog.reviews)
-    return catalog.models.flatMap(m=>{
-      const offers=(offersByModel.get(m.id)||[]).map(o=>({...o,image:m.image,name:m.name}))
-      const best=offers.find(x=>x.stock)||offers[0]
-      return best?[{...m,offers,best,reviews:reviewsByModel.get(m.id)||[]}]:[]
-    })
-  },[catalog])
+  const models=useMemo(()=>catalog?catalogModels(catalog):[],[catalog])
   const model=models.find(m=>m.id===+id)
   useEffect(()=>{
     if(route!=='phone'||!model)return
@@ -283,7 +263,7 @@ function App(){
     <Header/>
     <main className="wrap" id="store-main" tabIndex={-1}>{required?<Busy/>:content||<Empty title="Trang không tồn tại"/>}</main>
     <footer><div className="wrap row between"><button onClick={home}><Mark/></button>
-      <button onClick={()=>setDialog('info')}><Info/> Hướng dẫn mua hàng</button>
+      <button onClick={()=>setDialog('info')}><Info/> Hỗ trợ mua hàng</button>
       <button onClick={()=>setDialog('info')}><ShieldCheck/> Đổi trả và bảo hành</button>
       <a className="footer-trade" href="#trade-in"><Repeat2 size={18}/> Thu cũ đổi mới</a>
       <small>© 2026 MobiGo · Bản thử nghiệm</small>
