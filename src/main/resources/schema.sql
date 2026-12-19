@@ -113,3 +113,24 @@ CREATE TABLE IF NOT EXISTS reviews(
  PRIMARY KEY(code,offer),
  FOREIGN KEY(code,offer) REFERENCES order_lines(code,offer)
 );
+CREATE TABLE IF NOT EXISTS trade_ins(
+ id BIGINT AUTO_INCREMENT PRIMARY KEY,
+ buyer BIGINT NOT NULL,
+ token CHAR(36) NOT NULL,
+ device VARCHAR(100) NOT NULL,
+ storage INT NOT NULL,
+ device_condition VARCHAR(16) NOT NULL,
+ target_model INT,
+ note VARCHAR(500) NOT NULL,
+ status VARCHAR(25) NOT NULL DEFAULT 'SUBMITTED',
+ amount BIGINT CHECK(amount > 0),
+ decision_note VARCHAR(300),
+ closing_note VARCHAR(300),
+ created DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+ updated DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+ UNIQUE(buyer,token),
+ INDEX(buyer,id),
+ INDEX(status,id),
+ FOREIGN KEY(buyer) REFERENCES accounts(id),
+ FOREIGN KEY(target_model) REFERENCES models(id)
+);

@@ -28,6 +28,7 @@ class CommerceTest {
     @Autowired JdbcTemplate db;
     @Autowired Checkout checkout;
     @Autowired Orders orders;
+    @Autowired TradeIns tradeIns;
     @Autowired Catalog catalog;
     @Autowired Seed seed;
     @Autowired Accounts accounts;
@@ -60,6 +61,39 @@ class CommerceTest {
     }
     String loginVersion(long id){
         return db.queryForObject("SELECT LEFT(password_hash,32) FROM accounts WHERE id=?",String.class,id);
+    }
+    @Test void tradeInQuoteIsPrivateAndDoesNotAlterOrdersOrStock() {
+        var form=new TradeIns.Request(UUID.randomUUID(),"Pixel 8",128,"WORN",1,"Trầy cạnh\nMáy hoạt động");
+        var submitted=tradeIns.submit(form,buyer);
+        long id=submitted.get("id");
+        assertEquals(submitted,tradeIns.submit(form,buyer));
+        assertEquals(409,assertThrows(Problem.class,()->tradeIns.submit(new TradeIns.Request(form.token(),"Khác",128,"WORN",1,""),buyer)).status);
+        assertTrue(tradeIns.list(false,other).stream().noneMatch(row->row.get("id").equals(id)));
+        assertEquals(403,assertThrows(Problem.class,()->tradeIns.list(true,other)).status);
+        var quote=new TradeIns.Decision("QUOTED",2500000L,"Kiểm tra màn hình khi nhận máy.");
+        assertEquals(403,assertThrows(Problem.class,()->tradeIns.decide(id,quote,buyer)).status);
+        assertEquals(409,assertThrows(Problem.class,()->tradeIns.choose(id,new TradeIns.Choice("INSPECTION_REQUESTED"),buyer)).status);
+        tradeIns.decide(id,quote,owner);
+        assertEquals(409,assertThrows(Problem.class,()->tradeIns.decide(id,quote,owner)).status);
+        assertEquals(409,assertThrows(Problem.class,()->tradeIns.choose(id,new TradeIns.Choice("INSPECTION_REQUESTED"),other)).status);
+        tradeIns.choose(id,new TradeIns.Choice("INSPECTION_REQUESTED"),buyer);
+        tradeIns.decide(id,new TradeIns.Decision("CLOSED",null,"Đã kiểm tra thực tế."),owner);
+        var row=tradeIns.list(false,buyer).stream().filter(item->item.get("id").equals(id)).findFirst().orElseThrow();
+        assertEquals("CLOSED",row.get("status"));
+        assertEquals(2500000L,((Number)row.get("amount")).longValue());
+        assertEquals(quote.note(),row.get("decisionNote"));
+        assertEquals("Đã kiểm tra thực tế.",row.get("closingNote"));
+        assertEquals(2,stock(first));
+    }
+    @Test void withdrawingTradeInBlocksAnyLaterQuote() {
+        var invalid=new TradeIns.Request(UUID.randomUUID(),"Pixel 8",128,"UNKNOWN",null," ");
+        assertEquals(400,assertThrows(Problem.class,()->tradeIns.submit(invalid,buyer)).status);
+        var form=new TradeIns.Request(UUID.randomUUID(),"Pixel 8",0,"DAMAGED",null,"");
+        long id=tradeIns.submit(form,buyer).get("id");
+        assertEquals(403,assertThrows(Problem.class,()->tradeIns.submit(form,owner)).status);
+        tradeIns.choose(id,new TradeIns.Choice("WITHDRAWN"),buyer);
+        assertEquals(409,assertThrows(Problem.class,()->tradeIns.decide(id,new TradeIns.Decision("QUOTED",1000000L,""),owner)).status);
+        assertEquals("WITHDRAWN",db.queryForObject("SELECT status FROM trade_ins WHERE id=?",String.class,id));
     }
     @Test void addressAndPassword(){
         var d=new Accounts.Delivery("Khách hàng","0900000000","Địa chỉ nhận hàng mẫu");

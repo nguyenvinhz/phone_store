@@ -175,7 +175,7 @@ export function Management(){
   const out=offers.filter(o=>status(o)==='out').length,low=offers.filter(o=>status(o)==='low').length
   const matchingOffers=offers.filter(o=>(stockFilter==='all'||status(o)===stockFilter)&&normalize(o.name+o.color+size(o.storage)).includes(normalize(query)))
   const matchingModels=models.filter(m=>normalize(m.name+' '+m.brand).includes(normalize(query)))
-  return <><Heading title="Quản lý cửa hàng"><a className="primary" href="#sales"><Package size={18}/>Đơn bán</a></Heading>
+  return <><Heading title="Quản lý cửa hàng"><div className="row wraprow"><a className="outline" href="#trade-desk">Thu cũ</a><a className="primary" href="#sales"><Package size={18}/>Đơn bán</a></div></Heading>
     <div className="stack box">
       <div className="row wraprow between"><div className="choices">
         {['Kho hàng','Mẫu máy'].map(t=><button className={'choice '+(tab===t?'selected':'')} key={t} aria-pressed={tab===t} onClick={()=>{setTab(t);search('')}}>{t}</button>)}</div>

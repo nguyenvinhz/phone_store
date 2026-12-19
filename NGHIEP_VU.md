@@ -35,6 +35,13 @@ Máy chủ xác nhận lại người mua, điện thoại, địa chỉ, giá v
 
 Nếu mất phản hồi, trang thanh toán tra cứu các mã đơn của chính người mua theo UUID. Tải lại trong cùng thẻ vẫn khôi phục được lượt vừa gửi. Trình duyệt chỉ lưu mã lượt và danh sách mã hàng kèm số lượng của giỏ, không lưu biểu mẫu giao hàng trong dữ liệu khôi phục. Nếu tìm thấy đơn, trang chuyển sang lịch sử để khách kiểm tra và tiếp tục payOS nếu cần. Chỉ xóa giỏ khi nội dung vẫn trùng khớp với giỏ đã gửi. Khi đổi thiết bị hoặc đóng thẻ, hãy xem lịch sử trước khi mua lại.
 
+## Thu cũ đổi mới và tư vấn
+
+- Khách đăng nhập gửi tên, dung lượng và tình trạng thiết bị, có thể chọn mẫu máy muốn đổi lên. Khách xem yêu cầu của mình ở mục Thu cũ đổi mới. Mỗi lượt gửi có mã chống tạo trùng khi cần thử lại.
+- Chủ cửa hàng mở **Quản lý thu cũ** để báo giá dự kiến hoặc từ chối kèm lý do. Khách chọn tiếp tục kiểm tra máy hoặc rút yêu cầu. Chủ cửa hàng có thể kết thúc hồ sơ đã chuyển sang kiểm tra và ghi lại kết quả.
+- Giá dự kiến dùng để trao đổi trước khi kiểm tra máy. Xác nhận giá thu thực tế và khoản chênh lệch là bước nghiệp vụ riêng. Đơn, tồn kho và thanh toán được cập nhật trong luồng mua hàng.
+- Chat tư vấn trả lời tự động trên trình duyệt, dùng giá và trạng thái còn hàng của danh mục tải từ MobiGo. Khách có thể hỏi về ngân sách, hãng, tên máy, chính sách hoặc cách theo dõi đơn. Nội dung chat chỉ tồn tại trong trang hiện tại.
+
 ## Vòng đời đơn
 
 | Trạng thái hiện tại | Người thực hiện | Bước hợp lệ tiếp theo | Tồn kho và tiền |
@@ -58,7 +65,7 @@ Bộ lọc **Cần đối soát hoàn tiền** hiển thị những đơn đã t
 
 | Nhóm | Kết quả trên máy phát triển |
 | --- | --- |
-| Spring Boot và MySQL | 25 bài kiểm thử, gồm nhập danh mục trên dữ liệu hiện có, sửa mẫu máy, xử lý giá thay đổi, giỏ nhiều máy, tranh mua máy cuối, gửi lại đơn, đối soát, hoàn kho và chữ ký payOS |
+| Spring Boot và MySQL | 27 bài kiểm thử, gồm phân quyền và trạng thái thu cũ, nhập danh mục, xử lý giá thay đổi, tranh mua máy cuối, gửi lại đơn, đối soát, hoàn kho và chữ ký payOS |
 | Chrome và API | Dùng dữ liệu thử để kiểm tra một đơn cho cả giỏ, khôi phục khi mất mạng, mua ngay, chủ quản lý kho, COD, hủy đơn, đánh giá, đổi trả và hộp thoại hoàn tiền mô phỏng |
 | Hiển thị | Kiểm tra trang chủ ở 320, 390, 768, 1024 và 1440 pixel. Kiểm tra luồng đặt hàng ở 390 pixel |
 

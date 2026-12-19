@@ -28,6 +28,8 @@ trap 'sudo systemctl stop "$unit" || true' EXIT
 for attempt in {1..45}; do
   if curl -fsS --max-time 3 http://127.0.0.1:8080/api/health 2>/dev/null | jq -e '.revision=="smoke" and .payos==true and .webhook==false'; then
     curl -fsS http://127.0.0.1:8080/ | grep -q 'MobiGo'
+    curl -fsS http://127.0.0.1:8080/trade-in.webp -o /dev/null
+    test "$(curl -sS -o /dev/null -w '%{http_code}' http://127.0.0.1:8080/api/trade-ins)" = 401
     curl -fsS http://127.0.0.1:8080/api/catalog | jq -e '
       (.models | length > 0) and (.offers | length > 0) and
       (.offers | all(has("seller")==false and has("shop")==false)) and
