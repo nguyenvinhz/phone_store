@@ -436,7 +436,7 @@ async function checkPickupAndWarranty(buyer,staff){
   await fill('issue','Máy cần kiểm tra âm thanh cuộc gọi.')
   await click('Gửi yêu cầu bảo hành')
   const buyerCase=page.locator('article.order').filter({hasText:serial})
-  await buyerCase.getByText('Chờ tiếp nhận',{exact:true}).waitFor()
+  await buyerCase.locator('.badge').getByText('Chờ tiếp nhận',{exact:true}).waitFor()
 
   page=staff
   await page.goto(base+'#warranty-desk')
@@ -451,7 +451,7 @@ async function checkPickupAndWarranty(buyer,staff){
 
   page=buyer
   await click('Tải lại bảo hành')
-  await buyerCase.getByText('Đã trả máy',{exact:true}).waitFor()
+  await buyerCase.locator('.badge').getByText('Đã trả máy',{exact:true}).waitFor()
   await buyerCase.getByText('Lịch sử xử lý',{exact:true}).click()
   await buyerCase.getByText('Đã cập nhật phần mềm và kiểm tra âm thanh.',{exact:false}).waitFor()
   await shot('warranty-history')

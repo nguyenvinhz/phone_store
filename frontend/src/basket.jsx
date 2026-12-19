@@ -161,10 +161,6 @@ export function Checkout({direct}){
   return <><Heading title="Thanh toán" back={back}/>
     <form className="split" onSubmit={place}>
       <div className="stack">
-        <div className="stack box"><h2>Thông tin nhận hàng</h2>
-          {saved||addressError?<DeliveryFields user={user} saved={saved} pickup={pickupMode}/>:<Busy/>}
-          <Field name="note" label="Ghi chú (tùy chọn)" required={false} maxLength="300"/>
-        </div>
         <div className="stack box"><h2 className="row">{pickupMode?<Store/>:<Truck/>}Cách nhận hàng</h2>
           {(locations?.length>0||pickupMode)&&<div className="choices" role="group" aria-label="Cách nhận hàng">
             <label className="row"><input type="radio" name="fulfillment" checked={!pickupMode} disabled={busy} onChange={()=>choosePickupMode(false)}/>Giao tận nơi</label>
@@ -182,6 +178,10 @@ export function Checkout({direct}){
             <label className="row"><input type="radio" name="shipping" value="standard" checked={!express} disabled={busy} onChange={()=>toggle(false)}/>Tiêu chuẩn · 3–5 ngày · Miễn phí</label>
             <label className="row"><input type="radio" name="shipping" value="express" checked={express} disabled={busy} onChange={()=>toggle(true)}/>Giao nhanh · 1–2 ngày · 50.000₫ cho cả đơn</label>
           </>}
+        </div>
+        <div className="stack box"><h2>Thông tin nhận hàng</h2>
+          {saved||addressError?<DeliveryFields user={user} saved={saved} pickup={pickupMode}/>:<Busy/>}
+          <Field name="note" label="Ghi chú (tùy chọn)" required={false} maxLength="300"/>
         </div>
         <div className="stack box"><h2 className="row"><Banknote/>Phương thức thanh toán</h2>
           <label className="row"><input type="radio" name="payment" value="cod" checked={!online} disabled={busy} onChange={()=>setOnline(false)}/>{pickupMode?'Thanh toán tại cửa hàng':'Thanh toán khi nhận hàng (COD)'}</label>
