@@ -40,7 +40,7 @@ Nếu mất phản hồi, trang thanh toán tra cứu các mã đơn của chín
 - Khách đăng nhập gửi tên, dung lượng và tình trạng thiết bị, có thể chọn mẫu máy muốn đổi lên. Khách xem yêu cầu của mình ở mục Thu cũ đổi mới. Mỗi lượt gửi có mã chống tạo trùng khi cần thử lại.
 - Chủ cửa hàng mở **Quản lý thu cũ** để báo giá dự kiến hoặc từ chối kèm lý do. Khách chọn tiếp tục kiểm tra máy hoặc rút yêu cầu. Chủ cửa hàng có thể kết thúc hồ sơ đã chuyển sang kiểm tra và ghi lại kết quả.
 - Giá dự kiến dùng để trao đổi trước khi kiểm tra máy. Xác nhận giá thu thực tế và khoản chênh lệch là bước nghiệp vụ riêng. Đơn, tồn kho và thanh toán được cập nhật trong luồng mua hàng.
-- Chat tư vấn trả lời tự động trên trình duyệt, dùng giá và trạng thái còn hàng của danh mục tải từ MobiGo. Khách có thể hỏi về ngân sách, hãng, tên máy, chính sách hoặc cách theo dõi đơn. Nội dung chat chỉ tồn tại trong trang hiện tại.
+- Chat tư vấn hỏi ngân sách và nhu cầu, có thể lọc thêm theo hãng hoặc hệ điều hành. Khi đề xuất, chat kiểm tra giá và tồn kho mới nhất từ danh mục, chọn tối đa ba mẫu rồi so sánh giá, chip, màn hình, camera và dung lượng. Khi có ít mẫu, chat hiển thị đúng số mẫu tìm thấy. Nội dung chat chỉ tồn tại trong trang hiện tại.
 
 ## Vòng đời đơn
 

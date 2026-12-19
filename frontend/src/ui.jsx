@@ -7,6 +7,22 @@ export const money=n=>new Intl.NumberFormat('vi-VN').format(n)+'₫'
 export const size=n=>n>=1024?(n/1024)+' TB':n+' GB'
 export const unique=list=>[...new Set(list)]
 export const normalize=str=>str.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replaceAll('đ','d').replace(/\s/g,'')
+export function catalogModels(catalog){
+  function byModel(rows){
+    const grouped=new Map()
+    for(const row of rows){
+      if(!grouped.has(row.model))grouped.set(row.model,[])
+      grouped.get(row.model).push(row)
+    }
+    return grouped
+  }
+  const offers=byModel(catalog.offers),reviews=byModel(catalog.reviews)
+  return catalog.models.flatMap(model=>{
+    const variants=(offers.get(model.id)||[]).map(o=>({...o,image:model.image,name:model.name}))
+    const best=variants.find(o=>o.stock>0)||variants[0]
+    return best?[{...model,offers:variants,best,reviews:reviews.get(model.id)||[]}]:[]
+  })
+}
 export function matchCatalog(models,query){
   const terms=query.trim().split(/[\s,]+/).map(normalize).filter(Boolean)
   if(!terms.length)return models

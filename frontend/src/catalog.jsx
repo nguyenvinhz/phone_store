@@ -30,14 +30,15 @@ function Hero({browse,deals,models}){
     update()
     return ()=>{observer.disconnect();preference.removeEventListener('change',update);document.removeEventListener('visibilitychange',update)}
   },[])
-  const rotating=canMove&&!paused&&!hovered&&!focused&&slides.length>1
+  const animated=canMove&&!paused
+  const rotating=animated&&!hovered&&!focused&&slides.length>1
   useEffect(()=>{
     if(!rotating)return
     const timer=setTimeout(()=>turn((p+1)%slides.length),7500)
     return ()=>clearTimeout(timer)
   },[rotating,p,slides.length])
   const move=index=>{setPaused(true);turn(index)}
-  return <div className="spotlight">
+  return <div className={'spotlight'+(animated?' motion-active':'')}>
     <section className={'hero '+(m?'hero-phone':'hero-store')+(rotating?' rotating':'')} aria-label="Sản phẩm tiêu điểm" ref={hero}
       onPointerEnter={e=>{if(e.pointerType==='mouse')setHovered(true)}} onPointerLeave={()=>setHovered(false)}
       onFocus={()=>setFocused(true)} onBlur={e=>{if(!e.currentTarget.contains(e.relatedTarget))setFocused(false)}}>
@@ -49,7 +50,11 @@ function Hero({browse,deals,models}){
         {m?<a href={'#phone/'+m.id} className="cta">Xem sản phẩm <ArrowRight size={18}/></a>:
           <button type="button" className="cta" onClick={browse}>Khám phá điện thoại <ArrowRight size={18}/></button>}
       </div>
-      {m&&<div className="hero-art" key={m.id}><Phone image={m.image}/></div>}
+      {m?<div className="hero-art" key={m.id}><Phone image={m.image}/></div>:
+        <div className="hero-scene" aria-hidden="true">
+          <div className="hero-glow"/><span className="hero-ground"/>
+          <img className="hero-devices" src="/hero-phones.webp" width="880" height="880" alt="" fetchPriority="high" decoding="async"/>
+        </div>}
       {slides.length>1&&<>
         <div className="indicators">{slides.map((x,i)=><button key={x?.id||0} aria-label={x?.name||'Giới thiệu cửa hàng'} aria-pressed={i===p} onClick={()=>move(i)}/>)}</div>
         <div className="arrows"><button className="rotation-toggle" aria-label={paused?'Bật tự chuyển banner':'Tạm dừng banner'} onClick={()=>{
