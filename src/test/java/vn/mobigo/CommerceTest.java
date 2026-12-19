@@ -156,6 +156,39 @@ class CommerceTest {
         orders.transition(code,new Orders.Change("REFUNDED","REF-TEST-INST"),owner);
         assertEquals(2,stock(first));
     }
+    @Test void onlyOwnerCanEditCloseAndReopenOnePointAtATime() throws Exception {
+        String a="MobiGo A "+UUID.randomUUID(), b="MobiGo B "+UUID.randomUUID();
+        var point=new PickupLocations.Settings(a,"Quầy thử nghiệm A01","08:00–19:00",false,0);
+        pickupLocations.create(point,owner);
+        pickupLocations.create(new PickupLocations.Settings(b,"Quầy thử nghiệm B02","09:00–20:00",true,0),owner);
+        var hidden=pickupLocations.list(true,owner).stream().filter(p->p.name().equals(a)).findFirst().orElseThrow();
+        assertFalse(hidden.active());
+        assertTrue(pickupLocations.list(false,buyer).stream().noneMatch(p->p.id()==hidden.id()));
+        assertEquals(403,assertThrows(Problem.class,()->pickupLocations.list(true,buyer)).status);
+        var open=new PickupLocations.Settings(a,"Quầy A01 đã cập nhật","09:00–21:00",true,hidden.version());
+        assertEquals(403,assertThrows(Problem.class,()->pickupLocations.update(hidden.id(),open,buyer)).status);
+        assertEquals(400,assertThrows(Problem.class,()->pickupLocations.update(hidden.id(),
+            new PickupLocations.Settings(a,open.address(),open.hours(),true,null),owner)).status);
+        assertEquals(400,assertThrows(Problem.class,()->pickupLocations.update(hidden.id(),
+            new PickupLocations.Settings(a,open.address(),open.hours(),null,hidden.version()),owner)).status);
+        pickupLocations.update(hidden.id(),open,owner);
+        var current=pickupLocations.list(false,buyer).stream().filter(p->p.id()==hidden.id()).findFirst().orElseThrow();
+        assertEquals(open.address(),current.address());
+        assertEquals(open.hours(),current.hours());
+        assertEquals(409,assertThrows(Problem.class,()->pickupLocations.update(hidden.id(),point,owner)).status);
+        var request=new Checkout.Request(UUID.randomUUID(),"Khách thử","0912345678","","","",false,List.of(item()),current.id(),current.version());
+        assertEquals(0,checkout.quote(request,buyer).getFirst().shipping());
+        pickupLocations.update(current.id(),new PickupLocations.Settings(a,current.address(),current.hours(),false,current.version()),owner);
+        var visible=pickupLocations.list(false,buyer);
+        assertTrue(visible.stream().noneMatch(p->p.name().equals(a)));
+        assertTrue(visible.stream().anyMatch(p->p.name().equals(b)));
+        assertEquals(409,assertThrows(Problem.class,()->checkout.checkout(request,buyer)).status);
+        var closed=pickupLocations.list(true,owner).stream().filter(p->p.id()==current.id()).findFirst().orElseThrow();
+        pickupLocations.update(current.id(),new PickupLocations.Settings(a,closed.address(),closed.hours(),true,closed.version()),owner);
+        assertTrue(pickupLocations.list(false,buyer).stream().anyMatch(p->p.id()==current.id()&&p.active()));
+        assertEquals(409,assertThrows(Problem.class,()->checkout.checkout(request,buyer)).status);
+        assertEquals(2,stock(first));
+    }
     @Test void pickupUsesAnActiveLocationAndKeepsItsSnapshot() throws Exception {
         var settings=new PickupLocations.Settings("Điểm nhận kiểm thử","10 đường Kiểm Thử, Thành phố Mẫu","09:00–18:00",true,0);
         assertEquals(403,assertThrows(Problem.class,()->pickupLocations.create(settings,buyer)).status);

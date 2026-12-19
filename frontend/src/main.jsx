@@ -203,6 +203,7 @@ function Profile(){
 function InfoDialog({close}){
   return <Modal title="Hướng dẫn mua hàng" close={close}><div className="stack">
     <b>Giữ máy và đặt cọc</b><p>Chọn điểm nhận để giữ máy và thanh toán tại cửa hàng. Đơn giao tận nhà được xác nhận sau khi đặt cọc qua payOS. Phần còn lại trả khi nhận máy.</p>
+    <a className="link" href="#stores" onClick={close}>Xem địa chỉ và giờ mở cửa</a>
     <b>Vận chuyển</b><p>Tính từ khi cửa hàng xác nhận đơn, giao tiêu chuẩn miễn phí trong khoảng 3–5 ngày, giao nhanh 50.000₫ trong khoảng 1–2 ngày.</p>
     <b>Hủy đơn, đổi trả và bảo hành</b><p>Bạn có thể hủy lượt giữ máy trước khi xác nhận hoặc khi máy đã sẵn sàng nhận. Trước khi chuyển tiền, có thể hủy trên trang payOS. Khi đã cọc, vào Đơn hàng để yêu cầu hủy và hoàn cọc trước lúc bắt đầu giao. Khách có 7 ngày sau khi nhận để yêu cầu trả hàng. Mục Đơn hàng cũng cho phép gửi hồ sơ bảo hành theo từng máy.</p>
     <b>Về bản chạy thử</b><p>Giá và tồn kho để minh họa. Không giao hàng thật. Vui lòng dùng thông tin giả. QR payOS có thể nhận tiền thật, không chuyển tiền khi dùng thử.</p>
@@ -314,7 +315,8 @@ function App(){
     case 'management':content=staff&&<Management/>;break
     case 'trade-in':content=<TradeIn key={url} targetId={+id}/>;break
     case 'trade-desk':content=staff&&<TradeDesk/>;break
-    case 'pickup-desk':content=staff&&<PickupDesk/>;break
+    case 'stores':content=<PickupDesk key="stores"/>;break
+    case 'pickup-desk':content=staff&&<PickupDesk key="pickup-desk" manage/>;break
     case 'warranty':content=<WarrantyDesk key="warranty"/>;break
     case 'warranty-desk':content=staff&&<WarrantyDesk key="warranty-desk" manage/>;break
     case 'installments':content=!staff&&(id?<InstallmentRequest key={url} offerId={+id}/>:<InstallmentDesk key="installments"/>);break
@@ -328,6 +330,7 @@ function App(){
     <Header/>
     <main className="wrap" id="store-main" tabIndex={-1}>{required?<Busy/>:content||<Empty title="Trang không tồn tại"/>}</main>
     <footer><div className="wrap row between"><button onClick={home}><Mark/></button>
+      <a className="footer-trade" href="#stores"><Shop size={18}/>Cửa hàng</a>
       <button onClick={()=>setDialog('info')}><Info/> Hỗ trợ mua hàng</button>
       <button onClick={()=>setDialog('info')}><ShieldCheck/> Đổi trả và bảo hành</button>
       <a className="footer-trade" href="#trade-in"><Repeat2 size={18}/> Thu cũ đổi mới</a>

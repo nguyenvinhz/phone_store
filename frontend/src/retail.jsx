@@ -1,59 +1,109 @@
 import {useRef,useState} from 'react'
-import {MapPin,Plus,RefreshCw,ShieldCheck} from 'lucide-react'
+import {Clock3,MapPin,Plus,RefreshCw,ShieldCheck,Store,Search,Pencil,Power} from 'lucide-react'
 import {api,Busy,Empty,Fail,Field,formData,go,Heading,Modal,normalize,useQuery,useStore} from './ui'
 
-function PickupEditor({location,close,done}){
+function PickupEditor({location,toggle,close,done,refresh}){
   const [error,fail]=useState(''),[busy,setBusy]=useState(false)
+  const action=location.active?'Đóng điểm nhận':'Mở điểm nhận'
   async function submit(event){
     event.preventDefault()
     if(busy)return
-    const fields=formData(event)
+    const {name,address,hours,active}=toggle?location:formData(event)
     setBusy(true);fail('')
     try{
       await api('pickup-locations'+(location.id?'/'+location.id:''),{
-        name:fields.name,address:fields.address,hours:fields.hours,
-        active:fields.active==='on',version:location.version||0
+        name,address,hours,active:toggle?!active:active==='on',version:location.version??0
       })
-      done()
-    }catch(error){fail(error.message)}finally{setBusy(false)}
+      done(toggle?(location.active?'Đã đóng ':'Đã mở ')+name:'Đã lưu điểm nhận hàng')
+    }catch(error){
+      if(error.status===409)refresh()
+      fail(error.message)
+    }finally{setBusy(false)}
   }
-  return <Modal title={location.id?'Sửa điểm nhận hàng':'Thêm điểm nhận hàng'} close={close}>
+  return <Modal title={toggle?action:location.id?'Sửa điểm nhận hàng':'Thêm điểm nhận hàng'} close={()=>{if(!busy)close()}}>
     <form className="stack" onSubmit={submit}>
-      <Field name="name" label="Tên điểm nhận" defaultValue={location.name} minLength={2} maxLength={90}/>
-      <Field name="address" label="Địa chỉ điểm nhận" defaultValue={location.address} minLength={12} maxLength={250}/>
-      <Field name="hours" label="Giờ mở cửa" defaultValue={location.hours} minLength={2} maxLength={120}/>
-      <label className="row"><input name="active" type="checkbox" defaultChecked={location.active}/>Cho phép đặt nhận tại đây</label>
+      {toggle?<><b>{location.name}</b><p>{location.address}</p>
+        <p>{location.active?'Cửa hàng sẽ ngừng nhận yêu cầu mới. Các đơn đã đặt vẫn giữ nguyên địa chỉ và giờ nhận máy.':'Khách có thể chọn cửa hàng này khi đặt giữ máy hoặc đăng ký trả góp.'}</p>
+      </>:<>
+        <Field name="name" label="Tên điểm nhận" defaultValue={location.name} minLength={2} maxLength={90}/>
+        <Field name="address" label="Địa chỉ điểm nhận" defaultValue={location.address} minLength={12} maxLength={250}/>
+        <Field name="hours" label="Giờ mở cửa" defaultValue={location.hours} minLength={2} maxLength={120} placeholder="08:00–21:00 hằng ngày"/>
+        <label className="row"><input name="active" type="checkbox" defaultChecked={location.active}/>Cho phép đặt nhận tại đây</label>
+      </>}
       <Fail message={error}/>
-      <button className="primary" disabled={busy}>{busy?'Đang lưu…':'Lưu điểm nhận'}</button>
+      <div className="row actions">
+        <button type="button" className="outline" disabled={busy} onClick={close}>Hủy</button>
+        <button className="primary" disabled={busy}>{busy?'Đang lưu…':toggle?action:'Lưu điểm nhận'}</button>
+      </div>
     </form>
   </Modal>
 }
 
-export function PickupDesk(){
+function searchKey(text){
+  return normalize(text).replace(/[^a-z0-9]/g,'')
+}
+
+export function PickupDesk({manage=false}){
   const {notify}=useStore()
-  const [locations,reload,error]=useQuery('pickup-locations?manage=true')
-  const [editor,edit]=useState(null)
-  return <>
-    <Heading title="Điểm nhận hàng" back="management">
-      <button className="primary" onClick={()=>edit({active:false})}><Plus size={18}/>Thêm điểm nhận</button>
+  const [locations,reload,error]=useQuery('pickup-locations'+(manage?'?manage=true':''))
+  const [editor,edit]=useState(null),[query,search]=useState(''),[status,filter]=useState('all')
+  const open=locations?.filter(p=>p.active).length||0
+  const terms=query.split(/\s+/).map(searchKey).filter(Boolean)
+  const visible=locations?.filter(point=>{
+    if(status!=='all'&&point.active!==(status==='open'))return false
+    const index=searchKey(point.name+' '+point.address)
+    const aliases=index.replaceAll('hochiminh','hcm')
+    return terms.every(term=>index.includes(term)||aliases.includes(term))
+  })
+  function reset(){filter('all');search('')}
+  function done(message){
+    if(!editor.location.id)reset()
+    edit(null);reload();notify(message)
+  }
+  return <section className="pickup-desk">
+    <Heading title={manage?'Điểm nhận hàng':'Cửa hàng MobiGo'} back={manage?'management':'home'}>
+      {manage?<button className="primary" onClick={()=>edit({location:{active:false}})}><Plus size={18}/>Thêm điểm nhận</button>:
+        <a className="primary" href="#home">Chọn điện thoại</a>}
     </Heading>
     <div className="stack">
+      {!manage&&<div className="pickup-guide">
+        <Store size={28}/><div><h3>Giữ máy trước, thanh toán tại quầy</h3>
+          <p>Chọn “Nhận tại cửa hàng” khi thanh toán. Bạn có 24 giờ để nhận máy từ khi cửa hàng báo sẵn sàng.</p>
+          <small>Điểm có ghi “mô phỏng” chỉ dùng để thử đặt hàng. Vui lòng không đến nhận máy tại các địa chỉ này.</small>
+        </div>
+      </div>}
+      <div className="pickup-tools">
+        <label className="pickup-search"><Search size={18}/><input type="search" aria-label="Tìm điểm nhận" value={query} onChange={e=>search(e.target.value)} placeholder="Tìm cửa hàng, địa chỉ, thành phố…"/></label>
+        {manage&&<select aria-label="Trạng thái điểm nhận" value={status} onChange={e=>filter(e.target.value)}>
+          <option value="all">Tất cả ({locations?.length||0})</option>
+          <option value="open">Đang nhận đơn ({open})</option>
+          <option value="closed">Đã đóng ({(locations?.length||0)-open})</option>
+        </select>}
+        <button className="outline" aria-label="Tải lại điểm nhận" title="Tải lại điểm nhận" onClick={reload}><RefreshCw size={17}/></button>
+      </div>
       <Fail message={error}/>
       {!locations&&!error&&<Busy/>}
-      {locations?.length===0&&<Empty title="Chưa có điểm nhận hàng"/>}
-      {locations?.map(location=><article key={location.id} className="box stack">
-        <div className="row between wraprow">
-          <h3 className="row"><MapPin size={18}/>{location.name}</h3>
-          <span className="badge">{location.active?'Đang nhận đơn':'Đã ẩn'}</span>
-        </div>
-        <div className="row between wraprow"><div>
-          <p>{location.address}</p><p>{location.hours}</p>
-        </div><button className="outline" onClick={()=>edit(location)}>Sửa điểm nhận</button></div>
-      </article>)}
+      {!error&&locations&&visible.length===0&&<div className="box stack" role="status">
+        <h3>{locations.length?'Không tìm thấy điểm nhận phù hợp':manage?'Chưa có điểm nhận hàng':'Hiện chưa có cửa hàng nhận giữ máy'}</h3>
+        {!!locations.length&&<button className="link" onClick={reset}>Xóa bộ lọc</button>}
+      </div>}
+      <div className="pickup-grid">
+        {visible?.map(location=><article key={location.id} className="box pickup-card" aria-label={location.name}>
+          <div className="row between"><span className="pickup-icon"><Store size={22}/></span>
+            <span className={'pickup-state'+(location.active?'':' closed')}>{location.active?'Đang nhận đơn':'Đã đóng'}</span></div>
+          <h3>{location.name}</h3>
+          <p><MapPin size={17}/>{location.address}</p>
+          <p><Clock3 size={17}/>{location.hours}</p>
+          {manage&&<div className="pickup-actions">
+            <button className="outline" onClick={()=>edit({location})}><Pencil size={15}/>Sửa điểm nhận</button>
+            <button className={location.active?'outline':'primary'} onClick={()=>edit({location,toggle:true})}>
+              <Power size={15}/>{location.active?'Đóng điểm nhận':'Mở điểm nhận'}</button>
+          </div>}
+        </article>)}
+      </div>
     </div>
-    {editor&&<PickupEditor location={editor} close={()=>edit(null)}
-      done={()=>{edit(null);reload();notify('Đã lưu điểm nhận hàng')}}/>}
-  </>
+    {editor&&<PickupEditor {...editor} close={()=>edit(null)} refresh={reload} done={done}/>}
+  </section>
 }
 
 const warrantyStates={
