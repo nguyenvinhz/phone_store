@@ -95,21 +95,45 @@ function Header(){
     </div></nav>
   </div></header>
 }
+function useEmailCode(purpose,email,fail){
+  const [sending,setSending]=useState(false)
+  const [sent,setSent]=useState({})
+  const [,tick]=useState(0)
+  const key=purpose+':'+email.trim().toLowerCase()
+  const remaining=Math.max(0,Math.ceil(((sent[key]||0)-Date.now())/1000))
+  const counting=remaining>0
+  useEffect(()=>{
+    if(!counting)return
+    const timer=setInterval(()=>tick(n=>n+1),1000)
+    return ()=>clearInterval(timer)
+  },[counting])
+  async function send(e){
+    const input=e.currentTarget.form.elements.email
+    if(sending||remaining||(input&&!input.reportValidity()))return
+    setSending(true);fail('')
+    try{
+      await api('auth/email-code',purpose==='CHANGE'?{purpose}:{purpose,email})
+      setSent(previous=>({...previous,[key]:Date.now()+60000}))
+    }catch(error){fail(error.message)}finally{setSending(false)}
+  }
+  function fields(busy){
+    return <>
+      <button type="button" className="outline" onClick={send} disabled={busy||sending||counting}>
+        {sending?'Đang gửi…':remaining?'Gửi lại sau '+remaining+' giây':sent[key]?'Gửi lại mã xác thực':'Gửi mã xác thực'}</button>
+      {sent[key]&&<p role="status">Kiểm tra email để lấy mã gồm 8 chữ số. Mã có hiệu lực trong 10 phút.</p>}
+      <Field key={key} label="Mã xác thực email" name="code" inputMode="numeric" autoComplete="one-time-code"
+        pattern="[0-9]{8}" minLength={8} maxLength={8}/>
+    </>
+  }
+  return {sending,fields,clear:()=>setSent({})}
+}
 function Auth({required}){
   const {setAuth,signIn,home,notify}=useStore()
   const [mode,switchMode]=useState('login'),[error,fail]=useState(''),[busy,setBusy]=useState(false)
-  const [sending,setSending]=useState(false),[sent,setSent]=useState(false)
+  const [email,setEmail]=useState('')
   const register=mode==='register',reset=mode==='reset',emailStep=register||reset
-  function change(next){switchMode(next);fail('');setSent(false)}
-  async function sendCode(e){
-    const input=e.currentTarget.form.elements.email
-    if(!input.reportValidity()||sending)return
-    setSending(true);fail('')
-    try{
-      await api('auth/email-code',{purpose:register?'REGISTER':'RESET',email:input.value})
-      setSent(true)
-    }catch(error){fail(error.message)}finally{setSending(false)}
-  }
+  const {sending,fields,clear}=useEmailCode(register?'REGISTER':'RESET',email,fail)
+  function change(next){switchMode(next);fail('');setEmail('')}
   async function submit(e){
     e.preventDefault()
     const data=formData(e)
@@ -118,7 +142,7 @@ function Auth({required}){
     try{
       if(reset){
         await api('auth/reset',{email:data.email,code:data.code,newPassword:data.password})
-        change('login');notify('Đã đặt lại mật khẩu. Hãy đăng nhập bằng mật khẩu mới.')
+        clear();change('login');notify('Đã đặt lại mật khẩu. Hãy đăng nhập bằng mật khẩu mới.')
       }else signIn(await api(register?'register':'login',data))
     }
     catch(e){fail(e.message)}finally{setBusy(false)}
@@ -127,42 +151,30 @@ function Auth({required}){
     {required&&<p>Đăng nhập để đặt hàng và theo dõi đơn của bạn.</p>}
     <form className="stack" key={mode} onSubmit={submit}>
     {register&&<Field label="Họ và tên" name="name" autoComplete="name" minLength="2" maxLength="80"/>}
-    <Field label="Email" name="email" type="email" autoComplete="email" maxLength="120" onChange={()=>setSent(false)}/>
-    {emailStep&&<><button type="button" className="outline" onClick={sendCode} disabled={busy||sending}>
-        {sending?'Đang gửi…':sent?'Gửi lại mã xác thực':'Gửi mã xác thực'}</button>
-      {sent&&<p role="status">Kiểm tra hộp thư của địa chỉ vừa nhập để lấy mã xác thực.</p>}
-      <CodeField/></>}
+    <Field label="Email" name="email" type="email" autoComplete="email" maxLength="120" value={email}
+      readOnly={sending} onChange={e=>{setEmail(e.target.value);fail('')}}/>
+    {emailStep&&fields(busy)}
     <Field label={reset?'Mật khẩu mới':'Mật khẩu'} name="password" type="password" placeholder="Tối thiểu 8 ký tự" minLength="8" maxLength="128" autoComplete={emailStep?'new-password':'current-password'}/>
     <Fail message={error}/><button className="primary" disabled={busy||sending}>{busy?'Đang xử lý…':register?'Đăng ký':reset?'Đặt lại mật khẩu':'Đăng nhập'}</button>
-    {emailStep?<button type="button" className="link" onClick={()=>change('login')}>Đã có tài khoản? Đăng nhập</button>:
-      <><button type="button" className="link" onClick={()=>change('reset')}>Quên mật khẩu?</button>
-        <button type="button" className="link" onClick={()=>change('register')}>Chưa có tài khoản? Đăng ký</button></>}
+    {emailStep?<button type="button" className="link" disabled={busy||sending} onClick={()=>change('login')}>Đã có tài khoản? Đăng nhập</button>:
+      <><button type="button" className="link" disabled={busy} onClick={()=>change('reset')}>Quên mật khẩu?</button>
+        <button type="button" className="link" disabled={busy} onClick={()=>change('register')}>Chưa có tài khoản? Đăng ký</button></>}
     </form></Modal>
-}
-function CodeField(){
-  return <Field label="Mã xác thực email" name="code" inputMode="numeric" autoComplete="one-time-code"
-    pattern="[0-9]{8}" minLength={8} maxLength={8}/>
 }
 function Profile(){
   const {user,notify}=useStore()
   const [saved,reload,error]=useQuery('address')
   const [pending,setPending]=useState(false),[failure,fail]=useState({})
-  const [sending,setSending]=useState(false),[sent,setSent]=useState(false)
-  async function sendChangeCode(){
-    if(sending)return
-    setSending(true);fail({})
-    try{await api('auth/email-code',{purpose:'CHANGE'});setSent(true)}
-    catch(e){fail({password:e.message})}finally{setSending(false)}
-  }
+  const {sending,fields,clear}=useEmailCode('CHANGE',user.email,password=>fail(errors=>({...errors,password})))
   async function save(path,e){
     e.preventDefault()
-    if(pending)return
+    if(pending||path==='password'&&sending)return
     const form=e.currentTarget
     const body=path==='address/remove'?{}:formData(e)
     setPending(true);fail({})
     try{
       await api(path,body)
-      if(path==='password'){form.reset();setSent(false)}
+      if(path==='password'){form.reset();clear()}
       else reload()
       notify(path==='password'?'Đã đổi mật khẩu và đăng xuất các phiên khác':path==='address'?'Đã lưu địa chỉ':'Đã xóa địa chỉ')
     }catch(e){fail({[path==='password'?'password':'address']:e.message})}
@@ -182,12 +194,9 @@ function Profile(){
         <p>{user.name} · {user.email}</p>
         <Field label="Mật khẩu hiện tại" name="currentPassword" type="password" autoComplete="current-password" maxLength="128"/>
         <Field label="Mật khẩu mới" name="newPassword" type="password" minLength="8" maxLength="128" placeholder="Tối thiểu 8 ký tự" autoComplete="new-password"/>
-        <button type="button" className="outline" onClick={sendChangeCode} disabled={pending||sending}>
-          {sending?'Đang gửi…':sent?'Gửi lại mã xác thực':'Gửi mã xác thực'}</button>
-        {sent&&<p role="status">Đã gửi mã đến email xác thực của tài khoản.</p>}
-        <CodeField/>
+        {fields(pending)}
         <Fail message={failure.password}/>
-        <button className="primary" disabled={pending}>Đổi mật khẩu</button>
+        <button className="primary" disabled={pending||sending}>Đổi mật khẩu</button>
       </form>
     </div></>
 }

@@ -368,6 +368,29 @@ class CommerceTest {
         assertThrows(Problem.class,()->orders.transition(code,new Orders.Change("REFUNDED","REF-TEST1"),owner));
         assertEquals(2,stock(first));
     }
+    @Test void deliveryCollectsOnlyTheBalanceAfterOneVerifiedDeposit() throws Exception {
+        var production=new Checkout(db,accounts,gateway,invoices,10);
+        var r=request("MOBI200",item());
+        var price=production.quote(r,buyer).getFirst();
+        String code=production.online(r,buyer).getFirst();
+        assertEquals(List.of(code),production.online(r,buyer));
+        assertEquals(409,assertThrows(Problem.class,()->move(code,"CONFIRMED")).status);
+        long payment=db.queryForObject("SELECT order_code FROM payos_payments WHERE buyer=4 AND token=?",Long.class,r.token().toString());
+        db.update("UPDATE payos_payments SET link_id='TEST_DELIVERY' WHERE order_code=?",payment);
+        var receipt=webhook(payment,price.deposit(),"TEST_DELIVERY");
+        payments.webhook(receipt);
+        payments.webhook(receipt);
+        var row=orders.list(false,buyer).stream().filter(o->code.equals(o.get("code"))).findFirst().orElseThrow();
+        assertEquals("NEW",row.get("status"));
+        assertEquals("DEPOSIT_PAID",row.get("payment"));
+        assertEquals(price.deposit(),((Number)row.get("depositPaid")).longValue());
+        assertEquals(price.total()-price.deposit(),((Number)row.get("balance")).longValue());
+        deliver(code);
+        payments.webhook(receipt);
+        assertEquals(List.of("AWAITING_PAYMENT","NEW","CONFIRMED","SHIPPING","DELIVERED"),
+            db.queryForList("SELECT status FROM order_events WHERE code=? ORDER BY id",String.class,code));
+        assertEquals(1,stock(first));
+    }
     @Test void anUnpaidStoreReservationExpiresAndRestocksOnlyOnce() throws Exception {
         var production=new Checkout(db,accounts,gateway,invoices,10);
         var settings=new PickupLocations.Settings("Điểm giữ máy", "Số 1 đường Kiểm Thử", "09:00–18:00", true, 0);
