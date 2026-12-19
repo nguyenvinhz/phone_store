@@ -6,6 +6,17 @@ const password=readFileSync('.local/settings.properties','utf8').match(/seed-pas
 const base='http://127.0.0.1:8091/'
 const email='qa'+Date.now()+'@example.com'
 const buyerName='Khách kiểm thử '+Date.now().toString().slice(-6)
+async function mailCode(purpose){
+  const path='.local/mail-capture/'+purpose+'-'+Buffer.from(email).toString('hex')+'.txt'
+  for(let i=0;i<60;i++){
+    try{
+      const value=readFileSync(path,'utf8')
+      if(/^\d{8}$/.test(value))return value
+    }catch(error){if(error.code!=='ENOENT')throw error}
+    await new Promise(resolve=>setTimeout(resolve,100))
+  }
+  throw new Error('Email fixture not received for '+purpose)
+}
 const errors=[]
 let page,browser
 let expectedPriceConflict=false
@@ -189,6 +200,8 @@ async function run(){
   await fill('name',buyerName)
   await fill('email',email)
   await fill('password','DemoTest-987654')
+  await click('Gửi mã xác thực')
+  await fill('code',await mailCode('REGISTER'))
   await page.locator('dialog .primary').click()
   await fill('phone','0900000000')
   await fill('address','Số 1, đường kiểm thử, phường Bến Thành, TP HCM')
@@ -272,6 +285,8 @@ async function run(){
   await see('Đã lưu địa chỉ')
   await fill('currentPassword','DemoTest-987654')
   await fill('newPassword','MobiGo-123-new')
+  await click('Gửi mã xác thực')
+  await fill('code',await mailCode('CHANGE'))
   const passwordChange=page.waitForResponse(r=>r.url()===base+'api/password'&&r.request().method()==='POST',{timeout:20000})
   await click('Đổi mật khẩu')
   assert.equal((await passwordChange).ok(),true)
@@ -411,9 +426,14 @@ async function checkPickupAndWarranty(buyer,staff){
   await page.getByRole('textbox',{name:'Địa chỉ giao hàng'}).waitFor({state:'hidden'})
   await page.getByText('Thanh toán tại cửa hàng',{exact:true}).waitFor()
   await page.waitForSelector('.parcel')
+  await page.getByRole('checkbox',{name:'Gửi yêu cầu hóa đơn điện tử'}).check()
+  await page.getByLabel('Loại hóa đơn').selectOption('BUSINESS')
+  await fill('invoiceName','Công ty Kiểm thử')
+  await fill('invoiceTaxCode','1234567890')
+  await fill('invoiceAddress',address)
   await shot('pickup-checkout')
   await click('Xác nhận đặt hàng')
-  await see('Đặt hàng thành công!')
+  await see('Đã gửi yêu cầu giữ máy')
   const code=await page.getByText(/^MG[A-F0-9]{13}$/).textContent()
   await link('Theo dõi đơn hàng')
   await page.locator('.order').filter({hasText:code}).getByText('Nhận tại '+point,{exact:true}).waitFor()
@@ -426,8 +446,22 @@ async function checkPickupAndWarranty(buyer,staff){
   await see('Sẵn sàng nhận tại cửa hàng')
   await transition('Đã bàn giao và thu tiền')
   await see('Đã nhận tại cửa hàng')
+  await page.goto(base+'#invoice-desk')
+  await page.getByRole('searchbox',{name:'Tìm hóa đơn'}).fill(code)
+  await click('Gắn hóa đơn đã phát hành')
+  await fill('invoiceNumber','HD-QA-'+Date.now())
+  await fill('issuedOn','2026-01-02')
+  const invoiceUrl='https://invoice.fixture.test/lookup/'+code
+  await fill('lookupUrl',invoiceUrl)
+  await page.getByRole('dialog').getByRole('button',{name:'Xác nhận',exact:true}).click()
+  await see('Đã có hóa đơn')
 
   page=buyer
+  await page.goto(base+'#invoices')
+  const issued=page.locator('.invoice-record').filter({hasText:code})
+  await issued.getByRole('link',{name:'Mở hóa đơn của nhà cung cấp'}).waitFor()
+  assert.equal(await issued.getByRole('link',{name:'Mở hóa đơn của nhà cung cấp'}).getAttribute('href'),invoiceUrl)
+  await page.goto(base+'#orders')
   await click('Tải lại')
   const order=page.locator('.order').filter({hasText:code})
   await order.getByRole('button',{name:'Yêu cầu bảo hành',exact:true}).click()

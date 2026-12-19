@@ -19,16 +19,17 @@ class Payments {
     private final Accounts accounts;
     private final PayGateway gateway;
     private final TransactionTemplate tx;
+    private final EmailCodes emailCodes;
     @Value("${mobigo.revision:local}") private String revision;
 
-    Payments(JdbcTemplate db,Accounts accounts,PayGateway gateway,TransactionTemplate tx) {
-        this.db=db; this.accounts=accounts; this.gateway=gateway; this.tx=tx;
+    Payments(JdbcTemplate db,Accounts accounts,PayGateway gateway,TransactionTemplate tx,EmailCodes emailCodes) {
+        this.db=db; this.accounts=accounts; this.gateway=gateway; this.tx=tx; this.emailCodes=emailCodes;
     }
 
     @GetMapping("/api/health")
     Object health() {
         db.queryForObject("SELECT 1",Integer.class);
-        return Map.of("revision",revision,"payos",gateway.enabled(),"webhook",gateway.webhookReady());
+        return Map.of("revision",revision,"payos",gateway.enabled(),"webhook",gateway.webhookReady(),"mail",emailCodes.enabled());
     }
 
     // Redirect query parameters are untrusted. Only a signed notification or API response can settle a payment.
@@ -122,8 +123,10 @@ class Payments {
                 """,String.class,p.buyer,p.token);
             if(orders.isEmpty())throw new IllegalStateException("Missing reserved orders");
             String status=paid?"NEW":"CANCELLED";
-            String reason=paid?"Đã nhận thanh toán qua payOS":"Phiên payOS đã hủy hoặc hết hạn";
             for(String order:orders) {
+                boolean deposit=db.queryForObject("SELECT COUNT(*) FROM delivery_deposits WHERE code=?",Integer.class,order)>0;
+                String reason=paid?(deposit?"Đã xác nhận tiền cọc qua payOS":"Đã nhận thanh toán qua payOS"):
+                    (deposit?"Phiên đặt cọc đã hủy hoặc hết hạn":"Phiên payOS đã hủy hoặc hết hạn");
                 if(!paid) db.update("""
                     UPDATE offers o JOIN order_lines l ON o.id=l.offer
                     SET o.stock=o.stock+l.qty,o.version=o.version+1 WHERE l.code=?

@@ -242,6 +242,7 @@ Resources:
           WorkingDirectory=/opt/mobigo
           EnvironmentFile=/opt/mobigo/service.env
           EnvironmentFile=/opt/mobigo/release.env
+          EnvironmentFile=-/opt/mobigo/mail.env
           Environment=SERVER_SERVLET_SESSION_COOKIE_SECURE=true
           Environment=SPRING_DATASOURCE_HIKARI_MAXIMUM_POOL_SIZE=5
           ExecStart=/usr/bin/java -Xmx272m -Xss512k -XX:+UseSerialGC -Duser.timezone=Asia/Ho_Chi_Minh -jar app.jar

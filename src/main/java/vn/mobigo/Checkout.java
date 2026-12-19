@@ -5,6 +5,7 @@ import java.nio.charset.StandardCharsets;
 import java.security.*;
 import java.util.*;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.annotation.Isolation;
@@ -16,17 +17,27 @@ class Checkout {
     private final JdbcTemplate db;
     private final Accounts accounts;
     private final PayGateway gateway;
+    private final Invoices invoices;
+    private final int depositPercent;
     private static final SecureRandom random=new SecureRandom();
-    Checkout(JdbcTemplate db, Accounts accounts,PayGateway gateway) {
-        this.db=db; this.accounts=accounts; this.gateway=gateway;
+    Checkout(JdbcTemplate db, Accounts accounts,PayGateway gateway,Invoices invoices,
+             @Value("${mobigo.delivery-deposit-percent:10}") int depositPercent) {
+        if(depositPercent<0||depositPercent>100)throw new IllegalArgumentException("Invalid delivery deposit percentage");
+        this.db=db; this.accounts=accounts; this.gateway=gateway; this.invoices=invoices;
+        this.depositPercent=depositPercent;
     }
 
+    private enum Payment { COD,PAYOS,INSTALLMENT }
     record Item(long offer,int qty,long price) {}
     record Request(UUID token,String recipient,String phone,String address,String note,
-                   String coupon,boolean express,List<Item> items,Long pickupLocation,Integer pickupVersion) {
+                   String coupon,boolean express,List<Item> items,Long pickupLocation,Integer pickupVersion,Invoices.Details invoice) {
         Request(UUID token,String recipient,String phone,String address,String note,
                 String coupon,boolean express,List<Item> items) {
-            this(token,recipient,phone,address,note,coupon,express,items,null,null);
+            this(token,recipient,phone,address,note,coupon,express,items,null,null,null);
+        }
+        Request(UUID token,String recipient,String phone,String address,String note,
+                String coupon,boolean express,List<Item> items,Long pickupLocation,Integer pickupVersion) {
+            this(token,recipient,phone,address,note,coupon,express,items,pickupLocation,pickupVersion,null);
         }
         String fingerprintInput() {
             // Keep the recorded representation for delivery requests made before store pickup.
@@ -36,13 +47,21 @@ class Checkout {
         }
     }
     record Line(long id,String label,int stock,long price,int qty) {}
-    record Parcel(long subtotal,long discount,long shipping,long total,List<Line> lines) {}
+    record Parcel(long subtotal,long discount,long shipping,long total,long deposit,long balance,List<Line> lines) {}
     private record Pickup(long id,String name,String address,String hours) {}
+
+    @GetMapping("/store-policy")
+    Map<String,Integer> policy() {
+        return Map.of("depositPercent",depositPercent,"pickupHoursAfterReady",24,"depositMinutes",15);
+    }
 
     @PostMapping("/quote")
     @Transactional(readOnly=true)
     List<Parcel> quote(@RequestBody Request request,HttpSession session) {
         long buyer=accounts.current(session).id();
+        return preview(request,buyer);
+    }
+    List<Parcel> preview(Request request,long buyer) {
         pickup(request,false);
         return calculate(request,buyer,false);
     }
@@ -87,7 +106,9 @@ class Checkout {
         check(!coupon||subtotal>=10000000,"Mã yêu cầu tổng tiền hàng từ 10 triệu đồng.");
         long discount=coupon?200000:0;
         long shipping=r.express?50000:0;
-        return List.of(new Parcel(subtotal,discount,shipping,subtotal-discount+shipping,lines));
+        long total=subtotal-discount+shipping;
+        long deposit=r.pickupLocation==null?(total*depositPercent+99)/100:0;
+        return List.of(new Parcel(subtotal,discount,shipping,total,deposit,total-deposit,lines));
     }
     @GetMapping("/checkouts/{token}")
     @Transactional(isolation=Isolation.READ_COMMITTED)
@@ -103,21 +124,29 @@ class Checkout {
     @PostMapping("/checkout")
     @Transactional(isolation=Isolation.READ_COMMITTED)
     List<String> checkout(@RequestBody Request r,HttpSession session) throws NoSuchAlgorithmException {
-        return place(r,session,false);
+        return place(r,accounts.current(session).id(),Payment.COD);
     }
     @PostMapping("/checkout/payos")
     @Transactional(isolation=Isolation.READ_COMMITTED)
     List<String> online(@RequestBody Request r,HttpSession session) throws NoSuchAlgorithmException {
         if(!gateway.enabled()) throw new Problem(503,"Thanh toán payOS chưa được bật.");
-        return place(r,session,true);
+        return place(r,accounts.current(session).id(),Payment.PAYOS);
     }
-    private List<String> place(Request r,HttpSession session,boolean online) throws NoSuchAlgorithmException {
-        long buyer=accounts.current(session).id();
+    String settleInstallment(Request r,long buyer) throws NoSuchAlgorithmException {
+        return place(r,buyer,Payment.INSTALLMENT).getFirst();
+    }
+    private List<String> place(Request r,long buyer,Payment payment) throws NoSuchAlgorithmException {
         check(r.token!=null,"Thiếu mã phiên thanh toán.");
         String token=r.token.toString(), note=clean(r.note,0,300,"Ghi chú");
+        var invoice=r.invoice==null?null:Invoices.validate(r.invoice);
         var digest=MessageDigest.getInstance("SHA-256");
-        if(online) digest.update("PAYOS:".getBytes(StandardCharsets.UTF_8));
-        String hash=HexFormat.of().formatHex(digest.digest(r.fingerprintInput().getBytes(StandardCharsets.UTF_8)));
+        if(payment!=Payment.COD) digest.update((payment.name()+":").getBytes(StandardCharsets.UTF_8));
+        digest.update(r.fingerprintInput().getBytes(StandardCharsets.UTF_8));
+        if(invoice!=null) {
+            digest.update((byte)0);
+            digest.update(invoice.fingerprint().getBytes(StandardCharsets.UTF_8));
+        }
+        String hash=HexFormat.of().formatHex(digest.digest());
         // Serialize retries for the same buyer. A retry returns the original codes even after a stock change.
         db.queryForObject("SELECT id FROM accounts WHERE id=? FOR UPDATE",Long.class,buyer);
         // Session validation may already have created a snapshot in an enclosing transaction.
@@ -127,13 +156,17 @@ class Checkout {
             if(!hash.equals(used.getFirst())) throw new Problem(409,"Phiên thanh toán đã được sử dụng.");
             return codesFor(buyer,token);
         }
+        if(depositPercent>0&&payment==Payment.COD&&r.pickupLocation==null)
+            throw new Problem(409,"Đơn giao tận nơi cần đặt cọc qua payOS.");
+        if(depositPercent>0&&payment==Payment.PAYOS&&r.pickupLocation!=null)
+            throw new Problem(409,"Đơn giữ máy tại cửa hàng thanh toán khi đến nhận.");
         var pickup=pickup(r,true);
         var delivery=Accounts.validateDelivery(r.recipient,r.phone,pickup==null?r.address:pickup.address);
         var p=calculate(r,buyer,true).getFirst();
         db.update("INSERT INTO checkouts VALUES(?,?,?)",buyer,token,hash);
-        String status=online?"AWAITING_PAYMENT":"NEW";
-        if(online) {
-            long amount=p.total;
+        String status=payment==Payment.PAYOS?"AWAITING_PAYMENT":"NEW";
+        if(payment==Payment.PAYOS) {
+            long amount=p.deposit>0?p.deposit:p.total;
             db.update("""
                 INSERT INTO payos_payments(order_code,buyer,token,amount,expires)
                 VALUES(?,?,?,?,UNIX_TIMESTAMP()+900)
@@ -146,6 +179,11 @@ class Checkout {
             """,code,buyer,Accounts.OWNER,token,delivery.recipient(),delivery.phone(),delivery.address(),note,p.subtotal,p.discount,p.shipping,status);
         if(pickup!=null) db.update("INSERT INTO order_pickups(code,location_id,location_name,hours) VALUES(?,?,?,?)",
             code,pickup.id,pickup.name,pickup.hours);
+        if(pickup!=null&&payment==Payment.COD&&depositPercent>0)
+            db.update("INSERT INTO pickup_holds(code,expires) VALUES(?,NOW()+INTERVAL 48 HOUR)",code);
+        if(payment==Payment.PAYOS&&p.deposit>0)
+            db.update("INSERT INTO delivery_deposits(code,amount) VALUES(?,?)",code,p.deposit);
+        if(invoice!=null) invoices.insert(code,invoice);
         for(var l:p.lines) {
             if(db.update("UPDATE offers SET stock=stock-?,version=version+1 WHERE id=? AND stock>=?",
                 l.qty,l.id,l.qty)!=1) throw new Problem(409,"Sản phẩm vừa hết hàng.");

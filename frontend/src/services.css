@@ -1,6 +1,9 @@
 .footer-trade {display:inline-flex;align-items:center;gap:7px;font-weight:650}
 .footer-trade:hover {color:var(--orange)}
 .retail-admin-links {margin-bottom:16px}
+.payment-fieldset {border:0;padding:0;margin:0;min-width:0}
+.invoice-record p {overflow-wrap:anywhere}
+.account .menu {max-height:min(70vh,510px);overflow-y:auto}
 .field textarea {width:100%;padding:10px 12px;border:1px solid var(--border);border-radius:10px;font:inherit;font-weight:400;resize:vertical}
 
 .spotlight .herocopy {animation:hero-copy-in .48s cubic-bezier(.2,.7,.2,1) both}

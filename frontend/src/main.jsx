@@ -1,12 +1,14 @@
 import {useEffect,useMemo,useRef,useState} from 'react'
 import {createRoot} from 'react-dom/client'
-import {Heart,Search,UserRound,ShoppingCart,Package,LogOut,Store as Shop,ChevronDown,ShieldCheck,X,Info,CheckCircle2,ArrowUpRight,Repeat2} from 'lucide-react'
+import {Heart,Search,UserRound,ShoppingCart,Package,LogOut,Store as Shop,ChevronDown,ShieldCheck,X,Info,CheckCircle2,ArrowUpRight,Repeat2,FileText,CreditCard} from 'lucide-react'
 import {Store,useStore,Mark,api,go,sum,unique,Busy,Modal,Field,Fail,formData,getLocal,saveLocal,Empty,Heading,DeliveryFields,useQuery,Phone,money,matchCatalog,catalogModels} from './ui'
 import {Home,Product,Favorites,Compare} from './catalog'
 import {Cart,Checkout,Success} from './basket'
 import {Orders,Management} from './work'
 import {TradeIn,TradeDesk} from './trade-in'
 import {PickupDesk,WarrantyDesk} from './retail'
+import {InvoiceDesk,InvoiceOrder} from './invoice'
+import {InstallmentDesk,InstallmentRequest} from './installment'
 import {Advisor} from './advisor'
 import './style.css'
 import './storefront.css'
@@ -80,6 +82,8 @@ function Header(){
         <b>{user.name}</b><small>{user.email}</small>
         <a href="#profile"><UserRound/>Tài khoản của tôi</a>
         <a href="#orders"><Package/>Đơn mua của tôi</a>
+        <a href={user.role==='ADMIN'?'#invoice-desk':'#invoices'}><FileText/>{user.role==='ADMIN'?'Quản lý hóa đơn':'Hóa đơn điện tử'}</a>
+        <a href={user.role==='ADMIN'?'#installment-desk':'#installments'}><CreditCard/>{user.role==='ADMIN'?'Quản lý trả góp':'Hồ sơ trả góp'}</a>
         <a href={user.role==='ADMIN'?'#warranty-desk':'#warranty'}><ShieldCheck/>{user.role==='ADMIN'?'Quản lý bảo hành':'Hồ sơ bảo hành'}</a>
         <a href={user.role==='ADMIN'?'#trade-desk':'#trade-in'}><Repeat2/>{user.role==='ADMIN'?'Quản lý thu cũ':'Thu cũ đổi mới'}</a>
         {user.role==='ADMIN'&&<>
@@ -92,30 +96,64 @@ function Header(){
   </div></header>
 }
 function Auth({required}){
-  const {setAuth,signIn,home}=useStore()
-  const [register,toggle]=useState(false),[error,fail]=useState(''),[busy,setBusy]=useState(false)
+  const {setAuth,signIn,home,notify}=useStore()
+  const [mode,switchMode]=useState('login'),[error,fail]=useState(''),[busy,setBusy]=useState(false)
+  const [sending,setSending]=useState(false),[sent,setSent]=useState(false)
+  const register=mode==='register',reset=mode==='reset',emailStep=register||reset
+  function change(next){switchMode(next);fail('');setSent(false)}
+  async function sendCode(e){
+    const input=e.currentTarget.form.elements.email
+    if(!input.reportValidity()||sending)return
+    setSending(true);fail('')
+    try{
+      await api('auth/email-code',{purpose:register?'REGISTER':'RESET',email:input.value})
+      setSent(true)
+    }catch(error){fail(error.message)}finally{setSending(false)}
+  }
   async function submit(e){
     e.preventDefault()
     const data=formData(e)
-    if(busy)return
+    if(busy||sending)return
     setBusy(true);fail('')
-    try{signIn(await api(register?'register':'login',data))}
+    try{
+      if(reset){
+        await api('auth/reset',{email:data.email,code:data.code,newPassword:data.password})
+        change('login');notify('Đã đặt lại mật khẩu. Hãy đăng nhập bằng mật khẩu mới.')
+      }else signIn(await api(register?'register':'login',data))
+    }
     catch(e){fail(e.message)}finally{setBusy(false)}
   }
-  return <Modal title={register?'Tạo tài khoản':'Đăng nhập'} close={()=>{if(!busy){setAuth(false);if(required)home()}}}>
+  return <Modal title={register?'Tạo tài khoản':reset?'Quên mật khẩu':'Đăng nhập'} close={()=>{if(!busy&&!sending){setAuth(false);if(required)home()}}}>
     {required&&<p>Đăng nhập để đặt hàng và theo dõi đơn của bạn.</p>}
-    <form className="stack" onSubmit={submit}>
+    <form className="stack" key={mode} onSubmit={submit}>
     {register&&<Field label="Họ và tên" name="name" autoComplete="name" minLength="2" maxLength="80"/>}
-    <Field label="Email" name="email" type="email" autoComplete="email" maxLength="120"/>
-    <Field label="Mật khẩu" name="password" type="password" placeholder="Tối thiểu 8 ký tự" minLength="8" maxLength="128" autoComplete={register?'new-password':'current-password'}/>
-    <Fail message={error}/><button className="primary" disabled={busy}>{busy?'Đang xử lý…':register?'Đăng ký':'Đăng nhập'}</button>
-    <button type="button" className="link" onClick={()=>{toggle(!register);fail('')}}>{register?'Đã có tài khoản? Đăng nhập':'Chưa có tài khoản? Đăng ký'}</button>
+    <Field label="Email" name="email" type="email" autoComplete="email" maxLength="120" onChange={()=>setSent(false)}/>
+    {emailStep&&<><button type="button" className="outline" onClick={sendCode} disabled={busy||sending}>
+        {sending?'Đang gửi…':sent?'Gửi lại mã xác thực':'Gửi mã xác thực'}</button>
+      {sent&&<p role="status">Kiểm tra hộp thư của địa chỉ vừa nhập để lấy mã xác thực.</p>}
+      <CodeField/></>}
+    <Field label={reset?'Mật khẩu mới':'Mật khẩu'} name="password" type="password" placeholder="Tối thiểu 8 ký tự" minLength="8" maxLength="128" autoComplete={emailStep?'new-password':'current-password'}/>
+    <Fail message={error}/><button className="primary" disabled={busy||sending}>{busy?'Đang xử lý…':register?'Đăng ký':reset?'Đặt lại mật khẩu':'Đăng nhập'}</button>
+    {emailStep?<button type="button" className="link" onClick={()=>change('login')}>Đã có tài khoản? Đăng nhập</button>:
+      <><button type="button" className="link" onClick={()=>change('reset')}>Quên mật khẩu?</button>
+        <button type="button" className="link" onClick={()=>change('register')}>Chưa có tài khoản? Đăng ký</button></>}
     </form></Modal>
+}
+function CodeField(){
+  return <Field label="Mã xác thực email" name="code" inputMode="numeric" autoComplete="one-time-code"
+    pattern="[0-9]{8}" minLength={8} maxLength={8}/>
 }
 function Profile(){
   const {user,notify}=useStore()
   const [saved,reload,error]=useQuery('address')
   const [pending,setPending]=useState(false),[failure,fail]=useState({})
+  const [sending,setSending]=useState(false),[sent,setSent]=useState(false)
+  async function sendChangeCode(){
+    if(sending)return
+    setSending(true);fail({})
+    try{await api('auth/email-code',{purpose:'CHANGE'});setSent(true)}
+    catch(e){fail({password:e.message})}finally{setSending(false)}
+  }
   async function save(path,e){
     e.preventDefault()
     if(pending)return
@@ -124,7 +162,7 @@ function Profile(){
     setPending(true);fail({})
     try{
       await api(path,body)
-      if(path==='password')form.reset()
+      if(path==='password'){form.reset();setSent(false)}
       else reload()
       notify(path==='password'?'Đã đổi mật khẩu và đăng xuất các phiên khác':path==='address'?'Đã lưu địa chỉ':'Đã xóa địa chỉ')
     }catch(e){fail({[path==='password'?'password':'address']:e.message})}
@@ -144,6 +182,10 @@ function Profile(){
         <p>{user.name} · {user.email}</p>
         <Field label="Mật khẩu hiện tại" name="currentPassword" type="password" autoComplete="current-password" maxLength="128"/>
         <Field label="Mật khẩu mới" name="newPassword" type="password" minLength="8" maxLength="128" placeholder="Tối thiểu 8 ký tự" autoComplete="new-password"/>
+        <button type="button" className="outline" onClick={sendChangeCode} disabled={pending||sending}>
+          {sending?'Đang gửi…':sent?'Gửi lại mã xác thực':'Gửi mã xác thực'}</button>
+        {sent&&<p role="status">Đã gửi mã đến email xác thực của tài khoản.</p>}
+        <CodeField/>
         <Fail message={failure.password}/>
         <button className="primary" disabled={pending}>Đổi mật khẩu</button>
       </form>
@@ -151,9 +193,9 @@ function Profile(){
 }
 function InfoDialog({close}){
   return <Modal title="Hướng dẫn mua hàng" close={close}><div className="stack">
-    <b>Đặt hàng và thanh toán</b><p>MobiGo bán và giao trực tiếp. Mỗi lần đặt tạo một đơn. Bạn có thể trả tiền khi nhận hàng hoặc quét mã QR qua payOS.</p>
-    <b>Vận chuyển</b><p>Tiêu chuẩn miễn phí, dự kiến 3–5 ngày. Giao nhanh 50.000₫ cho cả đơn, dự kiến 1–2 ngày. Khi có điểm nhận, bạn có thể đặt nhận tại cửa hàng và đến sau khi đơn sẵn sàng.</p>
-    <b>Hủy đơn, đổi trả và bảo hành</b><p>Bạn có thể hủy đơn COD trước khi MobiGo xác nhận hoặc khi đơn nhận tại cửa hàng đã sẵn sàng. Với payOS, hủy tại trang thanh toán trước khi chuyển tiền. Đơn đã trả tiền cần liên hệ MobiGo để đối soát. Trong 7 ngày sau khi nhận, vào Đơn hàng để yêu cầu trả hàng. Tại đây bạn cũng có thể gửi yêu cầu bảo hành theo từng máy.</p>
+    <b>Giữ máy và đặt cọc</b><p>Chọn điểm nhận để giữ máy và thanh toán tại cửa hàng. Đơn giao tận nhà được xác nhận sau khi đặt cọc qua payOS. Phần còn lại trả khi nhận máy.</p>
+    <b>Vận chuyển</b><p>Tính từ khi cửa hàng xác nhận đơn, giao tiêu chuẩn miễn phí trong khoảng 3–5 ngày, giao nhanh 50.000₫ trong khoảng 1–2 ngày.</p>
+    <b>Hủy đơn, đổi trả và bảo hành</b><p>Bạn có thể hủy lượt giữ máy trước khi xác nhận hoặc khi máy đã sẵn sàng nhận. Trước khi chuyển tiền, có thể hủy trên trang payOS. Khi đã cọc, vào Đơn hàng để yêu cầu hủy và hoàn cọc trước lúc bắt đầu giao. Khách có 7 ngày sau khi nhận để yêu cầu trả hàng. Mục Đơn hàng cũng cho phép gửi hồ sơ bảo hành theo từng máy.</p>
     <b>Về bản chạy thử</b><p>Giá và tồn kho để minh họa. Không giao hàng thật. Vui lòng dùng thông tin giả. QR payOS có thể nhận tiền thật, không chuyển tiền khi dùng thử.</p>
   </div></Modal>
 }
@@ -241,7 +283,7 @@ function App(){
   }
   if(error)return <Empty title={error} action={()=>location.reload()} label="Thử lại"/>
   if(!catalog)return <Busy/>
-  const required=!user&&['profile','checkout','buy','orders','management','sales','success','trade-desk','warranty','warranty-desk','pickup-desk'].includes(route)
+  const required=!user&&['profile','checkout','buy','orders','management','sales','success','trade-desk','warranty','warranty-desk','pickup-desk','installments','installment-desk','invoices','invoice-desk'].includes(route)
   const staff=user?.role==='ADMIN'
   let content
   switch(route){
@@ -262,6 +304,10 @@ function App(){
     case 'pickup-desk':content=staff&&<PickupDesk/>;break
     case 'warranty':content=<WarrantyDesk key="warranty"/>;break
     case 'warranty-desk':content=staff&&<WarrantyDesk key="warranty-desk" manage/>;break
+    case 'installments':content=!staff&&(id?<InstallmentRequest key={url} offerId={+id}/>:<InstallmentDesk key="installments"/>);break
+    case 'installment-desk':content=staff&&<InstallmentDesk key="installment-desk" manage/>;break
+    case 'invoices':content=!staff&&(id?<InvoiceOrder key={url} code={id}/>:<InvoiceDesk key="invoices"/>);break
+    case 'invoice-desk':content=staff&&<InvoiceDesk key="invoice-desk" manage/>;break
   }
   return <Store.Provider value={{user,cart,changeCart,add,likes,toggleLike,compare,toggleCompare,models,query,search,notify,
     logout,setAuth,signIn,home,route,refresh,setDialog,recent}}>
@@ -272,6 +318,7 @@ function App(){
       <button onClick={()=>setDialog('info')}><Info/> Hỗ trợ mua hàng</button>
       <button onClick={()=>setDialog('info')}><ShieldCheck/> Đổi trả và bảo hành</button>
       <a className="footer-trade" href="#trade-in"><Repeat2 size={18}/> Thu cũ đổi mới</a>
+      <a className="footer-trade" href={staff?'#invoice-desk':'#invoices'}><FileText size={18}/> Hóa đơn điện tử</a>
       <small>© 2026 MobiGo · Bản thử nghiệm</small>
     </div></footer>
     {(auth||required)&&<Auth required={required}/>}
