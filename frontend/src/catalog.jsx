@@ -47,7 +47,7 @@ function Hero({browse,deals,models}){
   },[rotating,p,slides.length])
   const move=index=>{setPaused(true);turn(index)}
   return <div className={'spotlight'+(animated?' motion-active':'')}>
-    <section className={'hero'+(rotating?' rotating':'')} aria-label="Sản phẩm tiêu điểm" ref={hero}
+    <section className={'hero'+(m?' hero-featured':'')+(rotating?' rotating':'')} aria-label="Sản phẩm tiêu điểm" ref={hero}
       onPointerEnter={e=>{if(e.pointerType==='mouse')setHovered(true)}} onPointerLeave={()=>setHovered(false)}
       onFocus={()=>setFocused(true)} onBlur={e=>{if(!e.currentTarget.contains(e.relatedTarget))setFocused(false)}}>
       <div className="herocopy" key={m?.id||0} aria-live={rotating?'off':'polite'}>
