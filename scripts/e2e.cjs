@@ -236,6 +236,7 @@ async function run(){
   await advisor.getByRole('link',{name:'Xem chính sách và gửi yêu cầu'}).click()
   await page.getByRole('heading',{name:'Thu cũ đổi mới',exact:true}).waitFor()
   await click('MobiGo trang chủ')
+  await page.locator('.card').first().waitFor()
   assert.equal(await page.locator('.card').count(),12)
   await click('Xem thêm 12 sản phẩm')
   assert.ok(await page.locator('.card').count()>=24)
@@ -488,21 +489,18 @@ async function run(){
   await page.getByRole('dialog').getByRole('button',{name:'Xác nhận'}).click()
   await see('Đã cập nhật yêu cầu thu cũ')
   page=buyer
-  await click('Cập nhật yêu cầu thu cũ')
-  await buyerTicket.getByText('Giá dự kiến 2.500.000₫',{exact:true}).waitFor()
+  await buyerTicket.getByText('Giá dự kiến 2.500.000₫',{exact:true}).waitFor({timeout:18000})
   await buyerTicket.getByRole('button',{name:'Tiếp tục kiểm tra máy'}).click()
   await page.getByRole('dialog').getByRole('button',{name:'Xác nhận'}).click()
   await buyerTicket.getByText('Chờ kiểm tra máy',{exact:true}).waitFor()
   page=staffPage
-  await click('Cập nhật yêu cầu thu cũ')
-  await ownerTicket.getByRole('button',{name:'Chốt giá sau kiểm tra'}).click()
+  await ownerTicket.getByRole('button',{name:'Chốt giá sau kiểm tra'}).click({timeout:18000})
   await fill('amount','2200000')
   await fill('note','Đã kiểm tra màn hình và pin.')
   await page.getByRole('dialog').getByRole('button',{name:'Xác nhận',exact:true}).click()
   await see('Đã cập nhật yêu cầu thu cũ')
   page=buyer
-  await click('Cập nhật yêu cầu thu cũ')
-  await buyerTicket.getByText('Giá thu sau kiểm tra 2.200.000₫',{exact:true}).waitFor()
+  await buyerTicket.getByText('Giá thu sau kiểm tra 2.200.000₫',{exact:true}).waitFor({timeout:18000})
   await buyerTicket.getByRole('button',{name:'Đồng ý giá thu'}).click()
   await page.getByRole('dialog').getByRole('button',{name:'Xác nhận',exact:true}).click()
   await buyerTicket.getByText('Đã đồng ý giá chốt',{exact:true}).waitFor()
@@ -650,14 +648,13 @@ async function checkPickupAndWarranty(buyer,staff){
   await transition('Xác nhận đã trả máy')
 
   page=buyer
-  await click('Tải lại bảo hành')
-  await buyerCase.locator('.badge').getByText('Đã trả máy',{exact:true}).waitFor()
+  await buyerCase.locator('.badge').getByText('Đã trả máy',{exact:true}).waitFor({timeout:18000})
   await buyerCase.getByText('Lịch sử xử lý',{exact:true}).click()
   await buyerCase.getByText('Đã cập nhật phần mềm và kiểm tra âm thanh.',{exact:false}).waitFor()
   await shot('warranty-history')
 }
 run().catch(async e=>{
-  console.error(e.message,errors)
+  console.error(e.stack,errors)
   if(page){console.error((await page.locator('body').innerText()).slice(-1200));await shot('failure')}
   process.exitCode=1
 }).finally(()=>browser?.close())

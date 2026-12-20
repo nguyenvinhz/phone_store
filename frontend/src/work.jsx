@@ -1,4 +1,4 @@
-import {useState,useEffect} from 'react'
+import {useState} from 'react'
 import {SharedOrders} from './samples'
 import {Store,Package,Plus,RefreshCw,Pencil,Star,ShoppingCart,ShieldCheck} from 'lucide-react'
 import {useStore,money,size,go,api,Phone,Modal,Empty,Heading,Fail,Busy,Field,formData,useQuery,normalize,sum} from './ui'
@@ -49,23 +49,10 @@ function OrderDialog({data,close,done}){
 }
 export function Orders({sales=false}){
   const {refresh,notify,cart,changeCart,user}=useStore()
-  const [orders,reload,error]=useQuery('orders?sales='+sales)
+  const [orders,reload,error]=useQuery('orders?sales='+sales,8000)
   const [filter,set]=useState(''),[modal,open]=useState(null),[query,search]=useState('')
   const [paying,setPaying]=useState(false),[reordering,setReordering]=useState(false)
   const pending=orders?.some(o=>o.payment==='PENDING'&&!o.priorPayment)
-  const watching=!modal&&(sales||pending||orders?.some(o=>['NEW','CONFIRMED','READY_FOR_PICKUP','SHIPPING'].includes(o.status)))
-  useEffect(()=>{
-    if(!watching)return
-    const update=()=>{if(!document.hidden)reload()}
-    const interval=setInterval(update,pending?8000:15000)
-    window.addEventListener('focus',update)
-    document.addEventListener('visibilitychange',update)
-    return ()=>{
-      clearInterval(interval)
-      window.removeEventListener('focus',update)
-      document.removeEventListener('visibilitychange',update)
-    }
-  },[watching,pending])
   async function resume(order){
     setPaying(true)
     try{const {url}=await api('payos/'+order+'/link',{}); location.assign(url)}
@@ -98,8 +85,8 @@ export function Orders({sales=false}){
   if(!orders)return <Busy/>
   const visible=orders.filter(o=>(!filter||filter===o.status||(filter==='REFUND_DUE'&&o.refundDue))&&normalize(o.code+o.phone+o.recipient+(o.pickupName||'')+o.address+o.items.map(i=>i.label)).includes(normalize(query)))
   return <><Heading title={sales?'Đơn bán':'Đơn hàng của tôi'} back={sales&&user.role==='ADMIN'?'management':'home'}>
-    {!sales&&<a className="outline order-warranty" href="#warranty" aria-label="Hồ sơ bảo hành"><ShieldCheck size={18}/><span>Hồ sơ bảo hành</span></a>}
-  </Heading>
+      {!sales&&<a className="outline order-warranty" href="#warranty" aria-label="Hồ sơ bảo hành"><ShieldCheck size={18}/><span>Hồ sơ bảo hành</span></a>}
+    </Heading>
     <SharedOrders sales={sales} realCount={orders.length} realOrders={<div className="stack">
       <div className="row between order-list-heading"><b>{orders.length} đơn hàng</b>
         <button className="icon" aria-label="Tải lại" onClick={reload}><RefreshCw/></button></div>
@@ -211,7 +198,7 @@ function Edit({data,models,close,done}){
 export function Management(){
   const {refresh,notify,store,user}=useStore()
   const owner=user.role==='ADMIN'
-  const [inventory,reload,error]=useQuery('inventory')
+  const [inventory,reload,error]=useQuery('inventory',15000)
   const [tab,setTab]=useState('Kho hàng'),[edit,open]=useState(null),[query,search]=useState('')
   const [stockFilter,setStockFilter]=useState('all')
   function done(){refresh();reload();open(null);notify('Đã lưu thay đổi')}

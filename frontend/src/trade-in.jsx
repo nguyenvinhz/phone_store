@@ -71,7 +71,7 @@ export function TradeIn({targetId}){
 
 function BuyerRequests({target,models}){
   const {notify,store,samples}=useStore()
-  const [items,reload,fetchError]=useQuery('trade-ins')
+  const [items,reload,fetchError]=useQuery('trade-ins',10000)
   const [pending,setPending]=useState(false),[error,setError]=useState(''),[receipt,setReceipt]=useState(null)
   const token=useRef(null)
 
@@ -142,7 +142,7 @@ function Refresh({reload}){
 
 export function TradeDesk(){
   const {samples}=useStore()
-  const [items,reload,error]=useQuery('trade-ins?manage=true')
+  const [items,reload,error]=useQuery('trade-ins?manage=true',10000)
   const [filter,setFilter]=useState('open')
   const visible=items?.filter(x=>filter==='all'||['SUBMITTED','INSPECTION_REQUESTED','FINAL_ACCEPTED'].includes(x.status))
   return <><Heading title="Quản lý thu cũ" back="management"/>

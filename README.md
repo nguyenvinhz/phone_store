@@ -70,7 +70,10 @@ Lệnh đầu build giao diện và chạy các bài JUnit với Spring Boot và
 
 ```powershell
 npm.cmd run test:browser
+npm.cmd run test:fulfillment
 ```
+
+Lệnh `test:fulfillment` đăng nhập bằng năm vai trò và mở hai phiên khách hàng độc lập để kiểm tra đồng bộ đơn, tồn kho, hóa đơn, trả góp, bảo hành và thu hồi quyền. Máy chủ `test:server` ghi mã xác thực vào `.local/mail-capture` và tắt payOS. Các thao tác giao hàng và đối soát đều dùng dữ liệu thử.
 
 Bộ thử trình duyệt dùng Chrome và Playwright Core. Máy hiện tại có sẵn gói trong `.local/package`. Trên máy mới, cài bằng `npm.cmd install --no-save playwright-core`. Hai bộ thử sử dụng schema `mobigo_test` riêng. Kịch bản trình duyệt tạo dữ liệu mẫu thực trong schema thử, gồm tài khoản, đơn, đánh giá và phiên bản máy. Không đặt biến môi trường chuyển nguồn dữ liệu thử sang cơ sở dữ liệu đang dùng.
 
@@ -84,5 +87,5 @@ Bộ thử trình duyệt dùng Chrome và Playwright Core. Máy hiện tại c�
 - `hero-galaxy-s25-ultra.webp`, `hero-iphone-17-pro-max.webp` và `hero-iphone-17.webp` dùng ImageGen tách nền ba cụm máy ở hàng đầu của lưới ảnh sản phẩm. Mỗi tệp giữ màu và bố cục máy gốc trên nền trong suốt để lớp nền banner đứng yên khi ảnh máy chuyển động.
 - `src/main/java/vn/mobigo` chứa tài khoản, phân quyền, danh mục, báo giá, đặt hàng và quản lý đơn.
 - `src/main/resources/schema.sql` chứa lược đồ InnoDB và các ràng buộc. Dữ liệu khởi tạo ở `Seed.java`.
-- `src/test/java/vn/mobigo/CommerceTest.java` và `scripts/e2e.cjs` là hai bộ kiểm thử.
+- `src/test/java/vn/mobigo/CommerceTest.java` kiểm thử nghiệp vụ với MySQL. Các kịch bản `scripts/e2e.cjs`, `scripts/verify-fulfillment.cjs`, `scripts/verify-sample-store.cjs` và `scripts/verify-live-store.cjs` kiểm tra trình duyệt theo từng chế độ bán hàng.
 - [Nghiệp vụ, tham khảo và giới hạn](NGHIEP_VU.md) giải thích luồng xử lý, quy tắc giá, tồn kho và các việc còn lại trước khi bán thật.

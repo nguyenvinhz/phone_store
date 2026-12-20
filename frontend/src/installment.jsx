@@ -117,7 +117,7 @@ function InstallmentDialog({item,mode,close,done}){
 
 export function InstallmentDesk({manage=false}){
   const {notify,samples}=useStore()
-  const [items,reload,error]=useQuery('installments?manage='+manage)
+  const [items,reload,error]=useQuery('installments?manage='+manage,10000)
   const [query,search]=useState(''),[editor,edit]=useState(null)
   const visible=items?.filter(item=>normalize([item.id,item.label,item.recipient,item.orderCode].join(' ')).includes(normalize(query)))
   return <>

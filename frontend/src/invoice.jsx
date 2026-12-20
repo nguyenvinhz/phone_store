@@ -88,7 +88,7 @@ function InvoiceUpdate({item,mode,close,done}){
 
 export function InvoiceDesk({manage=false}){
   const {notify,samples}=useStore()
-  const [items,reload,error]=useQuery('invoices?manage='+manage)
+  const [items,reload,error]=useQuery('invoices?manage='+manage,10000)
   const [editor,edit]=useState(null),[query,search]=useState('')
   const visible=items?.filter(item=>normalize([item.code,item.customerName,item.invoiceNumber].join(' ')).includes(normalize(query)))
   return <>
@@ -110,7 +110,7 @@ export function InvoiceDesk({manage=false}){
 
 export function InvoiceOrder({code}){
   const {user,notify}=useStore()
-  const [item,reload,error]=useQuery('invoices/'+code)
+  const [item,reload,error]=useQuery('invoices/'+code,10000)
   const [busy,setBusy]=useState(false),[failure,fail]=useState('')
   async function submit(event){
     event.preventDefault()
