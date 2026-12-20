@@ -1,5 +1,13 @@
 # Quy trình nghiệp vụ MobiGo
 
+## Mở bán và kiểm kho
+
+Trên AWS, chủ cửa hàng công bố thông tin kinh doanh và bật nhận đơn trong trang quản lý. Mỗi phiên bản phải được xác nhận giá và số máy sẵn sàng bán. Khi chưa mở bán, chỉ hiện giá tham khảo có nguồn và ngày tra cứu. Khách đăng nhập có thể theo dõi phiên bản trong Yêu thích. Quản trị viên xem số người quan tâm theo từng phiên bản.
+
+Khi tạm ngừng nhận đơn, hệ thống vẫn xử lý đơn đã tạo và đối soát các khoản thanh toán đang chờ. Không tạo liên kết thanh toán cho đơn từ giai đoạn thử nghiệm. Hủy đơn cũ không làm tăng kho đã kiểm. Không xóa lịch sử giao dịch. Chủ cửa hàng đối chiếu thủ công mọi khoản đã nhận trước thời điểm chuyển đổi.
+
+Kiểm tra luồng mở bán bằng `node scripts/verify-live-store.cjs` trên máy cục bộ cổng 8092 với schema mới, `MOBIGO_LIVE=true`, mức cọc 10%, mã xác thực ghi vào `.local/mail-capture` và không cấu hình payOS thật.
+
 ## Tham chiếu quy trình bán lẻ
 
 | Luồng công khai tham khảo | Cách vận hành tại MobiGo |
@@ -105,6 +113,6 @@ Chủ cửa hàng xác minh thiết bị và điều kiện bảo hành lúc ti�
 
 ## Trước khi vận hành thương mại
 
-Đây là môi trường thử nghiệm một máy. Trước khi bán thật, chủ cửa hàng cần xác nhận danh mục, giá, tồn kho, ảnh có quyền sử dụng, điểm nhận, điều kiện giao nhận và chính sách hoàn tiền. Chuẩn bị sao lưu, thử khôi phục và đánh giá chịu tải.
+Ứng dụng đang chạy trên một máy chủ. Trước khi bán thật, chủ cửa hàng cần xác nhận danh mục, giá, tồn kho, ảnh có quyền sử dụng, điểm nhận, điều kiện giao nhận và chính sách hoàn tiền. Chuẩn bị sao lưu, thử khôi phục và đánh giá chịu tải.
 
 Chủ cửa hàng đối soát đơn giao thu số dư, cọc thiếu, thừa hoặc đến muộn và khoản hoàn tiền thực hiện ngoài website. Công ty tài chính, ngân hàng, đơn vị vận chuyển và dịch vụ phát hành hóa đơn vẫn do cửa hàng làm việc trực tiếp.

@@ -16,7 +16,9 @@ class Orders {
     private final Accounts accounts;
     private final Warranties warranties;
     private final TransactionTemplate tx;
-    Orders(JdbcTemplate db, Accounts accounts,Warranties warranties,TransactionTemplate tx) {
+    private final Storefront shop;
+    Orders(JdbcTemplate db, Accounts accounts,Warranties warranties,TransactionTemplate tx,Storefront shop) {
+        this.shop=shop;
         this.db=db;
         this.accounts=accounts;
         this.warranties=warranties;
@@ -35,6 +37,7 @@ class Orders {
                 CASE WHEN f.id IS NOT NULL THEN 'INSTALLMENT'
                      WHEN d.code IS NOT NULL AND p.state='PAID' THEN 'DEPOSIT_PAID'
                      ELSE COALESCE(p.state,'COD') END AS payment,
+                (? AND p.state='PENDING' AND NOT EXISTS(SELECT 1 FROM live_orders l WHERE l.code=t.code)) AS priorPayment,
                 IF(?,NULL,p.amount) AS paymentTotal,t.buyer AS buyerId,
                 k.location_name AS pickupName,k.hours AS pickupHours,
                 UNIX_TIMESTAMP(h.expires)*1000 AS pickupExpires,
@@ -48,7 +51,7 @@ class Orders {
             LEFT JOIN installment_requests f ON f.order_code=t.code
             LEFT JOIN order_invoices b ON b.code=t.code
             WHERE (? OR t.buyer=?) ORDER BY t.created DESC,t.code
-            """,sales,sales,user.id());
+            """,shop.live(),sales,sales,user.id());
         if(rows.isEmpty()) return rows;
         var codes=rows.stream().map(row->row.get("code")).toArray();
         String keys=String.join(",",Collections.nCopies(codes.length,"?"));
@@ -140,7 +143,7 @@ class Orders {
         db.update("UPDATE orders SET status=?,delivered=IF(?='DELIVERED',NOW(),delivered) WHERE code=?",next,next,code);
         if(next.equals("READY_FOR_PICKUP"))db.update("UPDATE pickup_holds SET expires=NOW()+INTERVAL 24 HOUR WHERE code=?",code);
         // Customer returns require a quality inspection before manual resale.
-        if(next.equals("CANCELLED")||next.equals("UNDELIVERED")||cancelRefund)restock(code);
+        if(next.equals("CANCELLED")||next.equals("UNDELIVERED")||cancelRefund)shop.restock(code);
         db.update("INSERT INTO order_events(code,status,actor,reason) VALUES(?,?,?,?)",code,next,u.id(),reason);
     }
 
@@ -159,17 +162,11 @@ class Orders {
             UPDATE orders o JOIN pickup_holds h ON h.code=o.code SET o.status='CANCELLED'
             WHERE o.code=? AND o.status IN ('NEW','CONFIRMED','READY_FOR_PICKUP') AND h.expires<=NOW()
             """,code)!=1)return;
-        restock(code);
+        shop.restock(code);
         db.update("INSERT INTO order_events(code,status,actor,reason) VALUES(?,'CANCELLED',?,'Lượt giữ máy đã hết hạn')",
             code,Accounts.OWNER);
     }
 
-    private void restock(String code) {
-        db.update("""
-            UPDATE offers o JOIN order_lines l ON o.id=l.offer
-            SET o.stock=o.stock+l.qty,o.version=o.version+1 WHERE l.code=?
-            """,code);
-    }
     record Review(long offer,int rating,String body) {}
     @PostMapping("/{code}/reviews")
     @Transactional

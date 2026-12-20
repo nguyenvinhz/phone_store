@@ -1,7 +1,7 @@
 import {useEffect,useMemo,useRef,useState} from 'react'
 import {createRoot} from 'react-dom/client'
 import {Heart,Search,UserRound,ShoppingCart,Package,LogOut,Store as Shop,ChevronDown,ShieldCheck,X,Info,CheckCircle2,ArrowUpRight,Repeat2,FileText,CreditCard} from 'lucide-react'
-import {Store,useStore,Mark,api,go,sum,unique,Busy,Modal,Field,Fail,formData,getLocal,saveLocal,Empty,Heading,DeliveryFields,useQuery,Phone,money,matchCatalog,catalogModels} from './ui'
+import {Store,useStore,Mark,api,go,sum,unique,Busy,Modal,Field,Fail,formData,getLocal,saveLocal,Empty,Heading,DeliveryFields,useQuery,Phone,money,offerLabel,matchCatalog,catalogModels} from './ui'
 import {Home,Product,Favorites,Compare} from './catalog'
 import {Cart,Checkout,Success} from './basket'
 import {Orders,Management} from './work'
@@ -9,6 +9,7 @@ import {TradeIn,TradeDesk} from './trade-in'
 import {PickupDesk,WarrantyDesk} from './retail'
 import {InvoiceDesk,InvoiceOrder} from './invoice'
 import {InstallmentDesk,InstallmentRequest} from './installment'
+import {Seller} from './business'
 import {Advisor} from './advisor'
 import './style.css'
 import './storefront.css'
@@ -51,7 +52,7 @@ function SearchBox(){
     {query?<button type="button" className="icon" aria-label="Xóa tìm kiếm" onClick={()=>{search('');input.current.focus()}}><X size={17}/></button>:<kbd>/</kbd>}
     {expanded&&<div className="search-items box" id="search-items" role="listbox" aria-label="Gợi ý sản phẩm">
       {suggestions.map((m,i)=><a key={m.id} id={'search-item-'+m.id} role="option" aria-selected={index===i} href={'#phone/'+m.id} tabIndex={-1} onClick={()=>setFocused(false)}
-        onPointerMove={()=>setIndex(i)}><Phone image={m.image}/><span>{m.name}<small>{m.preowned?'Máy cũ · ':''}{money(m.best.price)}{!m.best.stock&&' · Hết hàng'}</small></span><ArrowUpRight size={16}/></a>)}
+        onPointerMove={()=>setIndex(i)}><Phone image={m.image}/><span>{m.name}<small>{m.preowned?'Máy cũ · ':''}{offerLabel(m.best)}{!m.best.stock&&!m.best.unverified&&!m.best.paused&&' · Hết hàng'}</small></span><ArrowUpRight size={16}/></a>)}
     </div>}
   </form>
 }
@@ -202,12 +203,15 @@ function Profile(){
     </div></>
 }
 function InfoDialog({close}){
+  const {business}=useStore()
   return <Modal title="Hướng dẫn mua hàng" close={close}><div className="stack">
     <b>Giữ máy và đặt cọc</b><p>Chọn điểm nhận để giữ máy và thanh toán tại cửa hàng. Đơn giao tận nhà được xác nhận sau khi đặt cọc qua payOS. Phần còn lại trả khi nhận máy.</p>
     <a className="link" href="#stores" onClick={close}>Xem địa chỉ và giờ mở cửa</a>
     <b>Vận chuyển</b><p>Tính từ khi cửa hàng xác nhận đơn, giao tiêu chuẩn miễn phí trong khoảng 3–5 ngày, giao nhanh 50.000₫ trong khoảng 1–2 ngày.</p>
     <b>Hủy đơn, đổi trả và bảo hành</b><p>Bạn có thể hủy lượt giữ máy trước khi xác nhận hoặc khi máy đã sẵn sàng nhận. Trước khi chuyển tiền, có thể hủy trên trang payOS. Khi đã cọc, vào Đơn hàng để yêu cầu hủy và hoàn cọc trước lúc bắt đầu giao. Khách có 7 ngày sau khi nhận để yêu cầu trả hàng. Mục Đơn hàng cũng cho phép gửi hồ sơ bảo hành theo từng máy.</p>
-    <b>Về bản chạy thử</b><p>Giá và tồn kho để minh họa. Không giao hàng thật. Vui lòng dùng thông tin giả. QR payOS có thể nhận tiền thật, không chuyển tiền khi dùng thử.</p>
+    {business?.warranty&&<><b>Bảo hành tại MobiGo</b><p>{business.warranty}</p></>}
+    <b>Thông tin của bạn</b><p>MobiGo dùng email để xác thực tài khoản, lưu các phiên bản bạn theo dõi và dùng thông tin đặt hàng để xử lý giao nhận, hóa đơn và bảo hành. Bạn có thể bỏ theo dõi trong Yêu thích và xóa địa chỉ đã lưu trong Tài khoản.</p>
+    <Seller business={business}/>
   </div></Modal>
 }
 function path(){
@@ -221,6 +225,15 @@ function App(){
   const [cart,setCart]=useState([]),[likes,setLikes]=useState([]),[compare,setCompare]=useState([])
   const [recent,setRecent]=useState(()=>getLocal('recent'))
   const [preferredStore,preferStore]=useState(null)
+  const [store,reloadStore]=useQuery('store')
+  const [savedInterest,setInterest]=useState(null)
+  async function reloadWatching(){
+    if(!user||user.role==='ADMIN')return
+    try{setInterest({id:user.id,items:await api('store/requests')})}
+    catch{notify('Chưa tải được danh sách theo dõi. Hãy thử lại.')}
+  }
+  useEffect(()=>{setInterest(null);void reloadWatching()},[user?.id])
+  const watching=user&&savedInterest?.id===user.id?savedInterest.items:[]
   const [toast,tell]=useState(''),[error,fail]=useState(''),[reset,resetHome]=useState(0)
   const timer=useRef()
   const [route,id,offerId]=url.split('/')
@@ -252,7 +265,7 @@ function App(){
   async function refresh(){
     try{
       const data=await api('catalog')
-      setCatalog(data)
+      setCatalog(data);reloadStore()
       return data
     }catch(e){notify(e.message);return null}
   }
@@ -327,7 +340,7 @@ function App(){
     case 'invoice-desk':content=staff&&<InvoiceDesk key="invoice-desk" manage/>;break
   }
   return <Store.Provider value={{user,cart,changeCart,add,likes,toggleLike,compare,toggleCompare,models,query,search,notify,
-    logout,setAuth,signIn,home,route,refresh,setDialog,recent,preferredStore,preferStore}}>
+    logout,setAuth,signIn,home,route,refresh,setDialog,recent,preferredStore,preferStore,watching,reloadWatching,business:store?.business,store}}>
     <a className="skip" href="#store-main" onClick={e=>{e.preventDefault();document.getElementById('store-main').focus()}}>Đến nội dung chính</a>
     <Header/>
     <main className="wrap" id="store-main" tabIndex={-1}>{required?<Busy/>:content||<Empty title="Trang không tồn tại"/>}</main>
@@ -337,7 +350,7 @@ function App(){
       <button onClick={()=>setDialog('info')}><ShieldCheck/> Đổi trả và bảo hành</button>
       <a className="footer-trade" href="#trade-in"><Repeat2 size={18}/> Thu cũ đổi mới</a>
       <a className="footer-trade" href={staff?'#invoice-desk':'#invoices'}><FileText size={18}/> Hóa đơn điện tử</a>
-      <small>© 2026 MobiGo · Bản thử nghiệm</small>
+      <Seller business={store?.business}/><small>© {new Date().getFullYear()} MobiGo</small>
     </div></footer>
     {(auth||required)&&<Auth required={required}/>}
     {dialog&&<InfoDialog close={()=>setDialog('')}/>}

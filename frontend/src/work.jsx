@@ -1,6 +1,7 @@
 import {useState,useEffect} from 'react'
 import {Store,Package,Plus,RefreshCw,Pencil,Star,ShoppingCart,ShieldCheck} from 'lucide-react'
 import {useStore,money,size,go,api,Phone,Modal,Empty,Heading,Fail,Busy,Field,formData,useQuery,normalize,sum} from './ui'
+import {BusinessDesk} from './business'
 import {WarrantyRequest} from './retail'
 
 const names={AWAITING_PAYMENT:'Chờ thanh toán',NEW:'Chờ xác nhận',CONFIRMED:'Đã xác nhận',SHIPPING:'Đang giao',READY_FOR_PICKUP:'Sẵn sàng nhận tại cửa hàng',DELIVERED:'Đã giao',CANCEL_REQUESTED:'Chờ hoàn cọc',CANCELLED:'Đã hủy',UNDELIVERED:'Giao thất bại',RETURN_REQUESTED:'Yêu cầu trả hàng',REFUNDED:'Đã hoàn tiền',REJECTED:'Từ chối trả hàng'}
@@ -49,7 +50,7 @@ export function Orders({sales=false}){
   const [orders,reload,error]=useQuery('orders?sales='+sales)
   const [filter,set]=useState(''),[modal,open]=useState(null),[query,search]=useState('')
   const [paying,setPaying]=useState(false),[reordering,setReordering]=useState(false)
-  const pending=orders?.some(o=>o.payment==='PENDING')
+  const pending=orders?.some(o=>o.payment==='PENDING'&&!o.priorPayment)
   const watching=!sales&&!modal&&(pending||orders?.some(o=>o.pickupName&&['NEW','CONFIRMED','READY_FOR_PICKUP'].includes(o.status)))
   useEffect(()=>{
     if(!watching)return
@@ -146,7 +147,8 @@ export function Orders({sales=false}){
             {o.events.map((ev,i)=><p key={i}>{date(ev.createdMs??ev.created)} · <b>{stateTitle(ev.status,pickup,deposit)}</b> {ev.reason}</p>)}
           </details>
           <div className="row between wraprow"><div>{method} <strong>{money(o.total)}</strong></div><div className="row wraprow">
-            {!sales&&o.payment==='PENDING'&&<button className="primary" disabled={paying} onClick={()=>resume(o.code)}>{deposit?'Đặt cọc qua payOS':'Mở payOS'} · {money(o.paymentTotal)}</button>}
+            {!sales&&!!o.priorPayment&&<small>Phiên cũ đã đóng. Nếu đã chuyển tiền, vui lòng liên hệ cửa hàng.</small>}
+            {!sales&&!o.priorPayment&&o.payment==='PENDING'&&<button className="primary" disabled={paying} onClick={()=>resume(o.code)}>{deposit?'Đặt cọc qua payOS':'Mở payOS'} · {money(o.paymentTotal)}</button>}
             {!sales&&(o.invoiceRequested||!['CANCELLED','REFUNDED','UNDELIVERED'].includes(o.status))&&
               <a className="outline" href={'#invoices/'+o.code}>{o.invoiceIssued?'Xem hóa đơn điện tử':o.invoiceRequested?'Thông tin hóa đơn':'Yêu cầu hóa đơn điện tử'}</a>}
             {!sales&&['DELIVERED','CANCELLED','UNDELIVERED','REFUNDED','REJECTED'].includes(o.status)&&<button className="outline" disabled={reordering} onClick={()=>buyAgain(o)}><ShoppingCart size={16}/>Mua lại</button>}
@@ -164,6 +166,7 @@ export function Orders({sales=false}){
 }
 function Edit({data,models,close,done}){
   const [error,fail]=useState(''),[busy,setBusy]=useState(false)
+  const {store}=useStore()
   const model=data==='model'||data.type==='model',existing=model&&data.id
   async function submit(e){
     e.preventDefault()
@@ -173,6 +176,8 @@ function Edit({data,models,close,done}){
       if(!model){
         for(let k of ['price','original','stock','model','storage'])if(body[k])body[k]=Number(body[k])
         body.active=!!body.active
+        body.confirmed=!!body.confirmed
+        if(!body.original)body.original=body.price
         body.version=data.version??0
         if(data.id){body.id=data.id;body.model=data.model;body.storage=data.storage;body.color=data.color}
       }
@@ -189,16 +194,18 @@ function Edit({data,models,close,done}){
           <div className="formgrid"><Field name="color" label="Màu sắc" minLength="2" maxLength="45"/>
           <label className="field">Dung lượng<select name="storage">{[64,128,256,512,1024,2048].map(n=><option value={n} key={n}>{size(n)}</option>)}</select></label></div>
         </>}
-        <Field name="original" label="Giá niêm yết (₫)" type="number" min="100000" max="500000000" defaultValue={data.original}/>
-        <Field name="price" label="Giá bán (₫)" type="number" min="100000" max="500000000" defaultValue={data.price}/>
-        <Field name="stock" label="Tồn kho" type="number" min="0" max="100000" defaultValue={data.stock}/>
-        <label className="row"><input type="checkbox" name="active" defaultChecked={!data.id||!!+data.active}/>Mở bán</label>
+        {!!data.unverified&&<p className="hint">{data.referencePrice?'Giá tham khảo '+money(data.referencePrice)+'. ':''}Nhập giá bán của MobiGo và số máy thực tế có thể bán sau khi trừ các đơn đã giữ.</p>}
+        <Field name="original" label="Giá niêm yết (₫)" type="number" min="100000" max="500000000" required={false} placeholder="Mặc định bằng giá bán" defaultValue={data.unverified?'':data.original}/>
+        <Field name="price" label="Giá bán (₫)" type="number" min="100000" max="500000000" defaultValue={data.unverified?'':data.price}/>
+        <Field name="stock" label="Tồn kho" type="number" min="0" max="100000" defaultValue={data.unverified?'':data.stock}/>
+        <label className="row"><input type="checkbox" name="active" defaultChecked={!data.id||!!+data.active}/>Hiển thị phiên bản</label>
+        {store?.live&&<label className="row"><input type="checkbox" name="confirmed" required/>Tôi đã xác nhận giá và số lượng thực tế</label>}
       </>}
       <Fail message={error}/><button className="primary" disabled={busy}>Lưu thay đổi</button>
     </form></Modal>
 }
 export function Management(){
-  const {refresh,notify}=useStore()
+  const {refresh,notify,store}=useStore()
   const [inventory,reload,error]=useQuery('inventory')
   const [tab,setTab]=useState('Kho hàng'),[edit,open]=useState(null),[query,search]=useState('')
   const [stockFilter,setStockFilter]=useState('all')
@@ -209,10 +216,11 @@ export function Management(){
   const enabled=new Set(models.filter(m=>+m.active).map(m=>m.id))
   function status(o){
     if(!+o.active||!enabled.has(o.model))return 'hidden'
+    if(o.unverified)return 'unchecked'
     if(!o.stock)return 'out'
     return o.stock<=3?'low':'available'
   }
-  const statuses={hidden:'Đã ẩn',out:'Hết hàng',low:'Sắp hết',available:'Đang bán'}
+  const statuses={...(store?.live?{unchecked:'Chưa kiểm kho'}:{}),hidden:'Đã ẩn',out:'Hết hàng',low:'Sắp hết',available:'Đang bán'}
   const out=offers.filter(o=>status(o)==='out').length,low=offers.filter(o=>status(o)==='low').length
   const matchingOffers=offers.filter(o=>(stockFilter==='all'||status(o)===stockFilter)&&normalize(o.name+o.color+size(o.storage)).includes(normalize(query)))
   const matchingModels=models.filter(m=>normalize(m.name+' '+m.brand).includes(normalize(query)))
@@ -224,6 +232,7 @@ export function Management(){
     <a className="outline" href="#invoice-desk">Hóa đơn điện tử</a>
     <a className="outline" href="#trade-desk">Thu cũ</a>
   </div>
+    <BusinessDesk key={inventory.offers.reduce((n,o)=>n+o.version+1,0)} select={name=>{setTab('Kho hàng');setStockFilter('all');search(name)}}/>
     <div className="stack box">
       <div className="row wraprow between"><div className="choices">
         {['Kho hàng','Mẫu máy'].map(t=><button className={'choice '+(tab===t?'selected':'')} key={t} aria-pressed={tab===t} onClick={()=>{setTab(t);search('')}}>{t}</button>)}</div>
@@ -241,7 +250,7 @@ export function Management(){
         {!matchingOffers.length&&<p>Không tìm thấy phiên bản phù hợp.</p>}
         <div className="table"><table><thead><tr>{['Mẫu máy','Giá bán','Tồn','Trạng thái','Sửa'].map(x=><th key={x}>{x}</th>)}</tr></thead>
           <tbody>{matchingOffers.map(o=>
-            <tr key={o.id}><td><b>{o.name}</b><small>{size(o.storage)} · {o.color}</small></td><td>{money(o.price)}</td><td>{o.stock}</td>
+            <tr key={o.id}><td><b>{o.name}{o.preowned?' · Máy cũ':''}</b><small>{size(o.storage)} · {o.color}</small></td><td>{o.unverified?'—':money(o.price)}</td><td>{o.unverified?'—':o.stock}</td>
             <td><span className={'badge inventory-'+status(o)}>{statuses[status(o)]}</span></td>
             <td><button className="icon" aria-label={'Sửa '+o.name} onClick={()=>open(o)}><Pencil size={17}/></button></td></tr>)}
           </tbody></table></div>

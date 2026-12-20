@@ -2,10 +2,15 @@
 
 Cửa hàng điện thoại do chủ cửa hàng trực tiếp quản lý, dùng Spring Boot 4.2, Java 21, Spring JDBC, MySQL 8.4 và React 18. Giao diện tiếng Việt dùng esbuild và Lucide. Spring Boot phục vụ cả React và API cùng nguồn.
 
-## Bản thử nghiệm trên AWS
+## Bán hàng trên AWS
 
 - [Mở MobiGo](https://mobigo.duckdns.org) · [Hướng dẫn triển khai và vận hành](infra/README.md)
-- Chỉ dùng thông tin khách hàng giả. QR payOS có thể nhận **tiền thật**. Không chuyển tiền khi thử nghiệm. Ứng dụng không tự hoàn tiền và không điều phối giao hàng thực tế.
+- AWS dùng cấu hình bán hàng. Khi chuyển từ dữ liệu mẫu, danh mục giữ nguyên nhưng số lượng cũ không được dùng để nhận đơn. Khách có thể theo dõi phiên bản và xem giá tham khảo có nguồn.
+- Vào **Quản lý cửa hàng → Kho hàng**. Lọc **Chưa kiểm kho**, nhập giá bán và số máy sẵn sàng bán của từng màu và dung lượng. Trừ các máy đã giữ cho đơn cũ trước khi xác nhận.
+- Vào **Điểm nhận hàng** để khai báo địa chỉ thực tế và giờ làm việc. Chỉ bật nhận máy tại quầy có thể bàn giao. Có thể bán giao tận nhà khi chưa có quầy nhận.
+- Trong **Thông tin và mở bán**, kiểm tra tên người bán, thông tin liên hệ công khai, bảo hành và điều kiện giao nhận. Bật nhận đơn khi đã kiểm tra xong. Bỏ chọn và lưu để dừng nhận đơn mới. Các giao dịch đang xử lý vẫn cần đối soát.
+- payOS có thể nhận tiền thật. Chủ cửa hàng chịu trách nhiệm điều phối giao nhận, thực hiện hoàn tiền và phát hành hóa đơn qua nhà cung cấp. Không đánh dấu hoàn tiền trước khi đã thực hiện giao dịch.
+- Trước khi mở bán, kiểm tra quyền sử dụng ảnh, hồ sơ kinh doanh, chính sách dữ liệu, cấu hình thanh toán và bản sao lưu có thể khôi phục. Chỉ chạy kiểm thử tạo đơn trên cơ sở dữ liệu tách biệt.
 - Mặc định chạy tại máy chỉ có COD. Để bật thêm payOS cần cấu hình máy chủ riêng theo hướng dẫn vận hành. Đừng trỏ kênh đang phục vụ AWS về máy cá nhân.
 
 ## Chạy trên máy này
@@ -52,7 +57,7 @@ npm.cmd --prefix frontend run build
 
 Để tạo JAR, build React rồi chạy `.\mvnw.cmd -B verify` với MySQL thử nghiệm đã sẵn sàng. Thêm đối số `"-Dmaven.repo.local=.local/repository"` nếu muốn dùng bộ nhớ đệm trong dự án. Chạy JAR bằng `java -jar target/mobigo-1.0.0.jar`.
 
-Nếu sử dụng MySQL riêng, tạo schema rỗng, cấu hình `SPRING_DATASOURCE_URL`, `SPRING_DATASOURCE_USERNAME`, `SPRING_DATASOURCE_PASSWORD` và `MOBIGO_SEED_PASSWORD` ít nhất 12 ký tự. Build React rồi chạy bằng Maven thay cho script khởi tạo MySQL cục bộ. Lần khởi tạo đầu có tài khoản demo, vì vậy chỉ dùng schema phát triển.
+Nếu sử dụng MySQL riêng, tạo schema rỗng, cấu hình `SPRING_DATASOURCE_URL`, `SPRING_DATASOURCE_USERNAME`, `SPRING_DATASOURCE_PASSWORD` và `MOBIGO_SEED_PASSWORD` ít nhất 12 ký tự. Build React rồi chạy bằng Maven thay cho script khởi tạo MySQL cục bộ. Dùng schema phát triển tách biệt cho cấu hình mặc định. Máy chủ AWS không tạo tài khoản người mua mẫu hoặc điểm nhận mẫu.
 
 ## Kiểm tra lại
 

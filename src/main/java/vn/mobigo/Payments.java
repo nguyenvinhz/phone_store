@@ -22,7 +22,9 @@ class Payments {
     private final EmailCodes emailCodes;
     @Value("${mobigo.revision:local}") private String revision;
 
-    Payments(JdbcTemplate db,Accounts accounts,PayGateway gateway,TransactionTemplate tx,EmailCodes emailCodes) {
+    private final Storefront shop;
+    Payments(JdbcTemplate db,Accounts accounts,PayGateway gateway,TransactionTemplate tx,EmailCodes emailCodes,Storefront shop) {
+        this.shop=shop;
         this.db=db; this.accounts=accounts; this.gateway=gateway; this.tx=tx; this.emailCodes=emailCodes;
     }
 
@@ -54,6 +56,8 @@ class Payments {
     Object link(@PathVariable String order,HttpSession session) {
         if(!gateway.enabled()) throw new Problem(503,"Thanh toán payOS chưa được bật.");
         long buyer=accounts.current(session).id();
+        if(shop.live()&&db.queryForObject("SELECT COUNT(*) FROM live_orders WHERE code=?",Integer.class,order)==0)
+            throw new Problem(409,"Phiên này đã đóng. Vui lòng kiểm tra đơn hàng trước khi đặt lại.");
         long code=db.queryForObject("""
             SELECT p.order_code FROM orders o JOIN payos_payments p ON p.buyer=o.buyer AND p.token=o.token
             WHERE o.code=? AND o.buyer=?
@@ -127,10 +131,7 @@ class Payments {
                 boolean deposit=db.queryForObject("SELECT COUNT(*) FROM delivery_deposits WHERE code=?",Integer.class,order)>0;
                 String reason=paid?(deposit?"Đã xác nhận tiền cọc qua payOS":"Đã nhận thanh toán qua payOS"):
                     (deposit?"Phiên đặt cọc đã hủy hoặc hết hạn":"Phiên payOS đã hủy hoặc hết hạn");
-                if(!paid) db.update("""
-                    UPDATE offers o JOIN order_lines l ON o.id=l.offer
-                    SET o.stock=o.stock+l.qty,o.version=o.version+1 WHERE l.code=?
-                    """,order);
+                if(!paid)shop.restock(order);
                 db.update("UPDATE orders SET status=? WHERE code=?",status,order);
                 db.update("INSERT INTO order_events(code,status,actor,reason) VALUES(?,?,?,?)",order,status,p.buyer,reason);
             }

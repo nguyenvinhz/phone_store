@@ -44,7 +44,7 @@ function searchKey(text){
 }
 
 export function PickupDesk({manage=false}){
-  const {notify,preferStore,home,user}=useStore()
+  const {notify,preferStore,home,user,store}=useStore()
   const [locations,reload,error]=useQuery('pickup-locations'+(manage?'?manage=true':''))
   const [editor,edit]=useState(null),[query,search]=useState(''),[status,filter]=useState('all')
   const open=locations?.filter(p=>p.active).length||0
@@ -66,10 +66,11 @@ export function PickupDesk({manage=false}){
         <a className="primary" href="#home">Chọn điện thoại</a>}
     </Heading>
     <div className="stack">
+      {manage&&store?.live&&<p className="hint">Chỉ bật nhận đơn sau khi kiểm tra địa chỉ, giờ làm việc và khả năng giao máy tại quầy. Điểm nhận chỉ xuất hiện cho khách khi cửa hàng đang nhận đơn.</p>}
       {!manage&&<div className="pickup-guide">
         <Store size={28}/><div><h3>Giữ máy trước, thanh toán tại quầy</h3>
           <p>Chọn “Nhận tại cửa hàng” khi thanh toán. Bạn có 24 giờ để nhận máy từ khi cửa hàng báo sẵn sàng.</p>
-          <small>Điểm có ghi “mô phỏng” chỉ dùng để thử đặt hàng. Vui lòng không đến nhận máy tại các địa chỉ này.</small>
+          <small>Chỉ đến cửa hàng sau khi nhận được thông báo máy đã sẵn sàng trong Đơn hàng.</small>
         </div>
       </div>}
       <div className="pickup-tools">

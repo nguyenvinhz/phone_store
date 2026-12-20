@@ -89,12 +89,12 @@ function fit(model,offer,use){
   return chipTier(model.cpu)*3+frequency/20+Math.min(offer.storage,512)/32-offer.price/1e6
 }
 
-export function recommend(models,{budget,use,brand,os,preowned},named=[]){
+export function recommend(models,{budget,use,brand,os,preowned},named=[],{referenceOnly=false}={}){
   const explicit=named.length>=2||(!budget&&named.length===1)
   const candidates=models.flatMap(model=>{
     if(preowned!=null&&!!model.preowned!==preowned)return []
     if(explicit ? !named.includes(model.id) : (brand&&model.brand!==brand)||(os&&model.os!==os))return []
-    const offer=model.offers.filter(o=>o.stock>0&&(!budget||(o.price>=budget.min&&(budget.exclusive?o.price<budget.max:o.price<=budget.max))))
+    const offer=model.offers.filter(o=>(referenceOnly?o.referencePrice>0&&o.unverified:o.stock>0)&&(!budget||(o.price>=budget.min&&(budget.exclusive?o.price<budget.max:o.price<=budget.max))))
       .sort((a,b)=>a.price-b.price||b.storage-a.storage)[0]
     return offer?[{model,offer}]:[]
   })

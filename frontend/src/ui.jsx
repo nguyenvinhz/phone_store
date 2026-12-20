@@ -98,7 +98,13 @@ export function Heading({title,back='home',children}){
     <button className="icon" onClick={back==='home'?home:()=>go(back)} aria-label="Quay lại"><ArrowLeft/></button>
     <h1>{title}</h1></div>{children}</div>
 }
+export function offerLabel(o){
+  if(o.price==null)return 'Đang cập nhật giá'
+  return (o.unverified?'Tham khảo ':'')+money(o.price)
+}
 export function Price({offer:o}){
+  if(!o.price)return <div className="prices"><b>Đang cập nhật giá</b></div>
+  if(o.unverified)return <div className="prices reference"><small className="reference-label">Giá tham khảo</small><b>{money(o.price)}</b></div>
   return <div className="prices"><b>{money(o.price)}</b>{o.original>o.price&&<del>{money(o.original)}</del>}</div>
 }
 export function Field({label,...props}){
@@ -116,6 +122,7 @@ export function DeliveryFields({saved,user,pickup=false}){
 export function Fail({message}){return message?<p className="fail" role="alert">{message}</p>:null}
 export function Busy(){return <p role="status" className="busy">Đang tải…</p>}
 export function Discount({o}){
+  if(!o.original||o.unverified)return null
   const percent=Math.round((1-o.price/o.original)*100)
   return percent>0?<span className="discount">-{percent}%</span>:null
 }

@@ -62,6 +62,7 @@ class CommerceTest {
         assertEquals(rows.size(),db.queryForObject("SELECT COUNT(*) FROM offer_references",Integer.class));
     }
     @Autowired Checkout checkout;
+    @Autowired Storefront shop;
     @Autowired Orders orders;
     @Autowired TradeIns tradeIns;
     @Autowired PickupLocations pickupLocations;
@@ -97,6 +98,52 @@ class CommerceTest {
         }
         first=offer(1,10000000,2);
         second=offer(1,9000000,3);
+    }
+    @Test void liveSalesNeedSellerAndPhysicalInventoryAndIgnoreOldRestocks() throws Exception {
+        var live=new Storefront(db,accounts,true);
+        var shopCatalog=new Catalog(db,accounts,live);
+        var production=new Checkout(db,accounts,gateway,invoices,live,10);
+        var request=new Checkout.Request(UUID.randomUUID(),"Khách hàng","0912345678","12 đường vào trung tâm",
+            "","",false,List.of(new Checkout.Item(first,1,10000000)));
+        db.update("UPDATE store_profile SET taking_orders=false, version=0");
+        var info=new Storefront.Business("Cửa hàng điện thoại","","12 đường vào trung tâm",
+            "0900000000","shop@example.org","Tiếp nhận bảo hành trực tiếp tại cửa hàng.",true,0);
+        assertThrows(Problem.class,()->live.update(info,buyer));
+        assertEquals(409,assertThrows(Problem.class,()->production.online(request,buyer)).status);
+        assertTrue(shopCatalog.catalog().get("offers").stream().allMatch(o->((Number)o.get("stock")).intValue()==0));
+        live.update(info,owner);
+        assertEquals(409,assertThrows(Problem.class,()->live.update(info,owner)).status);
+        assertEquals(409,assertThrows(Problem.class,()->production.online(request,buyer)).status);
+        assertEquals(2,stock(first));
+        String historical=checkout.checkout(request,buyer).getFirst();
+        assertThrows(Problem.class,()->shopCatalog.save(new Catalog.Offer(first,1,"Xanh",256,10000000,10000000,4,true,1,false),owner));
+        shopCatalog.save(new Catalog.Offer(first,1,"Xanh",256,10000000,10000000,4,true,1,true),owner);
+        live.restock(historical);
+        assertEquals(4,stock(first));
+        String code=production.online(new Checkout.Request(UUID.randomUUID(),request.recipient(),request.phone(),request.address(),
+            "","",false,request.items()),buyer).getFirst();
+        assertEquals(3,stock(first));
+        assertEquals(1000000L,db.queryForObject("SELECT amount FROM delivery_deposits WHERE code=?",Long.class,code));
+        live.restock(code);
+        assertEquals(4,stock(first));
+        assertEquals(3,stock(second));
+    }
+    @Test void livePickupRequiresPublishedRealLocationAndStockInterestIsPrivate() {
+        var live=new Storefront(db,accounts,true);
+        var points=new PickupLocations(db,accounts,live);
+        db.update("UPDATE store_profile SET taking_orders=true");
+        assertThrows(Problem.class,()->points.create(new PickupLocations.Settings("Quầy hàng","Địa chỉ quầy (mô phỏng)","8h–19h",true,0),owner));
+        String name="Quầy "+UUID.randomUUID();
+        points.create(new PickupLocations.Settings(name,"12 đường vào trung tâm","8h–19h",true,0),owner);
+        assertTrue(points.list(false,buyer).stream().anyMatch(p->p.name().equals(name)));
+        assertTrue(points.list(false,buyer).stream().noneMatch(p->p.address().contains("mô phỏng")));
+        live.interest(first,new Storefront.Interest(true),buyer);
+        live.interest(first,new Storefront.Interest(true),buyer);
+        assertEquals(1,live.requests(false,buyer).stream().filter(r->r.get("offer").equals(first)).count());
+        assertThrows(Problem.class,()->live.requests(true,other));
+        assertTrue(live.requests(true,owner).stream().noneMatch(r->r.containsKey("email")));
+        live.interest(first,new Storefront.Interest(false),buyer);
+        assertTrue(live.requests(false,buyer).stream().noneMatch(r->r.get("offer").equals(first)));
     }
     String loginVersion(long id){
         return db.queryForObject("SELECT LEFT(password_hash,32) FROM accounts WHERE id=?",String.class,id);
@@ -405,7 +452,7 @@ class CommerceTest {
         assertEquals(signed.id(),accounts.login(new Accounts.Credentials(null,email,"Local-password-02"),resetRequest).id());
     }
     @Test void deliveryRequiresTheExactDepositAndRestoresStockOnceAfterRefund() throws Exception {
-        var production=new Checkout(db,accounts,gateway,invoices,10);
+        var production=new Checkout(db,accounts,gateway,invoices,shop,10);
         var r=request("MOBI200",item());
         var price=production.quote(r,buyer).getFirst();
         assertEquals(9850000,price.total());
@@ -432,7 +479,7 @@ class CommerceTest {
         assertEquals(2,stock(first));
     }
     @Test void deliveryCollectsOnlyTheBalanceAfterOneVerifiedDeposit() throws Exception {
-        var production=new Checkout(db,accounts,gateway,invoices,10);
+        var production=new Checkout(db,accounts,gateway,invoices,shop,10);
         var r=request("MOBI200",item());
         var price=production.quote(r,buyer).getFirst();
         String code=production.online(r,buyer).getFirst();
@@ -455,7 +502,7 @@ class CommerceTest {
         assertEquals(1,stock(first));
     }
     @Test void anUnpaidStoreReservationExpiresAndRestocksOnlyOnce() throws Exception {
-        var production=new Checkout(db,accounts,gateway,invoices,10);
+        var production=new Checkout(db,accounts,gateway,invoices,shop,10);
         var settings=new PickupLocations.Settings("Điểm giữ máy", "Số 1 đường Kiểm Thử", "09:00–18:00", true, 0);
         pickupLocations.create(settings,owner);
         var point=pickupLocations.list(false,buyer).stream().filter(p->p.name().equals(settings.name())).findFirst().orElseThrow();
@@ -697,13 +744,13 @@ class CommerceTest {
         assertEquals(3,stock(second));
     }
     @Test void deactivateAndStaleInventory() throws Exception {
-        var edit=new Catalog.Offer(first,1,"Xanh",256,10000000,10000000,9,false,0);
+        var edit=new Catalog.Offer(first,1,"Xanh",256,10000000,10000000,9,false,0,false);
         assertThrows(Problem.class,()->catalog.save(edit,other));
         assertThrows(Problem.class,()->catalog.save(edit,buyer));
         buy();
         assertThrows(Problem.class,()->catalog.save(edit,owner));
         assertEquals(1,stock(first));
-        catalog.save(new Catalog.Offer(first,1,"Xanh",256,10000000,10000000,1,false,1),owner);
+        catalog.save(new Catalog.Offer(first,1,"Xanh",256,10000000,10000000,1,false,1,false),owner);
         assertThrows(Problem.class,()->checkout.checkout(request("",item()),buyer));
     }
     @Test void cancellationRestocksOnceOnly() throws Exception {
@@ -784,7 +831,7 @@ class CommerceTest {
         assertThrows(Problem.class,()->orders.transition(code,new Orders.Change("RETURN_REQUESTED","Sai màu"),buyer));
     }
     @Test void onlyOwnerCanPublishAndForeignOffersAreNeverSold() throws Exception {
-        var sku=new Catalog.Offer(null,1,"Test "+UUID.randomUUID(),256,1000000,1200000,3,true,0);
+        var sku=new Catalog.Offer(null,1,"Test "+UUID.randomUUID(),256,1000000,1200000,3,true,0,false);
         assertThrows(Problem.class,()->catalog.save(sku,buyer));
         assertThrows(Problem.class,()->catalog.inventory(other));
         catalog.save(sku,owner);
