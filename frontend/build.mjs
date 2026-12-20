@@ -2,9 +2,11 @@ import {cpSync} from 'node:fs'
 import {build, context} from 'esbuild'
 cpSync('public', 'dist', {recursive:true})
 const options = {
-  entryPoints:['src/main.jsx'], bundle:true, outdir:'dist', external:['/*.png','/*.webp'], minify:true,
+  entryPoints:['src/main.jsx'], bundle:true, outdir:'dist', external:['/*.png','/*.webp','/inventory-xlsx.js'], minify:true,
   jsx:'automatic', define:{'process.env.NODE_ENV':'"production"'},
   legalComments:'linked', target:['es2020']
 }
-if(process.argv.includes('--watch')) await (await context(options)).watch()
-else await build(options)
+for(const config of [options,{...options,entryPoints:['src/inventory-xlsx.js'],format:'esm'}]){
+  if(process.argv.includes('--watch')) await (await context(config)).watch()
+  else await build(config)
+}

@@ -88,6 +88,9 @@ function Header(){
         <a href={user.role==='ADMIN'?'#installment-desk':'#installments'}><CreditCard/>{user.role==='ADMIN'?'Quản lý trả góp':'Hồ sơ trả góp'}</a>
         <a href={user.role==='ADMIN'?'#warranty-desk':'#warranty'}><ShieldCheck/>{user.role==='ADMIN'?'Quản lý bảo hành':'Hồ sơ bảo hành'}</a>
         <a href={user.role==='ADMIN'?'#trade-desk':'#trade-in'}><Repeat2/>{user.role==='ADMIN'?'Quản lý thu cũ':'Thu cũ đổi mới'}</a>
+        {user.role==='INVENTORY'&&<a href="#management"><Shop/>Quản lý kho</a>}
+        {user.role==='SALES'&&<a href="#sales"><Package/>Đơn bán</a>}
+        {user.role==='SUPPORT'&&<a href="#warranty-desk"><ShieldCheck/>Quản lý bảo hành</a>}
         {user.role==='ADMIN'&&<>
           <a href="#management"><Shop/>Quản lý cửa hàng</a>
           <a href="#pickup-desk"><Shop/>Điểm nhận hàng</a>
@@ -326,14 +329,14 @@ function App(){
     case 'buy':content=<Checkout key={url} direct={{id:+id,qty:+offerId}}/>;break
     case 'success':content=<Success codes={id}/>;break
     case 'orders':content=<Orders key="orders"/>;break
-    case 'sales':content=staff&&<Orders key="sales" sales/>;break
-    case 'management':content=staff&&<Management/>;break
+    case 'sales':content=(staff||user?.role==='SALES')&&<Orders key="sales" sales/>;break
+    case 'management':content=(staff||user?.role==='INVENTORY')&&<Management/>;break
     case 'trade-in':content=<TradeIn key={url} targetId={+id}/>;break
     case 'trade-desk':content=staff&&<TradeDesk/>;break
     case 'stores':content=<PickupDesk key="stores"/>;break
     case 'pickup-desk':content=staff&&<PickupDesk key="pickup-desk" manage/>;break
     case 'warranty':content=<WarrantyDesk key="warranty"/>;break
-    case 'warranty-desk':content=staff&&<WarrantyDesk key="warranty-desk" manage/>;break
+    case 'warranty-desk':content=(staff||user?.role==='SUPPORT')&&<WarrantyDesk key="warranty-desk" manage/>;break
     case 'installments':content=!staff&&(id?<InstallmentRequest key={url} offerId={+id}/>:<InstallmentDesk key="installments"/>);break
     case 'installment-desk':content=staff&&<InstallmentDesk key="installment-desk" manage/>;break
     case 'invoices':content=!staff&&(id?<InvoiceOrder key={url} code={id}/>:<InvoiceDesk key="invoices"/>);break

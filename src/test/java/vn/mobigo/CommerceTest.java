@@ -99,6 +99,73 @@ class CommerceTest {
         first=offer(1,10000000,2);
         second=offer(1,9000000,3);
     }
+    @Autowired InventoryImport imports;
+
+    InventoryImport.Row row(int line,long id,String price,String stock){
+        return db.queryForObject("""
+            SELECT m.name,o.color,o.version FROM offers o JOIN models m ON m.id=o.model WHERE o.id=?
+            """,(r,n)->new InventoryImport.Row(line,""+id,r.getString(1),"256",r.getString(2),
+                "Máy mới",r.getString(3),price,stock),id);
+    }
+    @Test void inventoryPreviewValidatesAllLinesAndProtectsConcurrentStock(){
+        var live=new InventoryImport(db,accounts,new Storefront(db,accounts,true));
+        var a=row(2,first,"7500000","0");
+        var b=row(8,second,"8500000","21");
+        var valid=new InventoryImport.Sheet(List.of(a,b),true);
+        var preview=live.preview(valid,owner);
+        assertEquals(2,preview.changes().size());
+        assertNull(preview.changes().getFirst().previousPrice());
+        assertNull(preview.importId());
+        assertThrows(Problem.class,()->live.apply(new InventoryImport.Sheet(List.of(a),false),owner));
+        for(var invalid:List.of(row(4,first,"8000000","4"),row(3,second,"","0"),
+                row(8,second,"8500000","-1"),row(9,second,"=1000000","1"),row(10,second,"500000001","0"))){
+            var result=live.apply(new InventoryImport.Sheet(List.of(a,invalid),true),owner);
+            assertEquals(1,result.errors().size());
+            assertNull(result.importId());
+            assertEquals(2,db.queryForObject("SELECT stock FROM offers WHERE id=?",Integer.class,first));
+        }
+        db.update("UPDATE offers SET version=version+1,stock=stock-1 WHERE id=?",second);
+        assertEquals(8,live.apply(valid,owner).errors().getFirst().line());
+        assertEquals(2,db.queryForObject("SELECT stock FROM offers WHERE id=?",Integer.class,first));
+        var done=live.apply(new InventoryImport.Sheet(List.of(a,row(8,second,"8500000","21")),true),owner);
+        assertNotNull(done.importId());
+        assertEquals(2,db.queryForObject("SELECT COUNT(*) FROM inventory_changes WHERE import_id=?",Integer.class,done.importId()));
+        assertEquals(2,db.queryForObject("SELECT COUNT(*) FROM verified_offers WHERE offer IN (?,?)",Integer.class,first,second));
+        assertEquals(0,db.queryForObject("SELECT stock FROM offers WHERE id=?",Integer.class,first));
+        assertEquals(7500000,db.queryForObject("SELECT original FROM offers WHERE id=?",Integer.class,first));
+        assertEquals(2,live.apply(valid,owner).errors().size());
+        var partial=live.apply(new InventoryImport.Sheet(List.of(row(22,first,"","6"),row(11,second,"8500000","")),true),owner);
+        assertEquals(1,partial.unchanged());
+        assertEquals(7500000L,partial.changes().getFirst().price());
+        assertEquals(6,db.queryForObject("SELECT stock FROM offers WHERE id=?",Integer.class,first));
+    }
+    @Test void staffPermissionsAreScopedAndRevocationIsImmediate(){
+        var sheet=new InventoryImport.Sheet(List.of(row(2,first,"9000000","11")),true);
+        var warehouse=new Accounts.Assignment("other@fixture.test","INVENTORY");
+        assertThrows(Problem.class,()->accounts.assign(warehouse,other));
+        assertThrows(Problem.class,()->accounts.assign(new Accounts.Assignment("other@fixture.test","ADMIN"),owner));
+        assertThrows(Problem.class,()->accounts.assign(new Accounts.Assignment("admin@mobigo.vn","SALES"),owner));
+        assertThrows(Problem.class,()->imports.apply(sheet,buyer));
+        accounts.assign(warehouse,owner);
+        assertFalse(accounts.staff(owner).isEmpty());
+        assertThrows(Problem.class,()->orders.list(true,other));
+        assertThrows(Problem.class,()->warranties.list(true,other));
+        assertThrows(Problem.class,()->accounts.staff(other));
+        assertThrows(Problem.class,()->accounts.assign(warehouse,other));
+        assertNotNull(catalog.inventory(other));
+        assertNotNull(imports.apply(sheet,other).importId());
+        accounts.assign(new Accounts.Assignment("other@fixture.test","SALES"),owner);
+        assertNotNull(orders.list(true,other));
+        assertThrows(Problem.class,()->imports.preview(sheet,other));
+        assertThrows(Problem.class,()->catalog.inventory(other));
+        accounts.assign(new Accounts.Assignment("other@fixture.test","SUPPORT"),owner);
+        assertNotNull(warranties.list(true,other));
+        assertThrows(Problem.class,()->orders.list(true,other));
+        accounts.assign(new Accounts.Assignment("other@fixture.test","BUYER"),owner);
+        assertEquals("BUYER",accounts.current(other).role());
+        assertThrows(Problem.class,()->warranties.list(true,other));
+    }
+
     @Test void liveSalesNeedSellerAndPhysicalInventoryAndIgnoreOldRestocks() throws Exception {
         var live=new Storefront(db,accounts,true);
         var shopCatalog=new Catalog(db,accounts,live);
@@ -402,8 +469,8 @@ class CommerceTest {
     String capturedCode(EmailCodes.Purpose purpose,String email) throws Exception {
         String hex=HexFormat.of().formatHex(email.getBytes(StandardCharsets.UTF_8));
         Path file=Path.of("target/test-mail",purpose.name()+"-"+hex+".txt");
-        for(int i=0;i<100&&!Files.exists(file);i++)Thread.sleep(25);
         String code=Files.readString(file);
+        assertTrue(code.matches("[0-9]{8}"),"Expected a complete verification code");
         Files.delete(file);
         return code;
     }

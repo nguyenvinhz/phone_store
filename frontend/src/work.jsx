@@ -1,6 +1,7 @@
 import {useState,useEffect} from 'react'
 import {Store,Package,Plus,RefreshCw,Pencil,Star,ShoppingCart,ShieldCheck} from 'lucide-react'
 import {useStore,money,size,go,api,Phone,Modal,Empty,Heading,Fail,Busy,Field,formData,useQuery,normalize,sum} from './ui'
+import {StockSheet,StaffButton} from './operations'
 import {BusinessDesk} from './business'
 import {WarrantyRequest} from './retail'
 
@@ -46,7 +47,7 @@ function OrderDialog({data,close,done}){
     </form></Modal>
 }
 export function Orders({sales=false}){
-  const {refresh,notify,cart,changeCart}=useStore()
+  const {refresh,notify,cart,changeCart,user}=useStore()
   const [orders,reload,error]=useQuery('orders?sales='+sales)
   const [filter,set]=useState(''),[modal,open]=useState(null),[query,search]=useState('')
   const [paying,setPaying]=useState(false),[reordering,setReordering]=useState(false)
@@ -95,7 +96,7 @@ export function Orders({sales=false}){
   if(error&&!orders)return <Empty title={error} label="Tải lại" action={()=>location.reload()}/>
   if(!orders)return <Busy/>
   const visible=orders.filter(o=>(!filter||filter===o.status||(filter==='REFUND_DUE'&&o.refundDue))&&normalize(o.code+o.phone+o.recipient+(o.pickupName||'')+o.address+o.items.map(i=>i.label)).includes(normalize(query)))
-  return <><Heading title={sales?'Đơn bán':'Đơn hàng của tôi'} back={sales?'management':'home'}>
+  return <><Heading title={sales?'Đơn bán':'Đơn hàng của tôi'} back={sales&&user.role==='ADMIN'?'management':'home'}>
     {!sales&&<a className="outline" href="#warranty"><ShieldCheck size={18}/>Hồ sơ bảo hành</a>}
     <button className="icon" aria-label="Tải lại" onClick={reload}><RefreshCw/></button></Heading>
     <div className="stack">
@@ -205,7 +206,8 @@ function Edit({data,models,close,done}){
     </form></Modal>
 }
 export function Management(){
-  const {refresh,notify,store}=useStore()
+  const {refresh,notify,store,user}=useStore()
+  const owner=user.role==='ADMIN'
   const [inventory,reload,error]=useQuery('inventory')
   const [tab,setTab]=useState('Kho hàng'),[edit,open]=useState(null),[query,search]=useState('')
   const [stockFilter,setStockFilter]=useState('all')
@@ -224,19 +226,21 @@ export function Management(){
   const out=offers.filter(o=>status(o)==='out').length,low=offers.filter(o=>status(o)==='low').length
   const matchingOffers=offers.filter(o=>(stockFilter==='all'||status(o)===stockFilter)&&normalize(o.name+o.color+size(o.storage)).includes(normalize(query)))
   const matchingModels=models.filter(m=>normalize(m.name+' '+m.brand).includes(normalize(query)))
-  return <><Heading title="Quản lý cửa hàng"/><div className="row wraprow retail-admin-links">
+  return <><Heading title={owner?'Quản lý cửa hàng':'Quản lý kho'}/>{owner&&<><div className="row wraprow retail-admin-links">
     <a className="primary" href="#sales"><Package size={18}/>Đơn bán</a>
+    <StaffButton/>
     <a className="outline" href="#pickup-desk"><Store size={18}/>Điểm nhận hàng</a>
     <a className="outline" href="#warranty-desk"><ShieldCheck size={18}/>Bảo hành</a>
     <a className="outline" href="#installment-desk">Trả góp</a>
     <a className="outline" href="#invoice-desk">Hóa đơn điện tử</a>
     <a className="outline" href="#trade-desk">Thu cũ</a>
   </div>
-    <BusinessDesk key={inventory.offers.reduce((n,o)=>n+o.version+1,0)} select={name=>{setTab('Kho hàng');setStockFilter('all');search(name)}}/>
+    <BusinessDesk key={inventory.offers.reduce((n,o)=>n+o.version+1,0)} select={name=>{setTab('Kho hàng');setStockFilter('all');search(name)}}/></>}
+    <StockSheet count={offers.length} done={()=>{refresh();reload()}}/>
     <div className="stack box">
       <div className="row wraprow between"><div className="choices">
-        {['Kho hàng','Mẫu máy'].map(t=><button className={'choice '+(tab===t?'selected':'')} key={t} aria-pressed={tab===t} onClick={()=>{setTab(t);search('')}}>{t}</button>)}</div>
-        <button className="outline" onClick={()=>open(tab==='Mẫu máy'?'model':{})}><Plus size={17}/>{tab==='Mẫu máy'?'Thêm mẫu máy':'Đăng bán'}</button>
+        {(owner?['Kho hàng','Mẫu máy']:['Kho hàng']).map(t=><button className={'choice '+(tab===t?'selected':'')} key={t} aria-pressed={tab===t} onClick={()=>{setTab(t);search('')}}>{t}</button>)}</div>
+        {owner&&<button className="outline" onClick={()=>open(tab==='Mẫu máy'?'model':{})}><Plus size={17}/>{tab==='Mẫu máy'?'Thêm mẫu máy':'Đăng bán'}</button>}
         <button className="icon" aria-label="Tải lại kho" onClick={reload}><RefreshCw size={18}/></button>
       </div>
       {tab==='Kho hàng'?<>
@@ -248,11 +252,11 @@ export function Management(){
           <select aria-label="Tình trạng kho" value={stockFilter} onChange={e=>setStockFilter(e.target.value)}><option value="all">Tất cả phiên bản</option>
             {Object.entries(statuses).map(([k,v])=><option key={k} value={k}>{v}</option>)}</select></div>
         {!matchingOffers.length&&<p>Không tìm thấy phiên bản phù hợp.</p>}
-        <div className="table"><table><thead><tr>{['Mẫu máy','Giá bán','Tồn','Trạng thái','Sửa'].map(x=><th key={x}>{x}</th>)}</tr></thead>
+        <div className="table"><table><thead><tr>{['Mẫu máy','Giá bán','Tồn','Trạng thái',...(owner?['Sửa']:[])].map(x=><th key={x}>{x}</th>)}</tr></thead>
           <tbody>{matchingOffers.map(o=>
             <tr key={o.id}><td><b>{o.name}{o.preowned?' · Máy cũ':''}</b><small>{size(o.storage)} · {o.color}</small></td><td>{o.unverified?'—':money(o.price)}</td><td>{o.unverified?'—':o.stock}</td>
             <td><span className={'badge inventory-'+status(o)}>{statuses[status(o)]}</span></td>
-            <td><button className="icon" aria-label={'Sửa '+o.name} onClick={()=>open(o)}><Pencil size={17}/></button></td></tr>)}
+            {owner&&<td><button className="icon" aria-label={'Sửa '+o.name} onClick={()=>open(o)}><Pencil size={17}/></button></td>}</tr>)}
           </tbody></table></div>
       </>:<><input type="search" value={query} aria-label="Tìm mẫu máy" placeholder="Tìm theo tên máy hoặc hãng…" onChange={e=>search(e.target.value)}/>
       {!matchingModels.length&&<p>Không tìm thấy mẫu máy phù hợp.</p>}

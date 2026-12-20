@@ -311,3 +311,26 @@ CREATE TABLE IF NOT EXISTS stock_requests(
  FOREIGN KEY(buyer) REFERENCES accounts(id),
  FOREIGN KEY(offer) REFERENCES offers(id)
 );
+
+CREATE TABLE IF NOT EXISTS staff_assignments(
+ account_id BIGINT PRIMARY KEY,
+ job VARCHAR(20) NOT NULL CHECK(job IN ('INVENTORY','SALES','SUPPORT')),
+ FOREIGN KEY(account_id) REFERENCES accounts(id)
+);
+CREATE TABLE IF NOT EXISTS inventory_imports(
+ id BIGINT AUTO_INCREMENT PRIMARY KEY,
+ operator_id BIGINT NOT NULL,
+ created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+ FOREIGN KEY(operator_id) REFERENCES accounts(id)
+);
+CREATE TABLE IF NOT EXISTS inventory_changes(
+ import_id BIGINT NOT NULL,
+ offer BIGINT NOT NULL,
+ previous_price BIGINT,
+ previous_stock INT,
+ price BIGINT NOT NULL,
+ stock INT NOT NULL,
+ PRIMARY KEY(import_id,offer),
+ FOREIGN KEY(import_id) REFERENCES inventory_imports(id),
+ FOREIGN KEY(offer) REFERENCES offers(id)
+);
