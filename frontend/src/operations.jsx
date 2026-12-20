@@ -5,7 +5,7 @@ import {api,Fail,Field,Modal,money,size,useQuery,useStore} from './ui'
 const path='inventory/imports'
 const excel=()=>import('/inventory-xlsx.js')
 
-export function StockSheet({count,done}){
+export function StockSheet({count,done,samples}){
   const picker=useRef(null)
   const {notify}=useStore()
   const [busy,work]=useState(''),[error,fail]=useState(''),[preview,view]=useState(null)
@@ -64,6 +64,7 @@ export function StockSheet({count,done}){
     </div>
     <p>Điền <b>F · Giá bán mới</b> và <b>G · Tồn kho mới</b> bằng số nguyên. Nhập số máy còn có thể bán, trừ máy đã giữ. Điền 0 nếu hết hàng.</p>
     <small>Lần đầu cần cả hai cột. Với máy đã kiểm kho, ô trống giữ nguyên giá trị cũ. Giữ nguyên các cột còn lại.</small>
+    {samples&&<p className="sample-explanation">Cột L và M chứa giá và tồn kho mô phỏng. Hai cột này chỉ dùng để tham khảo, không tự ghi vào kho thật.</p>}
     {busy&&!preview&&<p role="status">{busy}</p>}
     {!preview&&<Fail message={error}/>}
     {historyError&&<Fail message={historyError}/>}
@@ -106,7 +107,7 @@ function Staff({close}){
   const [staff,reload,loadError]=useQuery('staff')
   const [job,role]=useState('INVENTORY'),[email,address]=useState('')
   const [pending,review]=useState(null),[error,fail]=useState(''),[busy,work]=useState(false)
-  const {notify}=useStore()
+  const {notify,samples}=useStore()
   async function save(){
     work(true)
     fail('')
@@ -134,6 +135,9 @@ function Staff({close}){
         <small>{scopes[job]}</small>
         <Fail message={error||loadError}/><button className="primary">Cấp hoặc đổi quyền</button>
       </form>
+      {samples&&staff?.length===0&&<div className="stack"><b>Đội ngũ mẫu · Không có quyền đăng nhập</b>
+        {['Minh Anh','Quốc Bảo','Thu Hà'].map((name,i)=><div className="row between wraprow" key={name}>{name}<span className="badge">{Object.values(jobs)[i]}</span></div>)}
+      </div>}
       {staff?.map(s=><div className="row wraprow between staff-member" key={s.email}>
         <div><b>{s.name} · {jobs[s.job]}</b><small>{s.email}</small></div>
         <div className="row"><button className="link" onClick={()=>{address(s.email);role(s.job)}}>Sửa</button>

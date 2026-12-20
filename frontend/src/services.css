@@ -201,3 +201,27 @@
  .sheet-actions button{padding:0 10px;flex:1;font-size:13px;white-space:nowrap}
  .stock-report td,.stock-report th{padding:8px 4px;font-size:12px}
 }
+
+.sample-notice,.sample-control{border-radius:14px;padding:14px 20px;background:#eef2ff;color:#243c84;line-height:1.5}
+.sample-notice{font-size:14px;margin-bottom:18px;border:1px solid #d9e2ff}
+.sample-notice svg{flex-shrink:0}
+.sample-notice a{font-weight:650;gap:6px}
+.sample-notice a:hover{text-decoration:underline}
+.sample-control small{margin-top:4px;color:#38518f}
+.sample-tabs{margin-bottom:18px}
+.sample-records{max-width:930px;margin:0 auto;width:100%}
+.sample-records>article{padding:18px;border-radius:14px;background:#f1f5ff}
+.sample-line{display:flex;align-items:center;gap:16px;border-top:1px solid var(--border);padding-top:16px;line-height:1.6}
+.sample-line .phone{width:62px;height:72px;flex:none;object-fit:contain}
+a.sample-line:hover b{color:#274bcd}
+.sample-line small{display:block}
+.sample-explanation,.inventory-sample{color:#784808;background:#fff5d9;border-radius:9px;padding:7px 10px}
+.sample-records .sample-line div{min-width:0}
+@media(max-width:620px){
+ .sample-notice{padding:12px 14px;font-size:13px;gap:6px}
+ .sample-notice a{margin-left:31px}
+ .sample-line .phone{width:48px;height:60px}
+ .sample-control{padding:14px}
+}
+
+.sample-line>.outline{margin-left:auto;flex-shrink:0}

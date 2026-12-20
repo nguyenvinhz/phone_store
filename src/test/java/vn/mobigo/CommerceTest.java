@@ -166,6 +166,39 @@ class CommerceTest {
         assertThrows(Problem.class,()->warranties.list(true,other));
     }
 
+    @Test void trainingDataCoversTheCatalogAndNeverActivatesSales() {
+        var live=new Storefront(db,accounts,true);
+        var liveCatalog=new Catalog(db,accounts,live);
+        db.update("UPDATE store_profile SET taking_orders=false,version=0 WHERE id=1");
+        assertThrows(Problem.class,()->live.setSamples(new Storefront.SampleSettings(true),buyer));
+        live.setSamples(new Storefront.SampleSettings(true),owner);
+        seed.seedSamples();
+        seed.seedSamples();
+        var rows=liveCatalog.catalog().get("offers");
+        assertTrue(rows.size()>=476);
+        assertTrue(rows.stream().allMatch(o->((Number)o.get("stock")).intValue()==0));
+        assertTrue(rows.stream().filter(o->((Number)o.get("unverified")).intValue()==1)
+            .allMatch(o->((Number)o.get("sampleStock")).intValue()>0&&((Number)o.get("samplePrice")).longValue()>0));
+        assertEquals(2,stock(first));
+        assertThrows(Problem.class,()->live.requireOpen(false));
+        live.setSamples(new Storefront.SampleSettings(false),owner);
+        assertTrue(liveCatalog.catalog().get("offers").stream().allMatch(o->o.get("samplePrice")==null));
+        live.setSamples(new Storefront.SampleSettings(true),owner);
+        liveCatalog.save(new Catalog.Offer(first,1,"Xanh",256,8500000,8500000,7,true,0,true),owner);
+        seed.seedSamples();
+        assertEquals(7,stock(first));
+        var confirmed=liveCatalog.catalog().get("offers").stream()
+            .filter(o->((Number)o.get("id")).longValue()==first).findFirst().orElseThrow();
+        assertNull(confirmed.get("sampleStock"));
+        assertEquals(8500000L,((Number)confirmed.get("price")).longValue());
+        live.update(new Storefront.Business("MobiGo","","12 đường vào trung tâm",
+            "0900000000","shop@example.org","Tiếp nhận bảo hành trực tiếp tại cửa hàng.",true,0),owner);
+        assertThrows(Problem.class,()->live.setSamples(new Storefront.SampleSettings(true),owner));
+        assertTrue(liveCatalog.catalog().get("offers").stream().allMatch(o->o.get("sampleStock")==null));
+        db.update("UPDATE store_profile SET taking_orders=false WHERE id=1");
+        assertFalse(live.samples(false));
+    }
+
     @Test void liveSalesNeedSellerAndPhysicalInventoryAndIgnoreOldRestocks() throws Exception {
         var live=new Storefront(db,accounts,true);
         var shopCatalog=new Catalog(db,accounts,live);

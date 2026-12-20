@@ -29,6 +29,23 @@ class Seed implements ApplicationRunner {
         }
         expandDemoCatalog();
         importPriceSnapshot();
+        if(live)seedSamples();
+    }
+
+    void seedSamples(){
+        // Only copy public reference prices or the initial catalog values, never a private stock count.
+        db.update("""
+            INSERT IGNORE INTO sample_inventory(offer,price,original,stock)
+            SELECT o.id,COALESCE(r.reference_price,o.price),
+                CASE WHEN MOD(o.id,3)=0 THEN COALESCE(r.reference_price,o.price)
+                     ELSE COALESCE(r.reference_price,o.price)+
+                          ROUND(COALESCE(r.reference_price,o.price)*(5+MOD(o.id,9))/100,-4) END,
+                IF(e.preowned,1+MOD(o.id*7,5),2+MOD(o.id*7,24))
+            FROM offers o LEFT JOIN offer_references r ON r.offer=o.id
+            LEFT JOIN model_editions e ON e.model=o.model
+            LEFT JOIN verified_offers v ON v.offer=o.id
+            WHERE o.seller=? AND v.offer IS NULL
+            """,Accounts.OWNER);
     }
 
     record Snapshot(String observedOn,Map<String,Integer> releaseYears,List<Device> devices) {}

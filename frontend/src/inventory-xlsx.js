@@ -2,20 +2,23 @@ import writeExcelFile from 'write-excel-file/browser'
 import {unzipSync,strFromU8} from 'fflate'
 
 const fields=['Mã phiên bản','Tên máy','Bộ nhớ (GB)','Màu','Tình trạng','Giá bán mới (đ)','Tồn kho mới','Giá bán hiện tại','Tồn hiện tại','Giá tham khảo (đ)','Phiên bản kho']
-const widths=[17,39,16,23,16,21,17,21,16,23,34]
+const sampleFields=['Giá mô phỏng (đ)','Tồn mô phỏng']
+const widths=[17,39,16,23,16,21,17,21,16,23,34,22,19]
 const editable=i=>i===5||i===6
 
 export function workbook(offers,host){
-  const header=fields.map((value,i)=>({value,fontWeight:'bold',color:'#ffffff',backgroundColor:editable(i)?'#047857':'#162447',height:26}))
+  const samples=offers.some(o=>o.sampleStock)
+  const columns=samples?[...fields,...sampleFields]:fields
+  const header=columns.map((value,i)=>({value,fontWeight:'bold',color:'#ffffff',backgroundColor:editable(i)?'#047857':'#162447',height:26}))
   const data=offers.slice().sort((a,b)=>a.id-b.id).map((o,index)=>
     [o.id,o.name,o.storage,o.color,+o.preowned?'Máy cũ':'Máy mới',null,null,
-      +o.unverified?null:o.price,+o.unverified?null:o.stock,o.referencePrice,host+'#'+o.version].map((value,i)=>({
+      +o.unverified?null:o.price,+o.unverified?null:o.stock,o.referencePrice,host+'#'+o.version,...(samples?[o.samplePrice,o.sampleStock]:[])].map((value,i)=>({
         value:value??null,backgroundColor:editable(i)?'#d1fae5':index%2?'#f1f5f9':'#ffffff',
-        color:i===9?'#64748b':'#172554',format:value!=null&&[7,9].includes(i)?'#,##0':undefined
+        color:i>=11?'#85530b':i===9?'#64748b':'#172554',format:value!=null&&[7,9,11].includes(i)?'#,##0':undefined
       })))
   return writeExcelFile([header,...data],{
     // Keep compression on the page. Large workbooks otherwise use blob workers blocked by our CSP.
-    worker:false,sheet:'Kho MobiGo',stickyRowsCount:1,stickyColumnsCount:2,columns:widths.map(width=>({width}))
+    worker:false,sheet:'Kho MobiGo',stickyRowsCount:1,stickyColumnsCount:2,columns:widths.slice(0,columns.length).map(width=>({width}))
   })
 }
 
@@ -58,10 +61,11 @@ function parseSheet(files){
       else if(type==='n'&&/^\d+\.0+$/.test(raw))value=raw.split('.')[0]
       else requireValid(type==='n'||type==='str','Ô '+key+line+' sai định dạng. Chỉ dùng số nguyên và văn bản.')
       requireValid(typeof value==='string'&&value.length<=160)
-      requireValid(!value||/^[A-K]$/.test(key),'Có dữ liệu ngoài mẫu tại ô '+key+line+'.')
+      requireValid(!value||/^[A-M]$/.test(key),'Có dữ liệu ngoài mẫu tại ô '+key+line+'.')
       cells[key]=value.trim()
     }
     if(line===1){
+      if(cells.L||cells.M)requireValid(cells.L===sampleFields[0]&&cells.M===sampleFields[1])
       requireValid(fields.every((field,i)=>cells[String.fromCharCode(65+i)]===field))
     }else if(cells.F||cells.G){
       requireValid(cells.K?.startsWith(location.host+'#'),'Dòng '+line+' không thuộc kho này hoặc đã mất mã kiểm tra. Hãy tải mẫu mới tại đây.')

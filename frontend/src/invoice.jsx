@@ -1,4 +1,5 @@
 import {useState} from 'react'
+import {SampleRecords} from './samples'
 import {FileText,RefreshCw} from 'lucide-react'
 import {api,Busy,Empty,Fail,Field,formData,Heading,Modal,money,normalize,useQuery,useStore} from './ui'
 
@@ -86,7 +87,7 @@ function InvoiceUpdate({item,mode,close,done}){
 }
 
 export function InvoiceDesk({manage=false}){
-  const {notify}=useStore()
+  const {notify,samples}=useStore()
   const [items,reload,error]=useQuery('invoices?manage='+manage)
   const [editor,edit]=useState(null),[query,search]=useState('')
   const visible=items?.filter(item=>normalize([item.code,item.customerName,item.invoiceNumber].join(' ')).includes(normalize(query)))
@@ -99,7 +100,7 @@ export function InvoiceDesk({manage=false}){
       {!items&&!error&&<Busy/>}
       {!!items?.length&&<div className="row orderfilter"><input type="search" aria-label="Tìm hóa đơn"
         placeholder="Mã đơn, tên người mua hoặc số hóa đơn…" value={query} onChange={event=>search(event.target.value)}/></div>}
-      {visible?.length===0&&<Empty title={query?'Không tìm thấy hóa đơn phù hợp':'Chưa có yêu cầu hóa đơn'}/>}
+      {samples&&items?.length===0?<SampleRecords kind="invoices"/>:visible?.length===0&&<Empty title={query?'Không tìm thấy hóa đơn phù hợp':'Chưa có yêu cầu hóa đơn'}/>}
       {visible?.map(item=><InvoiceRecord key={item.code} item={item} manage={manage} action={(item,mode)=>edit({item,mode})}/>)}
     </div>
     {editor&&<InvoiceUpdate {...editor} close={()=>edit(null)}

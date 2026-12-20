@@ -19,6 +19,7 @@ class Catalog {
     @Transactional(readOnly=true)
     Map<String,List<Map<String,Object>>> catalog() {
         boolean open=shop.open(false);
+        boolean samples=shop.samples(open);
         return Map.of("models",db.queryForList("""
             SELECT id,brand,name,image,screen,cpu,camera,system_name AS os,e.release_year AS releaseYear,
                 e.preowned FROM models m LEFT JOIN model_editions e ON e.model=m.id
@@ -31,11 +32,15 @@ class Catalog {
                 IF(? AND (? OR v.offer IS NOT NULL),o.stock,0) AS stock,
                 (? AND v.offer IS NULL) AS unverified,? AS paused,r.source_url AS sourceUrl,
                 r.reference_price AS referencePrice,DATE_FORMAT(r.observed_on,'%Y-%m-%d') AS observedOn,
-                r.source_available AS sourceAvailable FROM offers o
+                r.source_available AS sourceAvailable,
+                IF(? AND v.offer IS NULL,s.price,NULL) AS samplePrice,
+                IF(? AND v.offer IS NULL,s.original,NULL) AS sampleOriginal,
+                IF(? AND v.offer IS NULL,s.stock,NULL) AS sampleStock
+            FROM offers o LEFT JOIN sample_inventory s ON s.offer=o.id
             JOIN models m ON m.id=o.model LEFT JOIN offer_references r ON r.offer=o.id
             LEFT JOIN verified_offers v ON v.offer=o.id
             WHERE o.seller=? AND o.active AND m.active ORDER BY price,o.id
-            """,!shop.live(),!shop.live(),open,!shop.live(),shop.live(),!open,Accounts.OWNER),
+            """,!shop.live(),!shop.live(),open,!shop.live(),shop.live(),!open,samples,samples,samples,Accounts.OWNER),
             "reviews",db.queryForList("""
             SELECT o.model,a.name,r.rating,r.body FROM reviews r
             JOIN orders t ON r.code=t.code JOIN accounts a ON a.id=t.buyer
@@ -47,16 +52,19 @@ class Catalog {
     @GetMapping("/inventory")
     Object inventory(HttpSession session) {
         allow(accounts.current(session).inventory());
+        boolean samples=shop.samples(shop.open(false));
         return Map.of("models",db.queryForList("""
                 SELECT id,name,brand,image,screen,cpu,camera,system_name AS os,active FROM models ORDER BY id
                 """),
             "offers",db.queryForList("""
                 SELECT o.id,o.model,o.color,o.storage,o.price,o.original,o.stock,o.active,o.version,m.name,
-                    (? AND v.offer IS NULL) AS unverified,r.reference_price AS referencePrice,e.preowned
-                FROM offers o JOIN models m ON m.id=o.model
+                    (? AND v.offer IS NULL) AS unverified,r.reference_price AS referencePrice,e.preowned,
+                    IF(? AND v.offer IS NULL,s.price,NULL) AS samplePrice,
+                    IF(? AND v.offer IS NULL,s.stock,NULL) AS sampleStock
+                FROM offers o LEFT JOIN sample_inventory s ON s.offer=o.id JOIN models m ON m.id=o.model
                 LEFT JOIN verified_offers v ON v.offer=o.id LEFT JOIN offer_references r ON r.offer=o.id
                 LEFT JOIN model_editions e ON e.model=m.id WHERE o.seller=? ORDER BY o.id DESC
-                """,shop.live(),Accounts.OWNER));
+                """,shop.live(),samples,samples,Accounts.OWNER));
     }
     record Model(String brand,String name,String image,String screen,String cpu,String camera,String os) {}
     @PostMapping("/models")

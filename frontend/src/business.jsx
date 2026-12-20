@@ -48,11 +48,20 @@ function EditBusiness({value,close,done}){
   </Modal>
 }
 
-export function BusinessDesk({select}){
-  const {notify,refresh}=useStore()
+export function BusinessDesk({select,reloadInventory}){
+  const {notify,refresh,models}=useStore()
   const [data,reload,error]=useQuery('store?manage=true')
   const [requests,,requestError]=useQuery('store/requests?manage=true')
   const [edit,setEdit]=useState(false)
+  const [switching,wait]=useState(false)
+  async function toggleSamples(){
+    wait(true)
+    try{
+      await api('store/samples',{enabled:!data.samples})
+      reloadInventory();reload();await refresh()
+      notify(data.samples?'Đã ẩn dữ liệu mẫu':'Đã bật dữ liệu mẫu')
+    }catch(e){notify(e.message)}finally{wait(false)}
+  }
   if(error)return <Fail message={error}/>
   if(!data)return <Busy/>
   if(!data.live)return null
@@ -63,13 +72,18 @@ export function BusinessDesk({select}){
       </div>
       <button className="primary" onClick={()=>setEdit(true)}>Thông tin và mở bán</button>
     </div>
+    {!data.open&&<div className="row between wraprow sample-control">
+      <div><b>{data.samples?'Đang mô phỏng '+models.flatMap(m=>m.offers).filter(o=>o.sample).length+' phiên bản':'Dữ liệu mẫu đang ẩn'}</b>
+        <small>Chỉ áp dụng cho máy chưa kiểm kho. Tự tắt khi mở bán thật.</small></div>
+      <button className="outline" disabled={switching} onClick={toggleSamples}>{data.samples?'Tắt dữ liệu mẫu':'Bật dữ liệu mẫu'}</button>
+    </div>}
     <p>Dùng mẫu Excel bên dưới để nhập giá và số máy có thể bán. Để nhận khách tại quầy, cập nhật địa chỉ thật trong <a className="link" href="#pickup-desk">Điểm nhận hàng</a>.</p>
     <Fail message={requestError}/>
     {!!requests?.length&&<details><summary>Nhu cầu theo phiên bản</summary>
       {requests.map(r=><button className="link" key={r.offer} onClick={()=>select(r.name)}>{r.name} · {size(r.storage)} · {r.color} · {r.interested} người</button>)}
     </details>}
     {edit&&<EditBusiness value={data.business} close={()=>setEdit(false)} done={()=>{
-      setEdit(false);reload();refresh();notify('Đã cập nhật thông tin kinh doanh')
+      setEdit(false);reloadInventory();reload();refresh();notify('Đã cập nhật thông tin kinh doanh')
     }}/>}
   </section>
 }
@@ -88,9 +102,9 @@ export function Interest({offer}){
     }catch(e){notify(e.message)}finally{setBusy(false)}
   }
   return <section className="interest stack">
-    <b>{offer.stock?'Đang theo dõi · Còn hàng':offer.unverified?'Chưa mở bán phiên bản này':offer.paused?'Tạm ngừng nhận đơn':'Tạm hết hàng'}</b>
+    <b>{offer.stock&&!offer.sample?'Đang theo dõi · Còn hàng':offer.unverified?'Chưa mở bán phiên bản này':offer.paused?'Tạm ngừng nhận đơn':'Tạm hết hàng'}</b>
     {user?.role!=='ADMIN'&&<>
-      {!offer.stock&&<span>Theo dõi màu {offer.color} · {size(offer.storage)} trong mục Yêu thích. Bạn chưa cần đặt cọc.</span>}
+      {(!offer.stock||offer.sample)&&<span>Theo dõi màu {offer.color} · {size(offer.storage)} trong mục Yêu thích. Bạn chưa cần đặt cọc.</span>}
       <button className={active?'outline':'primary'} disabled={busy} onClick={toggle}>
         {active?<ClipboardCheck size={18}/>:<Bell size={18}/>}{active?'Bỏ theo dõi':user?'Theo dõi phiên bản':'Đăng nhập để theo dõi'}
       </button>
