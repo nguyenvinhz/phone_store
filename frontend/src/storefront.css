@@ -215,3 +215,21 @@ footer {border-top:1px solid var(--border)}
 @media(max-width:760px) {.toolbar .yearfilter {display:none}}
 /* Avoid moving controls when the vertical scrollbar appears or disappears. */
 html {scrollbar-gutter:stable}
+
+.launch {margin-bottom:20px;border-left:4px solid #4f5fcf}
+.launch summary {cursor:pointer;font-weight:650}
+.launch details button {display:block;margin-top:10px;text-align:left}
+.interest {background:#f4f7fc;padding:16px;border-radius:14px;font-size:14px;color:#29345c}
+.seller-details {display:grid;gap:6px;overflow-wrap:anywhere;max-width:100%;font-size:14px}
+.seller-details a {display:inline-flex;align-items:center;gap:7px;color:#293fbe}
+.seller-details a:hover {text-decoration:underline}
+.prices .reference-label {color:#535e77;font-size:12px}
+.prices.reference {align-items:flex-start;flex-direction:column;gap:2px}
+.prices.reference b {font-size:inherit}
+.stock-list {margin:12px 0 24px}
+.stock-list a {display:flex;align-items:center;gap:12px;padding:12px;flex-wrap:wrap}
+.stock-list a>span {flex:1 1 170px;display:grid;gap:5px}
+.stock-list .phone {width:60px}
+.stock-list a:hover {border-color:#8995f4}
+.preview-mode {background:#ebeffe;color:#273769;padding:15px 18px;border-radius:12px;margin:0 0 16px;line-height:1.55;font-size:14px}
+.preview-mode b {margin-right:6px}

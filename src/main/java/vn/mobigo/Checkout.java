@@ -19,12 +19,14 @@ class Checkout {
     private final PayGateway gateway;
     private final Invoices invoices;
     private final int depositPercent;
+    private final Storefront shop;
     private static final SecureRandom random=new SecureRandom();
-    Checkout(JdbcTemplate db, Accounts accounts,PayGateway gateway,Invoices invoices,
+    Checkout(JdbcTemplate db, Accounts accounts,PayGateway gateway,Invoices invoices,Storefront shop,
              @Value("${mobigo.delivery-deposit-percent:10}") int depositPercent) {
         if(depositPercent<0||depositPercent>100)throw new IllegalArgumentException("Invalid delivery deposit percentage");
         this.db=db; this.accounts=accounts; this.gateway=gateway; this.invoices=invoices;
         this.depositPercent=depositPercent;
+        this.shop=shop;
     }
 
     private enum Payment { COD,PAYOS,INSTALLMENT }
@@ -71,12 +73,14 @@ class Checkout {
         check(request.pickupVersion!=null&&request.pickupVersion>=0,"Thiếu thông tin điểm nhận. Vui lòng chọn lại.");
         var options=db.query("""
             SELECT id,name,address,hours FROM pickup_locations WHERE id=? AND version=? AND active
+            AND (? OR EXISTS(SELECT 1 FROM verified_locations v WHERE v.location_id=pickup_locations.id))
             """+(lock?" FOR SHARE":""),(r,i)->new Pickup(r.getLong(1),r.getString(2),r.getString(3),r.getString(4)),
-            request.pickupLocation,request.pickupVersion);
+            request.pickupLocation,request.pickupVersion,!shop.live());
         if(options.isEmpty())throw new Problem(409,"Điểm nhận đã thay đổi. Vui lòng cập nhật thông tin hoặc chọn giao tận nơi.");
         return options.getFirst();
     }
     private List<Parcel> calculate(Request r,long buyer,boolean lock) {
+        shop.requireOpen(lock);
         check(r.items!=null && !r.items.isEmpty() && r.items.size()<=40,"Chọn từ 1 đến 40 phiên bản máy.");
         var unique=new TreeMap<Long,Item>();
         for(Item item:r.items) {
@@ -92,9 +96,10 @@ class Checkout {
                 FROM offers o JOIN models m ON m.id=o.model
                 LEFT JOIN model_editions e ON e.model=m.id
                 WHERE o.id=? AND o.seller=? AND o.active AND m.active
+                AND (? OR EXISTS(SELECT 1 FROM verified_offers v WHERE v.offer=o.id))
                 """+(lock?" FOR UPDATE":""),
                 (rs,n)->new Line(rs.getLong(1),rs.getString(2),rs.getInt(3),rs.getLong(4),item.qty),
-                item.offer,Accounts.OWNER);
+                item.offer,Accounts.OWNER,!shop.live());
             if(rows.isEmpty()) throw new Problem(409,"Sản phẩm đã ngừng bán. Vui lòng cập nhật giỏ hàng.");
             var line=rows.getFirst();
             if(line.stock<item.qty) throw new Problem(409,line.label+" chỉ còn "+line.stock+" máy.");
@@ -178,6 +183,7 @@ class Checkout {
             INSERT INTO orders(code,buyer,seller,token,recipient,phone,address,note,subtotal,discount,shipping,status)
             VALUES(?,?,?,?,?,?,?,?,?,?,?,?)
             """,code,buyer,Accounts.OWNER,token,delivery.recipient(),delivery.phone(),delivery.address(),note,p.subtotal,p.discount,p.shipping,status);
+        if(shop.live())db.update("INSERT INTO live_orders(code) VALUES(?)",code);
         if(pickup!=null) db.update("INSERT INTO order_pickups(code,location_id,location_name,hours) VALUES(?,?,?,?)",
             code,pickup.id,pickup.name,pickup.hours);
         if(pickup!=null&&payment==Payment.COD&&depositPercent>0)

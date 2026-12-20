@@ -30,7 +30,7 @@ function policyReply(q,policy,question){
 }
 
 function Result({products,close}){
-  const rows=[['Tình trạng',m=>m.preowned?'Máy cũ':'Máy mới'],['Giá',(_,o)=>money(o.price)],['Dung lượng',(_,o)=>size(o.storage)],['Chip',m=>m.cpu],['Màn hình',m=>m.screen],['Camera sau',m=>m.camera]]
+  const rows=[['Tình trạng',m=>m.preowned?'Máy cũ':'Máy mới'],[products[0].offer.unverified?'Tham khảo':'Giá',(_,o)=>money(o.price)],['Dung lượng',(_,o)=>size(o.storage)],['Chip',m=>m.cpu],['Màn hình',m=>m.screen],['Camera sau',m=>m.camera]]
   return <>
     {products.map(({model,offer})=><a className="advisor-product" key={offer.id} href={`#phone/${model.id}/${offer.id}`} onClick={close}>
       <Phone image={model.image}/><span><b>{model.name}</b><small>{model.preowned?'Máy cũ · ':''}{size(offer.storage)} · {money(offer.price)}</small></span><ArrowUpRight size={15}/>
@@ -44,7 +44,7 @@ function Result({products,close}){
 }
 
 export function Advisor(){
-  const {models}=useStore()
+  const {models,store}=useStore()
   const [policy]=useQuery('store-policy')
   const [open,setOpen]=useState(false),[question,setQuestion]=useState(''),[messages,setMessages]=useState(initial)
   const [prefs,setPrefs]=useState(blank),[pending,setPending]=useState(false),[lastQuery,setLastQuery]=useState(null)
@@ -82,13 +82,14 @@ export function Advisor(){
     setLastQuery(query)
     try{
       const stock=catalogModels(await api('catalog'))
-      const products=recommend(stock,query.prefs,query.named)
+      const paused=stock.some(m=>m.best.paused)
+      const products=recommend(stock,query.prefs,query.named,{referenceOnly:paused})
       const reason=uses[query.prefs.use]?.reason
       if(!products.length){
-        append({text:'Hiện chưa có phiên bản còn hàng theo tiêu chí này. Bạn muốn đổi ngân sách, bỏ lọc hãng hay tìm mẫu khác?'})
+        append({text:paused?'Chưa có giá tham khảo phù hợp. Bạn thử đổi mức giá hoặc hãng nhé.':'Hiện chưa có phiên bản còn hàng theo tiêu chí này. Bạn muốn đổi ngân sách, bỏ lọc hãng hay tìm mẫu khác?'})
       }else{
         const count=products.length
-        const text=count===1?'Hiện có 1 máy còn hàng phù hợp.':`Mình tìm thấy ${count} máy còn hàng phù hợp.`
+        const text=paused?'Cửa hàng chưa nhận đơn mới. Đây là các mẫu để so sánh theo giá tham khảo, chưa xác nhận còn hàng.':count===1?'Hiện có 1 máy còn hàng phù hợp.':`Mình tìm thấy ${count} máy còn hàng phù hợp.`
         append({text:reason?`${text} ${reason}`:text,products,comparison:comparePhones(products,query.prefs.use)})
       }
     }catch{
@@ -103,7 +104,7 @@ export function Advisor(){
     const value=raw.trim()
     if(!value||locked.current)return
     const q=normalize(value)
-    const answer=policyReply(q,policy,value)
+    const answer=store?.open===false&&/cuahang|diemnhan|giumay|coc|thanhtoan|payos|giaotannha|giaotannoi|chuyenkhoan|^cod$/.test(q)?{text:'MobiGo chưa nhận đơn mới hoặc tiền cọc. Bạn có thể chọn màu và dung lượng để theo dõi trong mục Yêu thích.'}:policyReply(q,policy,value)
     setQuestion('')
     const sent={text:value,fromUser:true}
     if(answer){append(sent,answer);return}

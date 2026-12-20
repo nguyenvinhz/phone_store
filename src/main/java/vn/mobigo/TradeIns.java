@@ -25,7 +25,8 @@ class TradeIns {
     private final JdbcTemplate db;
     private final Accounts accounts;
 
-    TradeIns(JdbcTemplate db, Accounts accounts) { this.db=db; this.accounts=accounts; }
+    private final Storefront shop;
+    TradeIns(JdbcTemplate db, Accounts accounts,Storefront shop) { this.db=db; this.accounts=accounts; this.shop=shop; }
 
     record Request(UUID token,String device,int storage,String condition,Integer targetModel,String note) {}
     record Decision(String status,Long amount,String note) {}
@@ -64,6 +65,7 @@ class TradeIns {
                 throw new Problem(409,"Phiên gửi đã được dùng. Hãy xem yêu cầu đã gửi trước khi tạo yêu cầu mới.");
             return Map.of("id",previous.id);
         }
+        shop.requireOpen(true);
         if(request.targetModel!=null)
             check(db.queryForObject("SELECT COUNT(*) FROM models WHERE id=? AND active",Integer.class,request.targetModel)==1,
                 "Mẫu máy mới không còn trong danh mục.");

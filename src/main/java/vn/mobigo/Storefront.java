@@ -1,0 +1,121 @@
+package vn.mobigo;
+
+import jakarta.servlet.http.HttpSession;
+import java.util.List;
+import java.util.Map;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.bind.annotation.*;
+import static vn.mobigo.Problem.*;
+
+@RestController
+@RequestMapping("/api/store")
+class Storefront {
+    private final JdbcTemplate db;
+    private final Accounts accounts;
+    private final boolean live;
+    boolean live(){return live;}
+
+    Storefront(JdbcTemplate db,Accounts accounts,@Value("${mobigo.live:false}") boolean live) {
+        this.db=db;
+        this.accounts=accounts;
+        this.live=live;
+    }
+
+    boolean open(boolean lock) {
+        return !live || Boolean.TRUE.equals(db.queryForObject(
+            "SELECT taking_orders FROM store_profile WHERE id=1"+(lock?" FOR SHARE":""),Boolean.class));
+    }
+
+    void requireOpen(boolean lock) {
+        if(!open(lock))throw new Problem(409,"Cửa hàng chưa nhận đơn mới. Bạn chưa cần thanh toán.");
+    }
+
+    record Business(String name,String taxCode,String address,String phone,String email,String warranty,
+                    boolean takingOrders,int version) {}
+
+    @GetMapping
+    Map<String,Object> profile(@RequestParam(defaultValue="false") boolean manage,HttpSession session) {
+        if(manage)allow(accounts.current(session).admin());
+        var info=db.queryForObject("""
+            SELECT business_name,tax_code,address,phone,email,warranty,taking_orders,version
+            FROM store_profile WHERE id=1
+            """,(r,i)->new Business(r.getString(1),r.getString(2),r.getString(3),r.getString(4),
+                r.getString(5),r.getString(6),r.getBoolean(7),r.getInt(8)));
+        var result=new java.util.HashMap<String,Object>();
+        result.put("live",live);
+        result.put("open",!live||info.takingOrders);
+        if(manage||!info.name.isBlank())result.put("business",info);
+        if(manage)result.put("ready",db.queryForObject("""
+            SELECT COUNT(*) FROM verified_offers v JOIN offers o ON o.id=v.offer
+            JOIN models m ON m.id=o.model WHERE o.active AND m.active AND o.stock>0 AND o.seller=?
+            """,Integer.class,Accounts.OWNER));
+        return result;
+    }
+
+    static boolean fictional(String value){
+        String plain=java.text.Normalizer.normalize(value,java.text.Normalizer.Form.NFD)
+            .replaceAll("\\p{M}","").toLowerCase(java.util.Locale.ROOT);
+        return plain.matches("(?s).*\\b(mo\\s*phong|kiem thu|thu nghiem|demo|test)\\b.*");
+    }
+
+    @PostMapping
+    @Transactional
+    void update(@RequestBody Business input,HttpSession session){
+        allow(accounts.current(session).admin());
+        String name=clean(input.name,2,150,"Tên người bán"),address=clean(input.address,12,250,"Địa chỉ"),
+            tax=clean(input.taxCode,0,30,"Mã số thuế doanh nghiệp"),phone=clean(input.phone,8,18,"Điện thoại"),
+            email=clean(input.email,5,120,"Email"),warranty=clean(input.warranty,12,1200,"Chính sách bảo hành");
+        check(!fictional(name+" "+address),"Vui lòng dùng tên và địa chỉ kinh doanh thật.");
+        check(phone.matches("(?:0|[+]84)[0-9]{9,10}"),"Số điện thoại liên hệ không hợp lệ.");
+        check(tax.isBlank()||tax.matches("[0-9]{10}(-[0-9]{3})?"),"Kiểm tra lại mã số thuế doanh nghiệp.");
+        check(email.matches("[^@\\s]+@[^@\\s]+[.][^@\\s]+"),"Email liên hệ không hợp lệ.");
+        if(db.update("""
+            UPDATE store_profile SET business_name=?,tax_code=?,address=?,phone=?,email=?,warranty=?,
+                taking_orders=?,version=version+1 WHERE id=1 AND version=?
+            """,name,tax,address,phone,email,warranty,input.takingOrders,input.version)!=1)
+            throw new Problem(409,"Thông tin đã thay đổi. Hãy tải lại trước khi lưu.");
+    }
+
+    // Never let a cancellation from before the production cutover create physical stock.
+    void restock(String code) {
+        db.update("""
+            UPDATE offers o JOIN order_lines l ON o.id=l.offer
+            SET o.stock=o.stock+l.qty,o.version=o.version+1 WHERE l.code=?
+            AND (? OR EXISTS(SELECT 1 FROM live_orders t WHERE t.code=l.code))
+            """,code,!live);
+    }
+
+    @GetMapping("/requests")
+    List<Map<String,Object>> requests(@RequestParam(defaultValue="false") boolean manage,HttpSession session) {
+        var user=accounts.current(session);
+        if(manage)allow(user.admin());
+        if(!manage)return db.queryForList("SELECT offer FROM stock_requests WHERE buyer=?",user.id());
+        return db.queryForList("""
+            SELECT s.offer,m.name,o.storage,o.color,COUNT(*) AS interested
+            FROM stock_requests s JOIN offers o ON o.id=s.offer JOIN models m ON m.id=o.model
+            GROUP BY s.offer,m.name,o.storage,o.color ORDER BY interested DESC,s.offer
+            """);
+    }
+
+    record Interest(boolean interested) {}
+    @PostMapping("/requests/{offer}")
+    @Transactional
+    void interest(@PathVariable long offer,@RequestBody Interest input,HttpSession session){
+        var user=accounts.current(session);
+        allow(!user.admin());
+        if(!input.interested){
+            db.update("DELETE FROM stock_requests WHERE buyer=? AND offer=?",user.id(),offer);
+            return;
+        }
+        db.queryForObject("SELECT id FROM accounts WHERE id=? FOR UPDATE",Long.class,user.id());
+        check(db.queryForObject("SELECT COUNT(*) FROM stock_requests WHERE buyer=? AND offer<>?",Integer.class,user.id(),offer)<40,
+            "Bạn có thể theo dõi tối đa 40 phiên bản.");
+        check(db.queryForObject("""
+            SELECT COUNT(*) FROM offers o JOIN models m ON o.model=m.id
+            WHERE o.id=? AND o.seller=? AND o.active AND m.active
+            """,Integer.class,offer,Accounts.OWNER)==1,"Phiên bản đã ngừng kinh doanh.");
+        db.update("INSERT IGNORE INTO stock_requests(buyer,offer) VALUES(?,?)",user.id(),offer);
+    }
+}

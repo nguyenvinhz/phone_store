@@ -276,3 +276,38 @@ CREATE TABLE IF NOT EXISTS trade_in_final_quotes(
  created DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
  FOREIGN KEY(trade_id) REFERENCES trade_ins(id)
 );
+
+-- A positive list separates stock counted by the owner from old fixtures.
+CREATE TABLE IF NOT EXISTS store_profile(
+ id INT PRIMARY KEY,
+ business_name VARCHAR(150) NOT NULL DEFAULT '',
+ tax_code VARCHAR(30) NOT NULL DEFAULT '',
+ address VARCHAR(250) NOT NULL DEFAULT '',
+ phone VARCHAR(18) NOT NULL DEFAULT '',
+ email VARCHAR(120) NOT NULL DEFAULT '',
+ warranty VARCHAR(1200) NOT NULL DEFAULT '',
+ taking_orders BOOLEAN NOT NULL DEFAULT FALSE,
+ version INT NOT NULL DEFAULT 0
+);
+INSERT IGNORE INTO store_profile(id) VALUES(1);
+CREATE TABLE IF NOT EXISTS verified_offers(
+ offer BIGINT PRIMARY KEY,
+ verified_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+ FOREIGN KEY(offer) REFERENCES offers(id)
+);
+CREATE TABLE IF NOT EXISTS verified_locations(
+ location_id BIGINT PRIMARY KEY,
+ FOREIGN KEY(location_id) REFERENCES pickup_locations(id)
+);
+CREATE TABLE IF NOT EXISTS live_orders(
+ code CHAR(15) PRIMARY KEY,
+ FOREIGN KEY(code) REFERENCES orders(code)
+);
+CREATE TABLE IF NOT EXISTS stock_requests(
+ buyer BIGINT NOT NULL,
+ offer BIGINT NOT NULL,
+ created DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+ PRIMARY KEY(buyer,offer),
+ FOREIGN KEY(buyer) REFERENCES accounts(id),
+ FOREIGN KEY(offer) REFERENCES offers(id)
+);

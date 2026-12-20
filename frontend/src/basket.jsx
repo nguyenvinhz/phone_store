@@ -1,6 +1,6 @@
 import {useState,useEffect,useRef} from 'react'
 import {Store,Trash2,ArrowRight,Truck,CheckCircle2,TicketPercent,Banknote,RefreshCw,Clock3} from 'lucide-react'
-import {useStore,api,money,go,sum,size,Phone,Heading,Empty,Field,Fail,Busy,formData,useQuery,DeliveryFields,getLocal} from './ui'
+import {useStore,api,money,offerLabel,go,sum,size,Phone,Heading,Empty,Field,Fail,Busy,formData,useQuery,DeliveryFields,getLocal} from './ui'
 import {Quantity} from './catalog'
 import {CheckoutInvoice,readInvoice} from './invoice'
 
@@ -27,7 +27,7 @@ export function Cart(){
           return <div className="cartline" key={l.id}>
             {o?<><Phone image={o.image}/><div className="lineinfo"><a href={'#phone/'+o.model+'/'+o.id}><b>{o.name}</b></a>
               <small>{size(o.storage)} · {o.color}{o.preowned?' · Máy cũ':''}</small>
-              <strong>{money(o.price)}</strong>{l.qty>o.stock&&<Fail message={o.stock?'Chỉ còn '+o.stock+' máy':'Phiên bản đã hết hàng'}/>}</div>
+              <strong>{offerLabel(o)}</strong>{l.qty>o.stock&&<Fail message={o.stock?'Chỉ còn '+o.stock+' máy':'Phiên bản đã hết hàng'}/>}</div>
               {o.stock>0&&(l.qty>o.stock?<button className="outline" onClick={()=>update(l,o.stock)}>Giảm còn {o.stock}</button>:
                 <Quantity value={l.qty} max={o.stock} onChange={n=>update(l,n)}/>)}</>:<div className="lineinfo"><b>{l.label}</b><Fail message="Phiên bản đã ngừng bán"/></div>}
             <button className="icon" aria-label="Xóa sản phẩm" onClick={()=>update(l,0)}><Trash2 size={19}/></button>
@@ -37,7 +37,7 @@ export function Cart(){
       <button className="link" onClick={home}>Tiếp tục mua sắm</button>
     </div><div className="stack box summary">
       <h2>Tóm tắt đơn hàng</h2>
-      <div className="row between"><span>Tạm tính</span><strong>{money(total)}</strong></div>
+      <div className="row between"><span>Tạm tính</span><strong>{invalid?'—':money(total)}</strong></div>
       <div className="hint"><TicketPercent/> Nhập MOBI200 khi thanh toán để giảm 200.000₫ cho đơn từ 10 triệu đồng.</div>
       <p>Phí vận chuyển và ưu đãi sẽ được tính khi thanh toán.</p>
       <button className="primary" disabled={invalid} onClick={()=>go('checkout')}>Thanh toán <ArrowRight size={18}/></button>

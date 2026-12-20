@@ -12,29 +12,37 @@ import static vn.mobigo.Problem.*;
 class Catalog {
     private final JdbcTemplate db;
     private final Accounts accounts;
-    Catalog(JdbcTemplate db, Accounts accounts) {this.db=db; this.accounts=accounts;}
+    private final Storefront shop;
+    Catalog(JdbcTemplate db, Accounts accounts, Storefront shop) {this.db=db; this.accounts=accounts; this.shop=shop;}
 
     @GetMapping("/catalog")
     @Transactional(readOnly=true)
     Map<String,List<Map<String,Object>>> catalog() {
+        boolean open=shop.open(false);
         return Map.of("models",db.queryForList("""
             SELECT id,brand,name,image,screen,cpu,camera,system_name AS os,e.release_year AS releaseYear,
                 e.preowned FROM models m LEFT JOIN model_editions e ON e.model=m.id
             WHERE active=1 ORDER BY id
             """),
             "offers",db.queryForList("""
-            SELECT o.id,o.model,color,storage,price,original,stock,r.source_url AS sourceUrl,
+            SELECT o.id,o.model,color,storage,
+                IF(? OR v.offer IS NOT NULL,o.price,r.reference_price) AS price,
+                IF(? OR v.offer IS NOT NULL,o.original,r.reference_price) AS original,
+                IF(? AND (? OR v.offer IS NOT NULL),o.stock,0) AS stock,
+                (? AND v.offer IS NULL) AS unverified,? AS paused,r.source_url AS sourceUrl,
                 r.reference_price AS referencePrice,DATE_FORMAT(r.observed_on,'%Y-%m-%d') AS observedOn,
                 r.source_available AS sourceAvailable FROM offers o
             JOIN models m ON m.id=o.model LEFT JOIN offer_references r ON r.offer=o.id
+            LEFT JOIN verified_offers v ON v.offer=o.id
             WHERE o.seller=? AND o.active AND m.active ORDER BY price,o.id
-            """,Accounts.OWNER),
+            """,!shop.live(),!shop.live(),open,!shop.live(),shop.live(),!open,Accounts.OWNER),
             "reviews",db.queryForList("""
             SELECT o.model,a.name,r.rating,r.body FROM reviews r
             JOIN orders t ON r.code=t.code JOIN accounts a ON a.id=t.buyer
             JOIN offers o ON o.id=r.offer JOIN models m ON m.id=o.model
-            WHERE m.active AND t.delivered IS NOT NULL ORDER BY r.created DESC
-            """));
+            WHERE m.active AND t.delivered IS NOT NULL
+                AND (? OR EXISTS(SELECT 1 FROM live_orders l WHERE l.code=t.code)) ORDER BY r.created DESC
+            """,!shop.live()));
     }
     @GetMapping("/inventory")
     Object inventory(HttpSession session) {
@@ -43,9 +51,12 @@ class Catalog {
                 SELECT id,name,brand,image,screen,cpu,camera,system_name AS os,active FROM models ORDER BY id
                 """),
             "offers",db.queryForList("""
-                SELECT o.id,o.model,o.color,o.storage,o.price,o.original,o.stock,o.active,o.version,m.name
-                FROM offers o JOIN models m ON m.id=o.model WHERE o.seller=? ORDER BY o.id DESC
-                """,Accounts.OWNER));
+                SELECT o.id,o.model,o.color,o.storage,o.price,o.original,o.stock,o.active,o.version,m.name,
+                    (? AND v.offer IS NULL) AS unverified,r.reference_price AS referencePrice,e.preowned
+                FROM offers o JOIN models m ON m.id=o.model
+                LEFT JOIN verified_offers v ON v.offer=o.id LEFT JOIN offer_references r ON r.offer=o.id
+                LEFT JOIN model_editions e ON e.model=m.id WHERE o.seller=? ORDER BY o.id DESC
+                """,shop.live(),Accounts.OWNER));
     }
     record Model(String brand,String name,String image,String screen,String cpu,String camera,String os) {}
     @PostMapping("/models")
@@ -79,11 +90,13 @@ class Catalog {
         allow(accounts.current(session).admin());
         check(db.update("UPDATE models SET active=? WHERE id=?",v.active,id)==1,"Không tìm thấy mẫu máy.");
     }
-    record Offer(Long id,int model,String color,int storage,long price,long original,int stock,boolean active,int version) {}
+    record Offer(Long id,int model,String color,int storage,long price,long original,int stock,boolean active,int version,boolean confirmed) {}
     @PostMapping("/inventory")
+    @Transactional
     void save(@RequestBody Offer o,HttpSession session) {
         var u=accounts.current(session);
         allow(u.admin());
+        if(shop.live())check(o.confirmed,"Xác nhận giá bán và số máy đã kiểm kho trước khi lưu.");
         check(o.price>=100000 && o.price<=o.original && o.original<=500000000,
                 "Giá từ 100.000 đến 500 triệu đồng và không vượt giá niêm yết.");
         check(o.stock>=0 && o.stock<=100000,"Tồn kho phải từ 0 đến 100.000.");
@@ -100,6 +113,13 @@ class Catalog {
                 WHERE id=? AND seller=? AND version=?
                 """,o.price,o.original,o.stock,o.active,o.id,u.id(),o.version);
             if(n==0) throw new Problem(409,"Phiên bản không hợp lệ hoặc tồn kho vừa thay đổi. Hãy tải lại kho.");
+        }
+        if(shop.live()){
+            long id=o.id==null?db.queryForObject("SELECT LAST_INSERT_ID()",Long.class):o.id;
+            db.update("""
+                INSERT INTO verified_offers(offer) VALUES(?)
+                ON DUPLICATE KEY UPDATE verified_at=CURRENT_TIMESTAMP
+                """,id);
         }
     }
 }

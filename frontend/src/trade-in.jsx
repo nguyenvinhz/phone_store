@@ -22,7 +22,7 @@ export function TradeInBanner(){
 }
 
 export function TradeIn({targetId}){
-  const {user,models,setAuth}=useStore()
+  const {user,models,setAuth,store}=useStore()
   const target=models.find(m=>m.id===targetId)
   return <>
     <section className="trade-hero">
@@ -59,7 +59,7 @@ export function TradeIn({targetId}){
       </section>
       <section id="trade-requests" tabIndex={-1} className="trade-requests" aria-label="Yêu cầu thu cũ">
         {user?.role==='ADMIN'?<div className="box stack"><h2>Yêu cầu thu cũ</h2><a className="primary" href="#trade-desk">Mở trang xử lý yêu cầu</a></div>:
-          user?<BuyerRequests target={target} models={models}/>:<div className="box stack"><h2>Nhận báo giá máy cũ</h2>
+          user?<BuyerRequests target={target} models={models}/>:store?.open===false?<p className="hint">Chưa tiếp nhận yêu cầu thu cũ mới.</p>:<div className="box stack"><h2>Nhận báo giá máy cũ</h2>
             {target&&<p>Máy mới bạn đang xem: <b>{target.name}</b></p>}
             <p>Đăng nhập để gửi thông tin thiết bị và xem phản hồi trong tài khoản của bạn.</p>
             <button className="primary" onClick={()=>setAuth(true)}>Đăng nhập để gửi yêu cầu</button></div>}
@@ -69,7 +69,7 @@ export function TradeIn({targetId}){
 }
 
 function BuyerRequests({target,models}){
-  const {notify}=useStore()
+  const {notify,store}=useStore()
   const [items,reload,fetchError]=useQuery('trade-ins')
   const [pending,setPending]=useState(false),[error,setError]=useState(''),[receipt,setReceipt]=useState(null)
   const token=useRef(null)
@@ -104,7 +104,7 @@ function BuyerRequests({target,models}){
   }
 
   return <>
-    <form className="box stack trade-form" onSubmit={submit}>
+    {store?.open===false?<p className="hint">Chưa tiếp nhận yêu cầu thu cũ mới.</p>:<form className="box stack trade-form" onSubmit={submit}>
       <h2>Nhận báo giá máy cũ</h2>
       <fieldset disabled={pending||receipt?.uncertain} className="stack">
         <Field label="Tên máy cũ" name="device" placeholder="Ví dụ iPhone 13" minLength="2" maxLength="100"/>
@@ -125,7 +125,7 @@ function BuyerRequests({target,models}){
       <Fail message={error}/>
       {receipt?.uncertain&&<button type="button" className="outline" disabled={pending} onClick={e=>send(e.currentTarget.form,receipt.request)}>Gửi lại yêu cầu vừa nhập</button>}
       {receipt?.id&&<p className="trade-success" role="status">Đã tiếp nhận yêu cầu <b>TC{receipt.id}</b>. Bạn có thể theo dõi bên dưới.</p>}
-    </form>
+    </form>}
     <section className="box stack trade-history">
       <div className="row between"><h2>Yêu cầu của tôi</h2><Refresh reload={reload}/></div>
       <Fail message={fetchError}/>

@@ -16,15 +16,16 @@ import java.util.Map;
 class Seed implements ApplicationRunner {
     private final JdbcTemplate db;
     private final String password;
+    @Value("${mobigo.live:false}") private boolean live;
     Seed(JdbcTemplate db, @Value("${mobigo.seed-password:}") String password) {
         this.db=db; this.password=password;
     }
     @Override @Transactional(rollbackFor=IOException.class)
     public void run(ApplicationArguments args) throws IOException {
         if(db.queryForObject("SELECT COUNT(*) FROM accounts",Integer.class)>0) {
-            migrateDemoInventory();
+            if(!live)migrateDemoInventory();
         } else {
-            createDemoStore();
+            createStore();
         }
         expandDemoCatalog();
         importPriceSnapshot();
@@ -58,7 +59,7 @@ class Seed implements ApplicationRunner {
                 db.update("""
                     INSERT INTO offers(model,seller,color,storage,price,original,stock)
                     VALUES(?,?,?,?,?,?,?)
-                    """,model,Accounts.OWNER,variant.color,variant.storage,variant.price,variant.price,!phone.available?0:phone.used?2:5);
+                    """,model,Accounts.OWNER,variant.color,variant.storage,variant.price,variant.price,live||!phone.available?0:phone.used?2:5);
                 db.update("""
                     INSERT INTO offer_references(offer,source_url,reference_price,observed_on,source_available)
                     VALUES(LAST_INSERT_ID(),?,?,?,?)
@@ -67,9 +68,14 @@ class Seed implements ApplicationRunner {
         }
     }
 
-    private void createDemoStore() {
+    private void createStore() {
         if(password.length()<12) throw new IllegalStateException("Set MOBIGO_SEED_PASSWORD (12+ characters) before first run.");
         account(1,"admin","Chủ cửa hàng","ADMIN");
+        if(!live)createLocalFixtures();
+        createCatalog();
+    }
+
+    private void createLocalFixtures(){
         account(4,"buyer","Ngọc Anh","BUYER");
         // New demo databases only. Never republish a point that an operator closed or renamed.
         db.update("""
@@ -78,6 +84,9 @@ class Seed implements ApplicationRunner {
             ('MobiGo Hoàn Kiếm','Quầy B02, khu trải nghiệm MobiGo, Hoàn Kiếm, Hà Nội (mô phỏng)','08:30–21:00 hằng ngày',true),
             ('MobiGo Hải Châu','Quầy C03, khu trải nghiệm MobiGo, Hải Châu, Đà Nẵng (mô phỏng)','08:00–20:30 hằng ngày',true)
             """);
+    }
+
+    private void createCatalog(){
         phone(1,"Apple","iPhone 17 Pro Max","6.9″ OLED · 120 Hz","Apple A19 Pro","48 + 48 + 48 MP",256,34990,37990,6000,"Cam vũ trụ","Bạc","Xanh đậm");
         phone(2,"Samsung","Samsung Galaxy S25 Ultra","6.9″ AMOLED · 120 Hz","Snapdragon 8 Elite","200 + 50 + 50 + 10 MP",256,25990,33990,3500,"Xám titan","Đen titan","Xanh titan");
         phone(3,"Apple","iPhone 17","6.3″ OLED · 120 Hz","Apple A19","48 + 48 MP",256,21990,24990,5500,"Tím oải hương","Trắng","Đen");
@@ -156,7 +165,7 @@ class Seed implements ApplicationRunner {
                 long markup=level*extra+i*100L;
                 db.update("INSERT INTO offers(model,seller,color,storage,price,original,stock) VALUES(?,?,?,?,?,?,?)",
                     id,Accounts.OWNER,colors[i],base<<level,(price+markup)*1000,(original+markup)*1000,
-                    i==2 && level==1 ? 0 : 5+(id+(id%2==1?2:3)+i)%12);
+                    live || i==2 && level==1 ? 0 : 5+(id+(id%2==1?2:3)+i)%12);
             }
         }
     }

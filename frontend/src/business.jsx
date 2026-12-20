@@ -1,0 +1,99 @@
+import {useState} from 'react'
+import {Store,ClipboardCheck,Bell,PhoneCall,Mail} from 'lucide-react'
+import {api,Busy,Fail,Field,formData,Modal,size,useQuery,useStore} from './ui'
+
+export function Seller({business:b}){
+  if(!b?.name)return null
+  return <div className="seller-details">
+    <b>{b.name}{b.taxCode&&' · MST '+b.taxCode}</b>
+    <span>{b.address}</span>
+    <div className="row wraprow">
+      <a href={'tel:'+b.phone}><PhoneCall size={15}/>{b.phone}</a>
+      <a href={'mailto:'+b.email}><Mail size={15}/>{b.email}</a>
+    </div>
+  </div>
+}
+
+function EditBusiness({value,close,done}){
+  const [error,fail]=useState(''),[busy,setBusy]=useState(false)
+  async function save(event){
+    event.preventDefault()
+    const fields=formData(event)
+    setBusy(true)
+    try{
+      await api('store',{...fields,takingOrders:!!fields.takingOrders,version:value.version})
+      done()
+    }catch(e){fail(e.message)}finally{setBusy(false)}
+  }
+  return <Modal title="Thông tin kinh doanh" wide close={()=>{if(!busy)close()}}>
+    <form className="stack" onSubmit={save}>
+      <p>Khách sẽ thấy thông tin liên hệ và chính sách này trên website. Chỉ nhập thông tin được phép công khai.</p>
+      <div className="formgrid">
+        <Field name="name" label="Tên đơn vị bán hàng" defaultValue={value.name} minLength={2} maxLength={150}/>
+        <Field name="taxCode" label="Mã số thuế doanh nghiệp (nếu có)" defaultValue={value.taxCode} required={false} maxLength={14}/>
+      </div>
+      <Field name="address" label="Địa chỉ kinh doanh" defaultValue={value.address} minLength={12} maxLength={250}/>
+      <div className="formgrid">
+        <Field name="phone" type="tel" label="Điện thoại hỗ trợ" defaultValue={value.phone} maxLength={18}/>
+        <Field name="email" type="email" label="Email hỗ trợ" defaultValue={value.email} maxLength={120}/>
+      </div>
+      <label className="field">Điều kiện và thời hạn bảo hành máy mới, máy cũ
+        <textarea name="warranty" defaultValue={value.warranty} minLength={12} maxLength={1200} required rows={3}/>
+      </label>
+      <small>Giao tiêu chuẩn miễn phí 3–5 ngày, giao nhanh 50.000₫ trong 1–2 ngày. Giữ máy 24 giờ sau khi báo sẵn sàng. Nhận yêu cầu trả hàng trong 7 ngày. MOBI200 giảm 200.000₫ từ 10 triệu.</small>
+      <label className="row"><input type="checkbox" name="takingOrders" defaultChecked={value.takingOrders}/>Nhận đơn mới và cho phép đặt cọc qua payOS</label>
+      <small>Chỉ mở bán phiên bản có giá và số lượng đã xác nhận. Bỏ chọn để tạm ngừng nhận đơn mới. Đơn đã tạo vẫn được xử lý.</small>
+      <Fail message={error}/><button className="primary" disabled={busy}>Lưu và công bố thông tin</button>
+    </form>
+  </Modal>
+}
+
+export function BusinessDesk({select}){
+  const {notify,refresh}=useStore()
+  const [data,reload,error]=useQuery('store?manage=true')
+  const [requests,,requestError]=useQuery('store/requests?manage=true')
+  const [edit,setEdit]=useState(false)
+  if(error)return <Fail message={error}/>
+  if(!data)return <Busy/>
+  if(!data.live)return null
+  return <section className="box stack launch">
+    <div className="row wraprow between">
+      <div><h2 className="row"><Store size={22}/>{data.open?'Đang nhận đơn':'Chưa nhận đơn mới'}</h2>
+        <p>{data.ready} phiên bản đã xác nhận còn hàng · {requests?.length??0} phiên bản có khách quan tâm</p>
+      </div>
+      <button className="primary" onClick={()=>setEdit(true)}>Thông tin và mở bán</button>
+    </div>
+    <p>Kiểm kho từng phiên bản và lưu giá bán. Để nhận khách tại quầy, cập nhật địa chỉ thật trong <a className="link" href="#pickup-desk">Điểm nhận hàng</a>.</p>
+    <Fail message={requestError}/>
+    {!!requests?.length&&<details><summary>Nhu cầu theo phiên bản</summary>
+      {requests.map(r=><button className="link" key={r.offer} onClick={()=>select(r.name)}>{r.name} · {size(r.storage)} · {r.color} · {r.interested} người</button>)}
+    </details>}
+    {edit&&<EditBusiness value={data.business} close={()=>setEdit(false)} done={()=>{
+      setEdit(false);reload();refresh();notify('Đã cập nhật thông tin kinh doanh')
+    }}/>}
+  </section>
+}
+
+export function Interest({offer}){
+  const {user,setAuth,notify,watching,reloadWatching}=useStore()
+  const [busy,setBusy]=useState(false)
+  const active=watching.some(r=>r.offer===offer.id)
+  async function toggle(){
+    if(!user){setAuth(true);return}
+    setBusy(true)
+    try{
+      await api('store/requests/'+offer.id,{interested:!active})
+      await reloadWatching()
+      notify(active?'Đã bỏ theo dõi phiên bản':'Đã lưu vào mục Theo dõi hàng trong Yêu thích')
+    }catch(e){notify(e.message)}finally{setBusy(false)}
+  }
+  return <section className="interest stack">
+    <b>{offer.stock?'Đang theo dõi · Còn hàng':offer.unverified?'Chưa mở bán phiên bản này':offer.paused?'Tạm ngừng nhận đơn':'Tạm hết hàng'}</b>
+    {user?.role!=='ADMIN'&&<>
+      {!offer.stock&&<span>Theo dõi màu {offer.color} · {size(offer.storage)} trong mục Yêu thích. Bạn chưa cần đặt cọc.</span>}
+      <button className={active?'outline':'primary'} disabled={busy} onClick={toggle}>
+        {active?<ClipboardCheck size={18}/>:<Bell size={18}/>}{active?'Bỏ theo dõi':user?'Theo dõi phiên bản':'Đăng nhập để theo dõi'}
+      </button>
+    </>}
+  </section>
+}

@@ -15,6 +15,7 @@ import static vn.mobigo.Problem.*;
 class Accounts {
     private final JdbcTemplate db;
     private final EmailCodes codes;
+    @org.springframework.beans.factory.annotation.Value("${mobigo.live:false}") private boolean live;
     Accounts(JdbcTemplate db,EmailCodes codes) { this.db=db; this.codes=codes; }
     static final long OWNER=1;
     record User(long id, String name, String email, String role) {
@@ -48,6 +49,8 @@ class Accounts {
         if(id==null) throw new Problem(401,"Vui lòng đăng nhập để tiếp tục.");
         var users=db.query("SELECT id,name,email,role,password_hash FROM accounts WHERE id=?",
             (r,i)->{
+                if(live && id==4 && "buyer@mobigo.vn".equalsIgnoreCase(r.getString(2)))
+                    throw new Problem(401,"Tài khoản không hoạt động.");
                 if((id==2 || id==3) && "SELLER".equals(r.getString(4)))
                     throw new Problem(401,"Tài khoản bán hàng mẫu đã ngừng hoạt động.");
                 if(!r.getString(5).substring(0,32).equals(s.getAttribute("loginVersion")))
@@ -128,7 +131,8 @@ class Accounts {
     private List<Login> loginRecords(String email,boolean lock) {
         return db.query("""
             SELECT id,email,password_hash FROM accounts WHERE email=? AND NOT (id IN (2,3) AND role='SELLER')
-            """+(lock?" FOR UPDATE":""),(r,i)->new Login(r.getLong(1),r.getString(2),r.getString(3)),email);
+            AND (? OR NOT (id=4 AND email='buyer@mobigo.vn'))
+            """+(lock?" FOR UPDATE":""),(r,i)->new Login(r.getLong(1),r.getString(2),r.getString(3)),email,!live);
     }
     @PostMapping("/auth/email-code")
     void requestCode(@RequestBody EmailCode request,HttpServletRequest http) {

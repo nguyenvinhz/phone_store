@@ -42,7 +42,11 @@ for attempt in {1..45}; do
       done
     done
     test "$(curl -sS -H 'Host: example.test' -o /dev/null -w '%{http_code}' http://127.0.0.1:8080/api/trade-ins)" = 401
+    shop /api/store | jq -e '.live == true and .open == false'
+    shop /api/pickup-locations | jq -e 'length == 0'
     shop /api/catalog | jq -e '
+      (.offers | all((.price == .referencePrice) and (.original == .referencePrice))) and
+      (.offers | all(.stock == 0 and (.unverified == 1 or .unverified == true))) and
       (.models | length > 0) and (.offers | length > 0) and
       (.offers | all(has("seller")==false and has("shop")==false)) and
       ((.offers | unique_by(.model,.storage,.color) | length) == (.offers | length))'

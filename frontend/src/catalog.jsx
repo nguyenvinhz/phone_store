@@ -1,6 +1,8 @@
 import {useEffect,useRef,useState} from 'react'
 import {ArrowRight,ArrowUpRight,ArrowUpDown,ChevronDown,ChevronLeft,ChevronRight,LayoutGrid,SlidersHorizontal,ShoppingCart,ArrowLeftRight,Truck,ShieldCheck,Star,Check,X,Plus,Minus,Eye,RotateCcw,CreditCard,TicketPercent,Smartphone,Tag,Clock3,Pause,Play,Repeat2} from 'lucide-react'
 import {useStore,money,size,unique,matchCatalog,go,sum,Price,Phone,Like,CheckOption,Modal,Empty,Heading,Discount} from './ui'
+import {Interest} from './business'
+import {offerLabel} from './ui'
 import {TradeInBanner} from './trade-in'
 
 function Apple(){
@@ -23,7 +25,7 @@ function Hero({browse,deals,models}){
   const [hovered,setHovered]=useState(false),[focused,setFocused]=useState(false),[canMove,setCanMove]=useState(false)
   const hero=useRef(null)
   const slides=[{asset:'/hero-phones.webp',tone:'indigo'},...featuredPhones.flatMap(phone=>{
-    const model=models.find(m=>m.id===phone.id&&m.best.stock)
+    const model=models.find(m=>m.id===phone.id&&(m.best.stock||m.best.paused))
     return model?[{model,asset:model.image===phone.sprite?phone.asset:null,tone:phone.tone}]:[]
   })]
   const p=page%slides.length,{model:m,asset,tone}=slides[p]
@@ -54,8 +56,8 @@ function Hero({browse,deals,models}){
       <div className="herocopy" aria-live={rotating?'off':'polite'} aria-atomic="true">
         <span className="hero-category"><Smartphone size={15}/>{m?.brand||'Cửa hàng điện thoại'}</span>
         <h1>{m?m.name.replace('Samsung ',''):<>Tìm điện thoại<br/>hợp với bạn.</>}</h1>
-        {m?<div className="from">Từ <strong>{money(m.best.price)}</strong></div>:
-          <p>Từ iPhone đến Android. So sánh cấu hình, giá và phiên bản còn hàng.</p>}
+        {m?<div className="from">{m.best.stock?<>Từ <strong>{money(m.best.price)}</strong></>:m.cpu}</div>:
+          <p>Từ iPhone đến Android. So sánh cấu hình, giá và dung lượng.</p>}
         {m?<a href={'#phone/'+m.id} className="cta">Xem sản phẩm <ArrowRight size={18}/></a>:
           <button type="button" className="cta" onClick={browse}>Khám phá điện thoại <ArrowRight size={18}/></button>}
       </div>
@@ -75,11 +77,15 @@ function Hero({browse,deals,models}){
           <button aria-label="Ảnh sau" onClick={()=>step(1)}><ChevronRight/></button></div>
         {rotating&&<span aria-hidden="true" className="hero-progress" key={p}/>}</>}
     </section>
-    <aside className="offer-panel">
+    {models.some(m=>m.best.paused)?<aside className="offer-panel">
+      <ArrowLeftRight className="offer-icon" size={25}/>
+      <div><p>Chọn theo nhu cầu</p><b>So sánh máy</b><p>Xem cùng lúc giá và thông số của 2–3 mẫu.</p></div>
+      <div className="offer-code"><button onClick={browse} aria-label="Tìm máy để so sánh"><ArrowUpRight size={18}/></button></div>
+    </aside>:<aside className="offer-panel">
       <TicketPercent className="offer-icon" size={25}/>
       <div><p>Ưu đãi đơn từ 10 triệu</p><b>Giảm 200.000₫</b><p>Nhập mã khi thanh toán.</p></div>
       <div className="offer-code"><span>MOBI200</span><button onClick={deals} aria-label="Xem điện thoại đang giảm giá"><ArrowUpRight size={18}/></button></div>
-    </aside>
+    </aside>}
   </div>
 }
 
@@ -94,7 +100,7 @@ function Benefits(){
 const bands=['Mọi mức giá','Dưới 10 triệu','10 – 20 triệu','20 – 30 triệu','Từ 30 triệu']
 const ranges=[[0,Infinity],[0,10],[10,20],[20,30],[30,Infinity]]
 const featuredModels=['iPhone 17 Pro Max','Samsung Galaxy S25 Ultra','iPhone 18 Pro','Samsung Galaxy S26','Xiaomi 17T']
-const featuredRank=m=>!m.best.stock?featuredModels.length+1:featuredModels.includes(m.name)?featuredModels.indexOf(m.name):featuredModels.length
+const featuredRank=m=>(!m.best.stock?featuredModels.length+1:0)+(featuredModels.includes(m.name)?featuredModels.indexOf(m.name):featuredModels.length)
 const releaseYears=models=>unique(models.map(m=>m.releaseYear).filter(Boolean)).sort((a,b)=>b-a)
 const condition=m=>m.preowned?'Máy cũ':'Máy mới'
 const defaults={brand:'',year:0,condition:'',price:0,storage:0,os:'',stock:false,deals:false}
@@ -122,7 +128,7 @@ function filterProducts(models,f){
   return models.filter(m=>(!f.brand||f.brand===m.brand)&&(!f.os||f.os===m.os)
     &&(!f.year||f.year===m.releaseYear)&&(!f.condition||f.condition===condition(m))).flatMap(m=>{
     let offers=m.offers.filter(o=>(!f.storage||o.storage===f.storage)&&
-      (!f.stock||o.stock>0)&&(!f.deals||o.price<o.original)&&o.price>=min*1e6&&o.price<max*1e6)
+      (!f.stock||o.stock>0)&&(!f.deals||o.price<o.original)&&(!f.price||o.price!=null&&o.price>=min*1e6&&o.price<max*1e6))
     if(!offers.length)return []
     return [{...m,best:offers.find(o=>o.stock)||offers[0]}]
   })
@@ -146,7 +152,7 @@ function Grid({items}){
         <h3>{m.name}</h3>
         <div className="specs"><span>{size(o.storage)}</span><span>{m.screen.split(' ')[0]}</span>{m.reviews.length>0&&<span><Star size={13} fill="#ffac18" stroke="none"/>{(sum(m.reviews,r=>r.rating)/m.reviews.length).toFixed(1)}</span>}</div>
         <Price offer={o}/>
-        <div className="muted variant">{o.stock?o.color+' · Còn hàng':'Tạm hết hàng'}</div>
+        <div className="muted variant">{o.stock?o.color+' · Còn hàng':o.unverified?'Chưa mở bán':o.paused?'Tạm ngừng nhận đơn':'Tạm hết hàng'}</div>
       </a>
       <div className="row between cardfoot"><CompareButton id={m.id}/><div className="row card-actions">
         <button className="quick quick-view" aria-label={'Xem nhanh '+m.name} onClick={()=>setPreview(m)}><Eye size={17}/></button>
@@ -164,14 +170,13 @@ function PriceSource({model,offer}){
       {' ngày '+observedOn.slice(0,10).split('-').reverse().join('/')}
       {!sourceAvailable&&' · Nguồn đã hết hàng khi tra cứu'}
     </small>}
-    {sourceUrl&&<small>Tồn kho mô phỏng tại MobiGo.</small>}
   </div>
 }
 function QuickView({model:m,close}){
   const {add}=useStore(),o=m.best
   return <Modal title={m.name} close={close} wide><div className="preview">
     <Phone image={m.image} label={m.name}/>
-    <div className="stack"><Price offer={o}/><PriceSource model={m} offer={o}/><p>{size(o.storage)} · {o.color} · {o.stock?'Còn '+o.stock+' máy':'Tạm hết hàng'}</p>
+    <div className="stack"><Price offer={o}/><PriceSource model={m} offer={o}/><p>{size(o.storage)} · {o.color} · {o.stock?'Còn '+o.stock+' máy':o.unverified?'Chưa mở bán':'Tạm hết hàng'}</p>
       <div className="choices"><span className="badge">{m.screen}</span><span className="badge">{m.cpu}</span></div>
       <button className="primary" disabled={!o.stock} onClick={()=>{add(o);close()}}><ShoppingCart size={17}/>Thêm vào giỏ</button>
       <a className="outline" href={'#phone/'+m.id+'/'+o.id} onClick={close}>Chọn màu và dung lượng <ArrowRight size={16}/></a>
@@ -194,9 +199,9 @@ export function Home(){
   if(sort==='featured')results.sort((a,b)=>featuredRank(a)-featuredRank(b))
   if(sort==='year')results.sort((a,b)=>b.releaseYear-a.releaseYear||Number(!!b.best.stock)-Number(!!a.best.stock))
   if(sort==='newest')results.sort((a,b)=>b.id-a.id)
-  if(sort==='low')results.sort((a,b)=>a.best.price-b.best.price)
+  if(sort==='low')results.sort((a,b)=>(a.best.price??Infinity)-(b.best.price??Infinity))
   if(sort==='high')results.sort((a,b)=>b.best.price-a.best.price)
-  if(sort==='discount')results.sort((a,b)=>a.best.price/a.best.original-b.best.price/b.best.original)
+  if(sort==='discount')results.sort((a,b)=>(a.best.original?a.best.price/a.best.original:1)-(b.best.original?b.best.price/b.best.original:1))
   if(sort==='rating')results.sort((a,b)=>score(b)-score(a)||b.reviews.length-a.reviews.length)
   const pageSize=12,visible=results.slice(0,page*pageSize)
   const count=Object.keys(f).filter(k=>k!=='brand'&&f[k]!==defaults[k]).length
@@ -218,6 +223,7 @@ export function Home(){
     <div className="row catalog-title">
       <h2>{query?'Kết quả tìm kiếm':f.brand?'Điện thoại '+f.brand:'Khám phá điện thoại'}</h2>
       <span className="catalog-count" aria-live="polite">{results.length} sản phẩm</span></div>
+    {models.some(m=>m.best.paused)&&<div className="preview-mode" role="status"><b>Cửa hàng chưa nhận đơn mới.</b> Bạn có thể so sánh máy và theo dõi phiên bản mình thích. Vui lòng chưa chuyển tiền.</div>}
     <div className="brands" aria-label="Thương hiệu">{brands.map(b=><button key={b} aria-pressed={b===f.brand} onClick={()=>update({...f,brand:b})}><Brand name={b}/></button>)}</div>
     <div className="toolbar">
       <button className={'tool '+(f.deals?'active':'')} aria-pressed={f.deals} onClick={()=>update({...f,deals:!f.deals})}><Tag size={17}/> Đang giảm giá</button>
@@ -257,13 +263,18 @@ const score=m=>m.reviews.length?sum(m.reviews,r=>r.rating)/m.reviews.length:0
 function ProductStrip({title,icon:Icon,items}){
   if(!items.length)return null
   return <section className="product-strip"><h2>{Icon&&<Icon size={20}/>} {title}</h2><div>
-    {items.map(m=><a className="box" key={m.id} href={'#phone/'+m.id}><Phone image={m.image}/><span><b>{m.name}</b><small>{money(m.best.price)}</small></span></a>)}
+    {items.map(m=><a className="box" key={m.id} href={'#phone/'+m.id}><Phone image={m.image}/><span><b>{m.name}</b><small>{offerLabel(m.best)}</small></span></a>)}
   </div></section>
 }
 export function Favorites(){
-  const {likes,models}=useStore()
+  const {likes,models,watching}=useStore()
+  const watched=models.flatMap(m=>m.offers.filter(o=>watching.some(r=>r.offer===o.id)))
   const items=models.filter(m=>likes.includes(m.id))
-  return <><Heading title="Yêu thích"/>{items.length?<Grid items={items}/>:<Empty title="Chưa có điện thoại yêu thích" text="Nhấn vào biểu tượng trái tim để lưu máy bạn quan tâm."/>}<CompareBar/></>
+  return <><Heading title="Yêu thích"/>
+    {!!watched.length&&<div className="stack stock-list"><h2>Theo dõi hàng</h2>
+      {watched.map(o=><a className="box" key={o.id} href={'#phone/'+o.model+'/'+o.id}><Phone image={o.image}/><span><b>{o.name}</b><small>{o.color} · {size(o.storage)} · {offerLabel(o)}</small></span><strong>{o.stock?'Còn hàng':'Chưa mở bán'}</strong></a>)}
+    </div>}
+    {items.length?<Grid items={items}/>:watched.length?null:<Empty title="Chưa có điện thoại yêu thích" text="Nhấn vào biểu tượng trái tim để lưu máy bạn quan tâm."/>}<CompareBar/></>
 }
 
 export function Quantity({value,onChange,max}) {
@@ -284,7 +295,7 @@ export function Compare(){
     </div>)}</div>}</>
 }
 export function Product({model:m,offerId}){
-  const {add,models,user}=useStore()
+  const {add,models,user,watching}=useStore()
   const [id,set]=useState(offerId),[qty,setQty]=useState(1)
   const o=m.offers.find(x=>x.id===id)||m.best
   const similar=models.filter(x=>x.id!==m.id&&x.best.stock).sort((a,b)=>Number(b.brand===m.brand)-Number(a.brand===m.brand)||Math.abs(a.best.price-o.price)-Math.abs(b.best.price-o.price)).slice(0,4)
@@ -304,9 +315,10 @@ export function Product({model:m,offerId}){
       <div><h3>Dung lượng</h3><div className="choices">{unique(m.offers.map(x=>x.storage)).sort((a,b)=>a-b).map(s=><CheckOption key={s} active={s===o.storage} onClick={()=>select('storage',s)}>{size(s)}</CheckOption>)}</div></div>
       <div><h3>Màu sắc</h3><div className="choices">{unique(m.offers.filter(x=>x.storage===o.storage).map(x=>x.color)).map(c=>
         <CheckOption key={c} active={c===o.color} onClick={()=>select('color',c)}>{c}</CheckOption>)}</div></div>
-      <div className="row"><Quantity value={qty} onChange={setQty} max={o.stock}/><small>{o.stock?'Còn '+o.stock+' máy':'Tạm hết hàng'}</small></div>
+      {!!o.stock&&<><div className="row"><Quantity value={qty} onChange={setQty} max={o.stock}/><small>{o.stock?'Còn '+o.stock+' máy':'Tạm hết hàng'}</small></div>
       <div className="row actions"><button className="outline" disabled={!o.stock} onClick={()=>add(o,qty)}><ShoppingCart size={18}/>Thêm vào giỏ</button>
-        <button className="primary" disabled={!o.stock} onClick={()=>add(o,qty,true)}>Mua ngay</button></div>
+        <button className="primary" disabled={!o.stock} onClick={()=>add(o,qty,true)}>Mua ngay</button></div></>}
+      {(!o.stock||watching.some(r=>r.offer===o.id))&&<Interest offer={o}/>}
       {!!o.stock&&user?.role!=='ADMIN'&&<a className="outline" href={'#installments/'+o.id}><CreditCard size={18}/>Tư vấn trả góp</a>}
       <div className="row terms"><Truck/> Miễn phí giao tiêu chuẩn <ShieldCheck/> Bảo hành theo máy</div>
       <a className="trade-product-link" href={'#trade-in/'+m.id}><Repeat2 size={19}/><span><b>Thu cũ đổi lên {m.name}</b><small>Gửi tình trạng máy cũ để nhận báo giá dự kiến</small></span><ArrowRight size={18}/></a>
