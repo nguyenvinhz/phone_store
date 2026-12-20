@@ -51,14 +51,38 @@ export async function api(path,body){
   }
   return result
 }
-export function useQuery(url){
+export function useQuery(url,refreshMs=0){
   const [data,setData]=useState(null),[error,setError]=useState(''),[count,reload]=useState(0)
+  const loading=useRef(false)
   useEffect(()=>{
     let active=true
-    setError('')
-    api(url).then(r=>{if(active)setData(r)}).catch(e=>{if(active)setError(e.message)})
+    loading.current=true
+    api(url).then(r=>{
+      if(active){setData(r);setError('')}
+    }).catch(e=>{
+      if(!active)return
+      if(e.status===401||e.status===403)setData(null)
+      setError(e.message)
+    }).finally(()=>{if(active)loading.current=false})
     return ()=>{active=false}
   },[url,count])
+  // An empty list can gain its first order or request in another session.
+  useEffect(()=>{
+    if(!refreshMs)return
+    function update(){
+      if(document.hidden||loading.current||document.querySelector('dialog[open]'))return
+      loading.current=true
+      reload(n=>n+1)
+    }
+    const timer=setInterval(update,refreshMs)
+    document.addEventListener('visibilitychange',update)
+    window.addEventListener('focus',update)
+    return ()=>{
+      clearInterval(timer)
+      document.removeEventListener('visibilitychange',update)
+      window.removeEventListener('focus',update)
+    }
+  },[refreshMs])
   return [data,()=>reload(n=>n+1),error]
 }
 export function Mark(){return <span className="word"><img src="/mark.svg" alt=""/>Mobi<span>Go</span></span>}

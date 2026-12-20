@@ -1,4 +1,4 @@
-import {useState,useEffect} from 'react'
+import {useState} from 'react'
 import {FlaskConical,Store,Truck,ArrowRight,RefreshCw} from 'lucide-react'
 import {useStore,useQuery,Phone,Heading,Empty,CheckOption,money,size,sum,go,api,Busy,Fail,Modal,normalize} from './ui'
 
@@ -135,24 +135,11 @@ const actionName=(o,status)=>o.pickupName&&status==='DELIVERED'?'Bàn giao máy'
 
 export function SharedOrders({sales,realOrders,realCount}){
   const {samples,refresh,notify}=useStore()
-  const [orders,reload,error]=useQuery('sample-orders?sales='+sales)
   const [showTrial,switchTab]=useState(samples||!realOrders)
+  const [orders,reload,error]=useQuery('sample-orders?sales='+sales,samples||showTrial?10000:0)
   const [query,search]=useState(''),[filter,setFilter]=useState('')
   const [confirm,select]=useState(null),[busy,setBusy]=useState(false),[problem,fail]=useState('')
   const pending=orders?.filter(o=>o.status==='NEW').length||0
-  const watch=samples&&sales||orders?.some(o=>['NEW','CONFIRMED','SHIPPING','READY_FOR_PICKUP'].includes(o.status))
-  useEffect(()=>{
-    if(!watch||confirm)return
-    function update(){if(!document.hidden)reload()}
-    const timer=setInterval(update,10000)
-    document.addEventListener('visibilitychange',update)
-    window.addEventListener('focus',update)
-    return ()=>{
-      clearInterval(timer)
-      document.removeEventListener('visibilitychange',update)
-      window.removeEventListener('focus',update)
-    }
-  },[watch,confirm])
   async function submit(){
     if(busy)return
     setBusy(true)

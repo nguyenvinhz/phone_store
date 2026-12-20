@@ -1,5 +1,6 @@
 import {existsSync} from 'node:fs'
 import {execSync} from 'node:child_process'
+import {randomBytes} from 'node:crypto'
 import './database.mjs'
 
 const run=command=>execSync(command,{stdio:'inherit',windowsHide:true})
@@ -11,9 +12,16 @@ const verify=process.argv.includes('--test')
 const testServer=process.argv.includes('--test-server')
 if(testServer){
   process.env.SERVER_PORT='8091'
+  process.env.SERVER_ADDRESS='127.0.0.1'
+  process.env.MOBIGO_LIVE='false'
+  process.env.MOBIGO_DELIVERY_DEPOSIT_PERCENT='0'
+  process.env.MOBIGO_MAIL_CAPTURE='.local/mail-capture'
+  process.env.MOBIGO_MAIL_CODE_KEY=randomBytes(32).toString('hex')
   process.env.SPRING_DATASOURCE_URL='jdbc:mysql://127.0.0.1:33317/mobigo_test?characterEncoding=UTF-8'
 }
 if(verify||testServer){
-  for(const k of ['PAYOS_CLIENT_ID','PAYOS_API_KEY','PAYOS_CHECKSUM_KEY'])process.env[k]=''
+  // Keep browser fixtures on loopback and out of deployment, SMTP and payment channels.
+  for(const k of ['PAYOS_CLIENT_ID','PAYOS_API_KEY','PAYOS_CHECKSUM_KEY','MOBIGO_MAIL_USERNAME',
+    'MOBIGO_MAIL_PASSWORD','MOBIGO_REVISION','SPRING_PROFILES_ACTIVE','SPRING_APPLICATION_JSON'])delete process.env[k]
 }
 run(wrapper+cache+(verify?' test':' spring-boot:run'))

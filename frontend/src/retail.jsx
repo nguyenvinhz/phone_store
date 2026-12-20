@@ -177,7 +177,7 @@ function WarrantyUpdate({record,change,close,done}){
 export function WarrantyDesk({manage=false}){
   const {notify,user,samples}=useStore()
   const back=manage?(user.role==='ADMIN'?'management':'home'):'orders'
-  const [records,reload,error]=useQuery('warranties?manage='+manage)
+  const [records,reload,error]=useQuery('warranties?manage='+manage,10000)
   const [query,setQuery]=useState(''),[editor,edit]=useState(null)
   const visible=records?.filter(record=>normalize(['BH-'+record.id,record.code,record.label,record.serial].join(' ')).includes(normalize(query)))
   return <>
