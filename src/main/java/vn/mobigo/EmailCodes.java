@@ -105,7 +105,9 @@ class EmailCodes {
                 if(!anonymous)throw new Problem(503,"Chưa gửi được mã qua email. Vui lòng thử lại sau.");
             }
         };
-        if(anonymous)Thread.startVirtualThread(deliver);
+        // A local test can start reading as soon as the capture file is created.
+        // Finish writing it before returning. Production email delivery stays asynchronous.
+        if(anonymous&&capture==null)Thread.startVirtualThread(deliver);
         else deliver.run();
     }
 

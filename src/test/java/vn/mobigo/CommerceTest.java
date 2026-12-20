@@ -469,8 +469,8 @@ class CommerceTest {
     String capturedCode(EmailCodes.Purpose purpose,String email) throws Exception {
         String hex=HexFormat.of().formatHex(email.getBytes(StandardCharsets.UTF_8));
         Path file=Path.of("target/test-mail",purpose.name()+"-"+hex+".txt");
-        for(int i=0;i<100&&!Files.exists(file);i++)Thread.sleep(25);
         String code=Files.readString(file);
+        assertTrue(code.matches("[0-9]{8}"),"Expected a complete verification code");
         Files.delete(file);
         return code;
     }
