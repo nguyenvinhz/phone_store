@@ -14,7 +14,8 @@ export function workbook(offers,host){
         color:i===9?'#64748b':'#172554',format:value!=null&&[7,9].includes(i)?'#,##0':undefined
       })))
   return writeExcelFile([header,...data],{
-    sheet:'Kho MobiGo',stickyRowsCount:1,stickyColumnsCount:2,columns:widths.map(width=>({width}))
+    // Keep compression on the page. Large workbooks otherwise use blob workers blocked by our CSP.
+    worker:false,sheet:'Kho MobiGo',stickyRowsCount:1,stickyColumnsCount:2,columns:widths.map(width=>({width}))
   })
 }
 
