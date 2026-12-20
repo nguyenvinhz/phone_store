@@ -1,5 +1,5 @@
 import {useState,useEffect} from 'react'
-import {SampleRecords} from './samples'
+import {SharedOrders} from './samples'
 import {Store,Package,Plus,RefreshCw,Pencil,Star,ShoppingCart,ShieldCheck} from 'lucide-react'
 import {useStore,money,size,go,api,Phone,Modal,Empty,Heading,Fail,Busy,Field,formData,useQuery,normalize,sum} from './ui'
 import {StockSheet,StaffButton} from './operations'
@@ -48,12 +48,12 @@ function OrderDialog({data,close,done}){
     </form></Modal>
 }
 export function Orders({sales=false}){
-  const {refresh,notify,cart,changeCart,user,samples}=useStore()
+  const {refresh,notify,cart,changeCart,user}=useStore()
   const [orders,reload,error]=useQuery('orders?sales='+sales)
   const [filter,set]=useState(''),[modal,open]=useState(null),[query,search]=useState('')
   const [paying,setPaying]=useState(false),[reordering,setReordering]=useState(false)
   const pending=orders?.some(o=>o.payment==='PENDING'&&!o.priorPayment)
-  const watching=!sales&&!modal&&(pending||orders?.some(o=>o.pickupName&&['NEW','CONFIRMED','READY_FOR_PICKUP'].includes(o.status)))
+  const watching=!modal&&(sales||pending||orders?.some(o=>['NEW','CONFIRMED','READY_FOR_PICKUP','SHIPPING'].includes(o.status)))
   useEffect(()=>{
     if(!watching)return
     const update=()=>{if(!document.hidden)reload()}
@@ -98,10 +98,12 @@ export function Orders({sales=false}){
   if(!orders)return <Busy/>
   const visible=orders.filter(o=>(!filter||filter===o.status||(filter==='REFUND_DUE'&&o.refundDue))&&normalize(o.code+o.phone+o.recipient+(o.pickupName||'')+o.address+o.items.map(i=>i.label)).includes(normalize(query)))
   return <><Heading title={sales?'Đơn bán':'Đơn hàng của tôi'} back={sales&&user.role==='ADMIN'?'management':'home'}>
-    {!sales&&<a className="outline" href="#warranty"><ShieldCheck size={18}/>Hồ sơ bảo hành</a>}
-    <button className="icon" aria-label="Tải lại" onClick={reload}><RefreshCw/></button></Heading>
-    <div className="stack">
-      {sales&&<div className="box row between"><b>{orders.length} đơn</b><span>Tiền thu khi nhận hàng <b>{money(sum(orders.filter(o=>['COD','DEPOSIT_PAID'].includes(o.payment)&&['DELIVERED','REJECTED','RETURN_REQUESTED'].includes(o.status)),o=>o.balance??o.total))}</b></span></div>}
+    {!sales&&<a className="outline order-warranty" href="#warranty" aria-label="Hồ sơ bảo hành"><ShieldCheck size={18}/><span>Hồ sơ bảo hành</span></a>}
+  </Heading>
+    <SharedOrders sales={sales} realCount={orders.length} realOrders={<div className="stack">
+      <div className="row between order-list-heading"><b>{orders.length} đơn hàng</b>
+        <button className="icon" aria-label="Tải lại" onClick={reload}><RefreshCw/></button></div>
+      {sales&&<div className="box row between"><span>Tiền thu khi nhận hàng <b>{money(sum(orders.filter(o=>['COD','DEPOSIT_PAID'].includes(o.payment)&&['DELIVERED','REJECTED','RETURN_REQUESTED'].includes(o.status)),o=>o.balance??o.total))}</b></span></div>}
       {error&&<p role="status" className="hint">Chưa cập nhật được đơn hàng. Đang hiển thị dữ liệu lần trước.</p>}
       {pending&&!sales&&<p role="status" className="hint">Đang chờ xác nhận từ payOS. Nếu đã chuyển tiền, vui lòng đợi cập nhật và không thanh toán lại.</p>}
       <div className="row orderfilter"><input type="search" placeholder="Tìm mã đơn, điện thoại, người nhận, cửa hàng…" value={query} onChange={e=>search(e.target.value)}/>
@@ -109,7 +111,7 @@ export function Orders({sales=false}){
         <option value="REFUND_DUE">Cần đối soát hoàn tiền</option>
         {Object.entries(names).map(([k,v])=><option value={k} key={k}>{v}</option>)}</select>
       </div>
-      {samples&&!orders.length?<SampleRecords/>:!visible.length&&<Empty title="Chưa có đơn phù hợp"/>}
+      {!visible.length&&<Empty title="Chưa có đơn phù hợp"/>}
       {visible.map(o=>{
         const pickup=!!o.pickupName
         const deposit=Number(o.deposit)||0
@@ -160,7 +162,7 @@ export function Orders({sales=false}){
           </div>
         </article>
       })}
-    </div>
+    </div>}/>
     {modal?.warranty&&<WarrantyRequest code={modal.code} item={modal.item} close={()=>open(null)}
       done={()=>{open(null);go('warranty');notify('Đã gửi yêu cầu bảo hành')}}/>}
     {modal&&!modal.warranty&&<OrderDialog data={modal} close={()=>open(null)} done={()=>{open(null);reload();refresh();notify('Đã cập nhật đơn hàng')}}/>}
@@ -219,7 +221,7 @@ export function Management(){
   const enabled=new Set(models.filter(m=>+m.active).map(m=>m.id))
   function status(o){
     if(!+o.active||!enabled.has(o.model))return 'hidden'
-    if(o.sampleStock)return 'sample'
+    if(o.sampleStock!=null)return 'sample'
     if(o.unverified)return 'unchecked'
     if(!o.stock)return 'out'
     return o.stock<=3?'low':'available'
@@ -238,7 +240,7 @@ export function Management(){
     <a className="outline" href="#trade-desk">Thu cũ</a>
   </div>
     <BusinessDesk reloadInventory={reload} key={inventory.offers.reduce((n,o)=>n+o.version+1,0)} select={name=>{setTab('Kho hàng');setStockFilter('all');search(name)}}/></>}
-    <StockSheet samples={offers.some(o=>o.sampleStock)} count={offers.length} done={()=>{refresh();reload()}}/>
+    <StockSheet samples={offers.some(o=>o.sampleStock!=null)} count={offers.length} done={()=>{refresh();reload()}}/>
     <div className="stack box">
       <div className="row wraprow between"><div className="choices">
         {(owner?['Kho hàng','Mẫu máy']:['Kho hàng']).map(t=><button className={'choice '+(tab===t?'selected':'')} key={t} aria-pressed={tab===t} onClick={()=>{setTab(t);search('')}}>{t}</button>)}</div>
@@ -247,7 +249,7 @@ export function Management(){
       </div>
       {tab==='Kho hàng'?<>
         <div className="choices inventory-metrics">
-          {offers.some(o=>o.sampleStock)&&<button className="choice" aria-pressed={stockFilter==='sample'} onClick={()=>setStockFilter('sample')}><b>{offers.filter(o=>o.sampleStock).length}</b> Mô phỏng</button>}
+          {offers.some(o=>o.sampleStock!=null)&&<button className="choice" aria-pressed={stockFilter==='sample'} onClick={()=>setStockFilter('sample')}><b>{offers.filter(o=>o.sampleStock!=null).length}</b> Mô phỏng</button>}
           {[[offers.length,'Tất cả phiên bản','all'],[low,'Sắp hết','low'],[out,'Hết hàng','out']].map(([count,label,key])=>
             <button key={key} className="choice" aria-pressed={stockFilter===key} onClick={()=>setStockFilter(key)}><b>{count}</b> {label}</button>)}
         </div>

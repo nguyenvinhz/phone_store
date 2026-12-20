@@ -1,6 +1,6 @@
-import {useState} from 'react'
-import {FlaskConical,Store,Truck,ArrowRight,CheckCircle2} from 'lucide-react'
-import {useStore,useQuery,Phone,Heading,Empty,CheckOption,money,size,sum,go,getLocal,saveLocal} from './ui'
+import {useState,useEffect} from 'react'
+import {FlaskConical,Store,Truck,ArrowRight,RefreshCw} from 'lucide-react'
+import {useStore,useQuery,Phone,Heading,Empty,CheckOption,money,size,sum,go,api,Busy,Fail,Modal,normalize} from './ui'
 
 export const sampleLocations=[
   ['Bến Thành','TP. Hồ Chí Minh','08:00 – 21:30'],
@@ -20,41 +20,52 @@ export function SampleNotice(){
   </aside>
 }
 
-const keyFor=user=>'practice-orders-'+(user?.id||'guest')
 const label=o=>o.name+' · '+size(o.storage)+' · '+o.color
 const stepsFor=pickup=>['Chờ xác nhận','Đã xác nhận',pickup?'Sẵn sàng tại quầy':'Đang giao',pickup?'Đã nhận máy':'Đã giao']
 
 export function SampleCheckout({id,qty}){
-  const {cart,changeCart,models,user,preferredStore,notify}=useStore()
-  const [policy]=useQuery('store-policy')
+  const {cart,changeCart,models,user,preferredStore,notify,refresh}=useStore()
+  const [token]=useState(()=>crypto.randomUUID())
+  const [busy,setBusy]=useState(false),[error,fail]=useState('')
+  const [policy,reload,policyError]=useQuery('store-policy')
   const [method,setMethod]=useState('pickup')
   const [point,choose]=useState(preferredStore?.sample?preferredStore.id:sampleLocations[0].id)
   const [coupon,apply]=useState(true)
   const pickup=method==='pickup',location=sampleLocations.find(p=>p.id===point)
   const offers=models.flatMap(m=>m.offers)
   const lines=(id?[{id,qty}]:cart).map(line=>({...line,offer:offers.find(o=>o.id===line.id&&o.sample)}))
+  if(user.role==='ADMIN')return <Empty title="Hãy dùng tài khoản khách hàng để đặt thử" label="Xem đơn bán" action={()=>go('sales')}/>
+  if(policyError)return <Empty title={policyError} label="Tải lại" action={reload}/>
+  if(!policy)return <Busy/>
   if(!lines.length||lines.some(l=>!l.offer||!Number.isInteger(l.qty)||l.qty<1||l.qty>Math.min(l.offer.stock,10)))
     return <Empty title="Hãy chọn lại máy để đặt thử"/>
   const subtotal=sum(lines,l=>l.offer.price*l.qty)
   const shipping=method==='fast'?50000:0,discount=coupon&&subtotal>=10000000?200000:0
   const total=subtotal+shipping-discount
-  const percent=policy?.depositPercent??10
+  const percent=policy.depositPercent
   const deposit=pickup?0:Math.ceil(total*percent/100)
-  function record(){
-    const key=keyFor(user)
-    const order={code:'MẪU-'+Date.now(),items:lines.map(l=>l.qty+' × '+label(l.offer)),pickup,step:0,
-      delivery:pickup?location.name:method==='fast'?'Giao nhanh':'Giao tiêu chuẩn',total,deposit}
-    saveLocal(key,[order,...getLocal(key)].slice(0,20))
-    if(!id)changeCart([])
-    notify('Đã tạo đơn mô phỏng trên trình duyệt này')
-    go('sample-orders')
+  async function record(){
+    if(busy)return
+    setBusy(true);fail('')
+    try{
+      const {code}=await api('sample-orders',{token,method,point:pickup?point:null,coupon:discount>0,
+        items:lines.map(({offer,qty})=>({offer:offer.id,price:offer.price,qty}))})
+      if(!id)changeCart([])
+      notify('Cửa hàng đã nhận đơn mẫu '+code)
+      go('orders')
+      refresh()
+    }catch(e){
+      fail(e.message)
+      if(e.status===409)refresh()
+      setBusy(false)
+    }
   }
   return <><Heading title="Đặt thử" back={id?'phone/'+lines[0].offer.model+'/'+id:'cart'}/>
     <div className="split"><section className="box stack">
       <h2>Chọn cách nhận máy</h2>
       <div className="choices">{[['pickup','Giữ tại quầy'],['home','Giao tiêu chuẩn'],['fast','Giao nhanh']].map(([key,text])=>
-        <CheckOption key={key} active={method===key} onClick={()=>setMethod(key)}>{key==='pickup'?<Store size={17}/>:<Truck size={17}/>}{text}</CheckOption>)}</div>
-      {pickup?<><label className="field">Điểm nhận mô phỏng<select value={point} onChange={e=>choose(e.target.value)}>
+        <CheckOption key={key} disabled={busy} active={method===key} onClick={()=>setMethod(key)}>{key==='pickup'?<Store size={17}/>:<Truck size={17}/>}{text}</CheckOption>)}</div>
+      {pickup?<><label className="field">Điểm nhận mô phỏng<select disabled={busy} value={point} onChange={e=>choose(e.target.value)}>
         {sampleLocations.map(p=><option value={p.id} key={p.id}>{p.name}</option>)}
       </select></label><p>{location.address} · {location.hours}</p><small>Giữ máy 24 giờ từ lúc sẵn sàng. Không cần cọc.</small></>:
         <p>{method==='fast'?'Dự kiến 1–2 ngày':'Dự kiến 3–5 ngày'} · Cọc mẫu {percent}%. Không nhập thông tin cá nhân hoặc chuyển tiền.</p>}
@@ -62,21 +73,23 @@ export function SampleCheckout({id,qty}){
         <div><b>{label(offer)}</b><small>{qty} × {money(offer.price)}</small></div></div>)}
     </section>
     <section className="stack box summary"><h2>Chi phí mô phỏng</h2>
-      {subtotal>=10000000&&<label className="row"><input type="checkbox" checked={coupon} onChange={e=>apply(e.target.checked)}/>Áp dụng MOBI200</label>}
+      {subtotal>=10000000&&<label className="row"><input type="checkbox" disabled={busy} checked={coupon} onChange={e=>apply(e.target.checked)}/>Áp dụng MOBI200</label>}
       {[['Tiền máy',subtotal],['Ưu đãi',-discount],['Vận chuyển',shipping],['Tổng cộng',total],['Cọc mẫu',deposit],['Khi nhận máy',total-deposit]].map(([title,amount])=>
         <div className="row between" key={title}><span>{title}</span><b>{money(amount)}</b></div>)}
-      <button className="primary" onClick={record}>Tạo đơn mẫu</button>
-      <small>Chỉ lưu trên trình duyệt này. Không trừ kho thật, không gửi yêu cầu thanh toán.</small>
+      <Fail message={error}/>
+      <button className="primary" disabled={busy} onClick={record}>{busy?'Đang gửi đơn…':'Tạo đơn mẫu'}</button>
+      <small>Cửa hàng sẽ nhận đơn và cập nhật trạng thái trong tài khoản của bạn. Đơn mẫu không thu tiền hay giao máy.</small>
     </section></div></>
 }
 
 const sections={orders:'Đơn hàng',warranty:'Bảo hành',trade:'Thu cũ',installments:'Trả góp',invoices:'Hóa đơn'}
 export function SampleOrders({initial}){
+  const {user}=useStore()
   const [tab,set]=useState(Object.hasOwn(sections,initial)?initial:'orders')
   return <><Heading title="Hồ sơ mô phỏng"/>
     <div className="choices sample-tabs">{Object.entries(sections).map(([key,text])=>
       <CheckOption key={key} active={tab===key} onClick={()=>set(key)}>{text}</CheckOption>)}</div>
-    <SampleRecords key={tab} kind={tab}/>
+    {tab==='orders'&&user?<SharedOrders sales={user.role==='ADMIN'||user.role==='SALES'}/>:<SampleRecords key={tab} kind={tab}/>}
   </>
 }
 
@@ -97,31 +110,103 @@ function examples(offers,kind){
 }
 
 export function SampleRecords({kind='orders'}){
-  const {samples,models,user}=useStore()
-  const key=keyFor(user)
-  const [orders,update]=useState(()=>getLocal(key))
+  const {samples,models}=useStore()
   if(!samples)return null
   const choices=models.filter(m=>m.best.sample)
   const offers=[...new Set([choices[0],choices.find(m=>m.brand==='Samsung'),choices.find(m=>m.brand==='Xiaomi')].filter(Boolean).concat(choices))].slice(0,3).map(m=>m.best)
   const rows=examples(offers,kind)
-  function change(order,step){
-    const next=orders.map(o=>o.code===order.code?{...o,step}:o)
-    update(next);saveLocal(key,next)
-  }
   return <section className="box stack sample-records">
     <h3>{sections[kind]} mô phỏng</h3>
-    {kind==='orders'&&orders.map(o=><article className="stack" key={o.code}>
-      <div className="row between wraprow"><b>{o.code}</b><span className="badge">{o.step<0?'Đã hủy':stepsFor(o.pickup)[o.step]}</span></div>
-      {o.items.map((name,i)=><span key={i}>{name}</span>)}
-      <small>{o.delivery} · Tổng {money(o.total)} · Cọc mẫu {money(o.deposit)}</small>
-      {o.step>=0&&o.step<3&&<div className="choices">
-        <button className="outline" onClick={()=>change(o,o.step+1)}><CheckCircle2 size={16}/>Chuyển sang “{stepsFor(o.pickup)[o.step+1]}”</button>
-        {o.step===0&&<button className="link" onClick={()=>change(o,-1)}>Hủy đơn mẫu</button>}
-      </div>}
-    </article>)}
+    {kind==='orders'&&<a href="#orders" className="outline">Đăng nhập để xem đơn của bạn</a>}
     {rows.map(({offer:o,code,text,status})=><a className="sample-line" key={code} href={'#phone/'+o.model+'/'+o.id}>
       <Phone image={o.image}/><div><small>{code} · {status}</small><b>{label(o)}</b><small>{text}</small></div>
     </a>)}
     <small>Dữ liệu minh họa được tách riêng khỏi hồ sơ và doanh thu thật.</small>
   </section>
+}
+
+const states={NEW:'Chờ xác nhận',CONFIRMED:'Đã xác nhận',SHIPPING:'Đang giao',READY_FOR_PICKUP:'Sẵn sàng nhận',
+  DELIVERED:'Đã giao',CANCELLED:'Đã hủy',UNDELIVERED:'Giao thất bại',EXPIRED:'Hết hạn giữ máy'}
+const actions={CONFIRMED:'Xác nhận đơn mẫu',SHIPPING:'Bắt đầu giao',READY_FOR_PICKUP:'Báo sẵn sàng nhận',
+  DELIVERED:'Xác nhận đã giao',CANCELLED:'Hủy đơn mẫu',UNDELIVERED:'Giao thất bại'}
+const when=ms=>new Date(ms).toLocaleString('vi-VN',{timeZone:'Asia/Ho_Chi_Minh'})
+const stateName=(o,status)=>o.pickupName&&status==='DELIVERED'?'Đã nhận tại quầy':states[status]
+const actionName=(o,status)=>o.pickupName&&status==='DELIVERED'?'Bàn giao máy':actions[status]
+
+export function SharedOrders({sales,realOrders,realCount}){
+  const {samples,refresh,notify}=useStore()
+  const [orders,reload,error]=useQuery('sample-orders?sales='+sales)
+  const [showTrial,switchTab]=useState(samples||!realOrders)
+  const [query,search]=useState(''),[filter,setFilter]=useState('')
+  const [confirm,select]=useState(null),[busy,setBusy]=useState(false),[problem,fail]=useState('')
+  const pending=orders?.filter(o=>o.status==='NEW').length||0
+  const watch=samples&&sales||orders?.some(o=>['NEW','CONFIRMED','SHIPPING','READY_FOR_PICKUP'].includes(o.status))
+  useEffect(()=>{
+    if(!watch||confirm)return
+    function update(){if(!document.hidden)reload()}
+    const timer=setInterval(update,10000)
+    document.addEventListener('visibilitychange',update)
+    window.addEventListener('focus',update)
+    return ()=>{
+      clearInterval(timer)
+      document.removeEventListener('visibilitychange',update)
+      window.removeEventListener('focus',update)
+    }
+  },[watch,confirm])
+  async function submit(){
+    if(busy)return
+    setBusy(true)
+    try{
+      await api('sample-orders/'+confirm.order.code,{status:confirm.status})
+      notify('Đã cập nhật '+confirm.order.code)
+      refresh()
+    }catch(e){fail(e.message)}
+    finally{select(null);setBusy(false);reload()}
+  }
+  const visible=orders?.filter(o=>(!filter||o.status===filter)&&
+    normalize([o.code,o.customer,o.pickupName,...o.items.map(l=>l.label)].join(' ')).includes(normalize(query)))
+  const showTabs=realOrders&&(samples||orders?.length>0||error)
+  return <>
+    {showTabs&&<div className="choices sample-tabs">
+      <CheckOption active={showTrial} onClick={()=>switchTab(true)}>Đơn mẫu {orders&&'('+orders.length+')'}{sales&&pending>0?' · '+pending+' chờ xác nhận':''}</CheckOption>
+      <CheckOption active={!showTrial} onClick={()=>switchTab(false)}>Đơn thật {realCount!=null&&'('+realCount+')'}</CheckOption>
+    </div>}
+    {realOrders&&(!showTrial||!showTabs)?realOrders:<section className="box stack sample-records shared-orders">
+      <div className="row between wraprow"><h2>{sales?'Đơn mẫu của cửa hàng':'Đơn mẫu của tôi'}</h2>
+        <button className="icon" aria-label="Tải lại đơn mẫu" onClick={()=>{fail('');reload()}}><RefreshCw size={19}/></button></div>
+      <small>{sales?'Chỉ xử lý mô phỏng. Không giao máy hoặc thu tiền.':'Cửa hàng cập nhật trạng thái tại đây. Đơn mẫu không thu tiền hay giao máy.'}</small>
+      <div className="row orderfilter">
+        <input type="search" placeholder="Tìm mã đơn, tên máy, điểm nhận…" aria-label="Tìm đơn mẫu" value={query} onChange={e=>search(e.target.value)}/>
+        <select aria-label="Trạng thái đơn mẫu" value={filter} onChange={e=>setFilter(e.target.value)}>
+          <option value="">Tất cả trạng thái</option>
+          {Object.entries(states).map(([s,title])=><option key={s} value={s}>{s==='DELIVERED'?'Đã giao hoặc nhận tại quầy':title}</option>)}
+        </select>
+      </div>
+      <Fail message={problem||error}/>
+      {!orders&&!error&&<Busy/>}
+      {visible?.length===0&&<p>{orders.length?'Không tìm thấy đơn mẫu phù hợp.':sales?'Chưa có đơn mẫu từ khách hàng.':'Bạn chưa đặt đơn mẫu nào.'}</p>}
+      {visible?.map(o=><article key={o.code} className="stack">
+        <div className="row between wraprow"><b>{o.code}</b><span className="badge">{stateName(o,o.status)}</span></div>
+        <small>{sales&&o.customer+' · '}{when(o.createdMs)}</small>
+        {o.items.map((item,i)=><div className="sample-line" key={i}><Phone image={item.image}/>
+          <div><b>{item.label}</b><small>{item.qty} × {money(item.price)}</small></div></div>)}
+        <div className="row between wraprow"><b>{o.pickupName||(o.method==='fast'?'Giao nhanh':'Giao tiêu chuẩn')}</b><strong>{money(o.total)}</strong></div>
+        {o.expiresMs&&<span>Giữ máy đến {when(o.expiresMs)}</span>}
+        <details><summary>Chi phí và lịch sử đơn</summary>
+          <p>Tiền máy {money(o.subtotal)} · Giảm {money(o.discount)} · Phí giao {money(o.shipping)}</p>
+          {!o.pickupName&&<p>Cọc mẫu {money(o.deposit)} · Khi nhận {money(o.total-o.deposit)}</p>}
+          {o.events.map((ev,i)=><p key={i}>{when(ev.createdMs)} · <b>{stateName(o,ev.status)}</b> · {ev.actor}</p>)}
+        </details>
+        {!!o.actions.length&&<div className="choices">{o.actions.map(s=><button key={s}
+          className={s==='CANCELLED'||s==='UNDELIVERED'?'outline':'primary'} onClick={()=>{fail('');select({order:o,status:s})}}>
+          {actionName(o,s)}</button>)}</div>}
+      </article>)}
+      {confirm&&<Modal title={actionName(confirm.order,confirm.status)} close={()=>{if(!busy)select(null)}}>
+        <div className="stack"><b>{confirm.order.code}</b>
+          <p>Chuyển đơn mẫu sang “{stateName(confirm.order,confirm.status)}”?</p>
+          <button className="primary" disabled={busy} onClick={submit}>Xác nhận</button>
+        </div>
+      </Modal>}
+    </section>}
+  </>
 }

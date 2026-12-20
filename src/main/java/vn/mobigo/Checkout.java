@@ -79,18 +79,21 @@ class Checkout {
         if(options.isEmpty())throw new Problem(409,"Điểm nhận đã thay đổi. Vui lòng cập nhật thông tin hoặc chọn giao tận nơi.");
         return options.getFirst();
     }
-    private List<Parcel> calculate(Request r,long buyer,boolean lock) {
-        shop.requireOpen(lock);
-        check(r.items!=null && !r.items.isEmpty() && r.items.size()<=40,"Chọn từ 1 đến 40 phiên bản máy.");
+    static Collection<Item> sortedItems(List<Item> items) {
+        check(items!=null && !items.isEmpty() && items.size()<=40,"Chọn từ 1 đến 40 phiên bản máy.");
         var unique=new TreeMap<Long,Item>();
-        for(Item item:r.items) {
+        for(Item item:items) {
             check(item!=null && item.qty>=1 && item.qty<=10,"Mỗi phiên bản được mua từ 1 đến 10 máy.");
             check(unique.put(item.offer,item)==null,"Phiên bản bị lặp trong đơn.");
         }
+        return unique.values();
+    }
+    private List<Parcel> calculate(Request r,long buyer,boolean lock) {
+        shop.requireOpen(lock);
         check(buyer!=Accounts.OWNER,"Vui lòng dùng tài khoản khách hàng để mua sản phẩm.");
         var lines=new ArrayList<Line>();
         // Lock offers in a stable order, including when two carts have a different display order.
-        for(Item item:unique.values()) {
+        for(Item item:sortedItems(r.items)) {
             var rows=db.query("""
                 SELECT o.id,CONCAT(m.name,IF(e.preowned,' · Cũ',''),' · ',o.storage,' GB · ',o.color),o.stock,o.price
                 FROM offers o JOIN models m ON m.id=o.model
@@ -108,13 +111,16 @@ class Checkout {
         }
         boolean coupon="MOBI200".equalsIgnoreCase(r.coupon);
         check(coupon||r.coupon==null||r.coupon.isBlank(),"Mã giảm giá không hợp lệ.");
+        return List.of(totals(lines,coupon,r.express,r.pickupLocation!=null,depositPercent));
+    }
+    static Parcel totals(List<Line> lines,boolean coupon,boolean express,boolean pickup,int depositPercent) {
         long subtotal=lines.stream().mapToLong(l->l.qty*l.price).sum();
         check(!coupon||subtotal>=10000000,"Mã yêu cầu tổng tiền hàng từ 10 triệu đồng.");
         long discount=coupon?200000:0;
-        long shipping=r.express?50000:0;
+        long shipping=express?50000:0;
         long total=subtotal-discount+shipping;
-        long deposit=r.pickupLocation==null?(total*depositPercent+99)/100:0;
-        return List.of(new Parcel(subtotal,discount,shipping,total,deposit,total-deposit,lines));
+        long deposit=!pickup?(total*depositPercent+99)/100:0;
+        return new Parcel(subtotal,discount,shipping,total,deposit,total-deposit,lines);
     }
     @GetMapping("/checkouts/{token}")
     @Transactional(isolation=Isolation.READ_COMMITTED)

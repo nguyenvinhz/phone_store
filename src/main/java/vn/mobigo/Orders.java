@@ -79,7 +79,7 @@ class Orders {
         }
         return rows;
     }
-    private static Map<String,List<Map<String,Object>>> byOrder(List<Map<String,Object>> rows) {
+    static Map<String,List<Map<String,Object>>> byOrder(List<Map<String,Object>> rows) {
         var grouped=new HashMap<String,List<Map<String,Object>>>();
         for(var row:rows)grouped.computeIfAbsent((String)row.get("code"),key->new ArrayList<>()).add(row);
         return grouped;

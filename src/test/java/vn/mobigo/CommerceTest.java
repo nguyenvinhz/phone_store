@@ -166,6 +166,111 @@ class CommerceTest {
         assertThrows(Problem.class,()->warranties.list(true,other));
     }
 
+    private SampleOrders sharedSamples() {
+        var live=new Storefront(db,accounts,true);
+        db.update("UPDATE store_profile SET taking_orders=false WHERE id=1");
+        live.setSamples(new Storefront.SampleSettings(true),owner);
+        seed.seedSamples();
+        db.update("UPDATE sample_order_stock SET available=2 WHERE offer=?",first);
+        return new SampleOrders(db,accounts,live,10);
+    }
+    private int sampleStock(){
+        return db.queryForObject("SELECT available FROM sample_order_stock WHERE offer=?",Integer.class,first);
+    }
+    @Test void exampleOrdersAreStaffOnlyAndDoNotResetAfterRestart() {
+        var samples=sharedSamples();
+        samples.seedExamples();
+        assertTrue(samples.list(false,buyer).isEmpty());
+        assertTrue(samples.list(false,owner).isEmpty());
+        var examples=samples.list(true,owner);
+        assertEquals(2,examples.size());
+        assertTrue(examples.stream().allMatch(o->"Khách minh họa".equals(o.get("customer"))));
+        samples.transition("MAU-GIU-MAY",new SampleOrders.Change("CANCELLED"),owner);
+        samples.transition("MAU-GIAO-NHANH",new SampleOrders.Change("SHIPPING"),owner);
+        seed.seedSamples();
+        samples.seedExamples();
+        var rows=samples.list(true,owner);
+        assertEquals(2,rows.size());
+        assertTrue(rows.stream().anyMatch(o->"CANCELLED".equals(o.get("status"))));
+        assertTrue(rows.stream().anyMatch(o->"SHIPPING".equals(o.get("status"))));
+    }
+
+    @Test void sharedPickupIsPrivateIdempotentAndExpiresOnce() {
+        var samples=sharedSamples();
+        var lines=List.of(new Checkout.Item(first,2,10000000));
+        var request=new SampleOrders.Request(UUID.randomUUID(),"pickup","sample-1",true,lines);
+        assertEquals(401,assertThrows(Problem.class,()->samples.list(false,new MockHttpSession())).status);
+        assertThrows(Problem.class,()->samples.create(request,owner));
+        var receipt=samples.create(request,buyer);
+        var code=receipt.code();
+        assertEquals(receipt,samples.create(request,buyer));
+        assertThrows(Problem.class,()->samples.create(new SampleOrders.Request(request.token(),"fast",null,true,lines),buyer));
+        assertThrows(Problem.class,()->samples.create(new SampleOrders.Request(UUID.randomUUID(),"fast",null,true,lines),other));
+        seed.seedSamples();
+        assertEquals(0,sampleStock());
+        assertEquals(2,stock(first));
+        assertTrue(samples.list(false,other).isEmpty());
+        assertThrows(Problem.class,()->samples.list(true,other));
+        var confirm=new SampleOrders.Change("CONFIRMED");
+        assertThrows(Problem.class,()->samples.transition(code,confirm,buyer));
+        assertThrows(org.springframework.dao.EmptyResultDataAccessException.class,
+            ()->samples.transition(code,new SampleOrders.Change("CANCELLED"),other));
+        var record=samples.list(true,owner).getFirst();
+        assertEquals(code,record.get("code"));
+        assertEquals("MobiGo Hoàn Kiếm",record.get("pickupName"));
+        assertEquals(19800000L,record.get("total"));
+        assertEquals(0L,record.get("deposit"));
+        for(String role:List.of("SUPPORT","INVENTORY")){
+            accounts.assign(new Accounts.Assignment("other@fixture.test",role),owner);
+            assertThrows(Problem.class,()->samples.list(true,other));
+        }
+        accounts.assign(new Accounts.Assignment("other@fixture.test","SALES"),owner);
+        assertEquals(code,samples.list(true,other).getFirst().get("code"));
+        samples.transition(code,confirm,other);
+        assertThrows(Problem.class,()->samples.transition(code,confirm,owner));
+        assertThrows(Problem.class,()->samples.transition(code,new SampleOrders.Change("SHIPPING"),owner));
+        samples.transition(code,new SampleOrders.Change("READY_FOR_PICKUP"),owner);
+        var updated=samples.list(false,buyer).getFirst();
+        assertEquals("READY_FOR_PICKUP",updated.get("status"));
+        assertNotNull(updated.get("expiresMs"));
+        assertEquals(3,((List<?>)updated.get("events")).size());
+        db.update("UPDATE sample_orders SET expires=NOW()-INTERVAL 1 MINUTE WHERE code=?",code);
+        assertThrows(Problem.class,()->samples.transition(code,new SampleOrders.Change("DELIVERED"),other));
+        samples.expire();
+        samples.expire();
+        assertEquals(2,sampleStock());
+        assertEquals("EXPIRED",samples.list(false,buyer).getFirst().get("status"));
+        assertTrue(orders.list(true,owner).stream().noneMatch(o->code.equals(o.get("code"))));
+    }
+
+    @Test void deliveryUsesServerPricesAndNeverTouchesLiveStockOrPayments() {
+        var samples=sharedSamples();
+        var lines=List.of(new Checkout.Item(first,1,10000000));
+        var order=new SampleOrders.Request(UUID.randomUUID(),"fast",null,true,lines);
+        assertThrows(Problem.class,()->samples.create(new SampleOrders.Request(UUID.randomUUID(),"home",null,false,
+            List.of(new Checkout.Item(first,1,1))),buyer));
+        assertThrows(Problem.class,()->samples.create(new SampleOrders.Request(UUID.randomUUID(),"pickup","invalid",true,lines),buyer));
+        var cancel=samples.create(order,buyer);
+        samples.transition(cancel.code(),new SampleOrders.Change("CANCELLED"),buyer);
+        assertThrows(Problem.class,()->samples.transition(cancel.code(),new SampleOrders.Change("CANCELLED"),owner));
+        assertEquals(2,sampleStock());
+        accounts.assign(new Accounts.Assignment("other@fixture.test","SALES"),owner);
+        var code=samples.create(order,other).code();
+        var row=samples.list(false,other).getFirst();
+        assertEquals(9850000L,row.get("total"));
+        assertEquals(985000L,row.get("deposit"));
+        var confirm=new SampleOrders.Change("CONFIRMED");
+        assertThrows(Problem.class,()->samples.transition(code,confirm,other));
+        new Storefront(db,accounts,true).setSamples(new Storefront.SampleSettings(false),owner);
+        assertThrows(Problem.class,()->samples.create(new SampleOrders.Request(UUID.randomUUID(),"home",null,true,lines),buyer));
+        samples.transition(code,confirm,owner);
+        samples.transition(code,new SampleOrders.Change("SHIPPING"),owner);
+        samples.transition(code,new SampleOrders.Change("UNDELIVERED"),owner);
+        assertEquals(2,sampleStock());
+        assertEquals(2,stock(first));
+        assertEquals(0,db.queryForObject("SELECT COUNT(*) FROM payos_payments WHERE token=?",Integer.class,order.token().toString()));
+    }
+
     @Test void trainingDataCoversTheCatalogAndNeverActivatesSales() {
         var live=new Storefront(db,accounts,true);
         var liveCatalog=new Catalog(db,accounts,live);

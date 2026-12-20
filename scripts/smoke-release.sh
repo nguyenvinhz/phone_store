@@ -47,6 +47,7 @@ for attempt in {1..45}; do
       done
     done
     test "$(curl -sS -H 'Host: example.test' -o /dev/null -w '%{http_code}' http://127.0.0.1:8080/api/trade-ins)" = 401
+    test "$(curl -sS -H 'Host: example.test' -o /dev/null -w '%{http_code}' 'http://127.0.0.1:8080/api/sample-orders?sales=true')" = 401
     shop /api/store | jq -e '.live == true and .open == false and .samples == true'
     shop /api/pickup-locations | jq -e 'length == 0'
     shop /api/catalog | jq -e '

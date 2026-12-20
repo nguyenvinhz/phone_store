@@ -60,6 +60,7 @@ function SearchBox(){
 
 function Header(){
   const {user,setAuth,home,cart,likes,logout,route,samples}=useStore()
+  const seller=['ADMIN','SALES'].includes(user?.role)
   const [open,menu]=useState(false)
   const panel=useRef()
   useEffect(()=>{
@@ -76,7 +77,7 @@ function Header(){
   return <header><div className="wrap navbar">
     <button className="brand" onClick={home} aria-label="MobiGo trang chủ"><Mark/></button>
     <SearchBox/>
-    <nav aria-label="Điều hướng cửa hàng">{link('favorites',Heart,'Yêu thích',likes.length)}{link(samples&&!user?'sample-orders':'orders',Package,'Đơn hàng')}{link('cart',ShoppingCart,'Giỏ hàng',sum(cart,l=>l.qty))}
+    <nav aria-label="Điều hướng cửa hàng">{link('favorites',Heart,'Yêu thích',likes.length)}{link(seller?'sales':samples&&!user?'sample-orders':'orders',Package,seller?'Đơn bán':'Đơn hàng')}{link('cart',ShoppingCart,'Giỏ hàng',sum(cart,l=>l.qty))}
     {user?.role!=='ADMIN'&&<Advisor key={user?.id||'guest'}/>}
     <div className="account" ref={panel}>
       <button className="login" aria-label={user?.name||'Đăng nhập'} aria-expanded={user?open:undefined} onClick={()=>user?menu(!open):setAuth(true)}>
@@ -242,7 +243,7 @@ function App(){
   const timer=useRef()
   const [route,id,offerId]=url.split('/')
   const key=user?.id||'guest'
-  const samples=!!catalog?.offers.some(o=>o.sampleStock)
+  const samples=!!catalog?.offers.some(o=>o.sampleStock!=null)
   const [trialCarts,trial]=useState(()=>getLocal('trial-baskets',{}))
   const cart=samples?(trialCarts[key]||[]):realCart
   const notify=msg=>{tell(msg);clearTimeout(timer.current);timer.current=setTimeout(()=>tell(''),3200)}
@@ -282,7 +283,7 @@ function App(){
     try{
       const data=await api('catalog')
       setCatalog(data);reloadStore()
-      if(!data.offers.some(o=>o.sampleStock))preferStore(p=>p?.sample?null:p)
+      if(!data.offers.some(o=>o.sampleStock!=null))preferStore(p=>p?.sample?null:p)
       return data
     }catch(e){notify(e.message);return null}
   }
@@ -318,10 +319,9 @@ function App(){
     else setCompare([...compare,id])
   }
   function add(o,qty=1,buy=false){
-    if(o.sample&&buy){go('try/'+o.id+'/'+qty);return}
     if(!!o.sample!==samples)return notify('Hãy tải lại danh mục trước khi thêm máy.')
-    if(!samples&&user?.role==='ADMIN')return notify('Vui lòng dùng tài khoản khách hàng để mua sản phẩm.')
-    if(buy){go('buy/'+o.id+'/'+qty);return}
+    if(user?.role==='ADMIN')return notify('Vui lòng dùng tài khoản khách hàng để mua sản phẩm.')
+    if(buy){go((samples?'try/':'buy/')+o.id+'/'+qty);return}
     let current=cart.find(x=>x.id===o.id),next=(current?.qty||0)+qty
     if(next>Math.min(o.stock,10))return notify('Vượt số lượng có thể mua. Vui lòng kiểm tra giỏ hàng.')
     if(!current&&cart.length>=40)return notify('Giỏ đã có 40 phiên bản. Hãy đặt đơn hoặc xóa bớt sản phẩm.')
@@ -331,7 +331,7 @@ function App(){
   }
   if(error)return <Empty title={error} action={()=>location.reload()} label="Thử lại"/>
   if(!catalog)return <Busy/>
-  const required=!user&&['profile','checkout','buy','orders','management','sales','success','trade-desk','warranty','warranty-desk','pickup-desk','installments','installment-desk','invoices','invoice-desk'].includes(route)
+  const required=!user&&['profile','checkout','try','buy','orders','management','sales','success','trade-desk','warranty','warranty-desk','pickup-desk','installments','installment-desk','invoices','invoice-desk'].includes(route)
   const staff=user?.role==='ADMIN'
   let content
   switch(route){
@@ -346,8 +346,8 @@ function App(){
     case 'checkout':content=samples?<Empty title="Hãy mở giỏ hàng mẫu để đặt thử"/>:<Checkout key="basket"/>;break
     case 'buy':content=samples?<Empty title="Cửa hàng chưa nhận đơn thật"/>:<Checkout key={url} direct={{id:+id,qty:+offerId}}/>;break
     case 'success':content=<Success codes={id}/>;break
-    case 'orders':content=<Orders key="orders"/>;break
-    case 'sales':content=(staff||user?.role==='SALES')&&<Orders key="sales" sales/>;break
+    case 'orders':content=<Orders key={key+"-orders"}/>;break
+    case 'sales':content=(staff||user?.role==='SALES')&&<Orders key={key+"-sales"} sales/>;break
     case 'management':content=(staff||user?.role==='INVENTORY')&&<Management/>;break
     case 'trade-in':content=<TradeIn key={url} targetId={+id}/>;break
     case 'trade-desk':content=staff&&<TradeDesk/>;break

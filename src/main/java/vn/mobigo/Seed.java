@@ -17,8 +17,9 @@ class Seed implements ApplicationRunner {
     private final JdbcTemplate db;
     private final String password;
     @Value("${mobigo.live:false}") private boolean live;
-    Seed(JdbcTemplate db, @Value("${mobigo.seed-password:}") String password) {
-        this.db=db; this.password=password;
+    private final SampleOrders sampleOrders;
+    Seed(JdbcTemplate db,SampleOrders sampleOrders, @Value("${mobigo.seed-password:}") String password) {
+        this.db=db; this.password=password; this.sampleOrders=sampleOrders;
     }
     @Override @Transactional(rollbackFor=IOException.class)
     public void run(ApplicationArguments args) throws IOException {
@@ -29,7 +30,10 @@ class Seed implements ApplicationRunner {
         }
         expandDemoCatalog();
         importPriceSnapshot();
-        if(live)seedSamples();
+        if(live){
+            seedSamples();
+            sampleOrders.seedExamples();
+        }
     }
 
     void seedSamples(){
@@ -46,6 +50,7 @@ class Seed implements ApplicationRunner {
             LEFT JOIN verified_offers v ON v.offer=o.id
             WHERE o.seller=? AND v.offer IS NULL
             """,Accounts.OWNER);
+        db.update("INSERT IGNORE INTO sample_order_stock(offer,available) SELECT offer,stock FROM sample_inventory");
     }
 
     record Snapshot(String observedOn,Map<String,Integer> releaseYears,List<Device> devices) {}

@@ -350,3 +350,49 @@ CREATE TABLE IF NOT EXISTS sample_inventory(
  stock INT NOT NULL CHECK(stock>0),
  FOREIGN KEY(offer) REFERENCES offers(id) ON DELETE CASCADE
 );
+
+-- Simulated sales have their own stock movements and never enter the payment ledger.
+CREATE TABLE IF NOT EXISTS sample_order_stock(
+ offer BIGINT PRIMARY KEY,
+ available INT NOT NULL CHECK(available>=0),
+ FOREIGN KEY(offer) REFERENCES sample_inventory(offer) ON DELETE CASCADE
+);
+CREATE TABLE IF NOT EXISTS sample_orders(
+ code VARCHAR(24) PRIMARY KEY,
+ buyer BIGINT,
+ token CHAR(36) NOT NULL,
+ fingerprint CHAR(64) NOT NULL,
+ method VARCHAR(10) NOT NULL,
+ pickup_name VARCHAR(90),
+ subtotal BIGINT NOT NULL,
+ shipping BIGINT NOT NULL,
+ discount BIGINT NOT NULL,
+ deposit BIGINT NOT NULL,
+ status VARCHAR(24) NOT NULL,
+ created DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+ expires DATETIME,
+ UNIQUE(buyer,token),
+ INDEX(buyer,created),
+ CHECK(buyer IS NOT NULL OR code IN ('MAU-GIU-MAY','MAU-GIAO-NHANH')),
+ INDEX(status,expires),
+ FOREIGN KEY(buyer) REFERENCES accounts(id)
+);
+CREATE TABLE IF NOT EXISTS sample_order_lines(
+ code VARCHAR(24) NOT NULL,
+ offer BIGINT NOT NULL,
+ label VARCHAR(200) NOT NULL,
+ price BIGINT NOT NULL CHECK(price>0),
+ qty INT NOT NULL CHECK(qty BETWEEN 1 AND 10),
+ PRIMARY KEY(code,offer),
+ FOREIGN KEY(code) REFERENCES sample_orders(code),
+ FOREIGN KEY(offer) REFERENCES sample_order_stock(offer)
+);
+CREATE TABLE IF NOT EXISTS sample_order_events(
+ id BIGINT AUTO_INCREMENT PRIMARY KEY,
+ code VARCHAR(24) NOT NULL,
+ status VARCHAR(24) NOT NULL,
+ actor BIGINT,
+ created DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+ FOREIGN KEY(code) REFERENCES sample_orders(code),
+ FOREIGN KEY(actor) REFERENCES accounts(id)
+);
