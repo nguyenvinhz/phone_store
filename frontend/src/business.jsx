@@ -63,7 +63,7 @@ export function BusinessDesk({select}){
       </div>
       <button className="primary" onClick={()=>setEdit(true)}>Thông tin và mở bán</button>
     </div>
-    <p>Kiểm kho từng phiên bản và lưu giá bán. Để nhận khách tại quầy, cập nhật địa chỉ thật trong <a className="link" href="#pickup-desk">Điểm nhận hàng</a>.</p>
+    <p>Dùng mẫu Excel bên dưới để nhập giá và số máy có thể bán. Để nhận khách tại quầy, cập nhật địa chỉ thật trong <a className="link" href="#pickup-desk">Điểm nhận hàng</a>.</p>
     <Fail message={requestError}/>
     {!!requests?.length&&<details><summary>Nhu cầu theo phiên bản</summary>
       {requests.map(r=><button className="link" key={r.offer} onClick={()=>select(r.name)}>{r.name} · {size(r.storage)} · {r.color} · {r.interested} người</button>)}

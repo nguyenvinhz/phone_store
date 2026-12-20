@@ -179,3 +179,25 @@
   .rotation-toggle {display:none!important}
   .trade-banner:hover .trade-banner-art::before,.grid .card:hover {transform:none}
 }
+
+.stock-sheet{border:1px solid #c7e4dc;background:linear-gradient(110deg,#f2fcf8,#fff);border-radius:18px;padding:22px 26px;margin:20px 0}
+.sheet-icon{display:grid;place-items:center;min-width:44px;height:44px;background:#d6f4e5;color:#076349;border-radius:12px}
+.stock-sheet h3{font-size:18px;line-height:1.35}
+.stock-sheet p,.stock-sheet small,.stock-report small{line-height:1.55}
+.stock-sheet>p,.stock-sheet details{margin-top:12px;font-size:14px}
+.stock-sheet summary{color:#075943;cursor:pointer;font-weight:600}
+.sheet-actions .primary{background:#076349;color:white}
+.sheet-actions .primary:hover{background:#024d39}
+.stock-report{overflow-wrap:anywhere;min-width:0}
+.stock-report .table{max-height:36dvh;min-width:0}
+.stock-report th{position:sticky;top:0}
+.stock-report td,.stock-report th{padding:10px}
+.stock-report td:first-child{white-space:normal;min-width:130px}
+.stock-errors{background:#fff3eb;color:#942a07;padding:14px;border-radius:12px;max-height:23dvh;overflow:auto}
+.staff-member{border-top:1px solid var(--border);padding-top:15px;overflow-wrap:anywhere}
+@media(max-width:620px){
+ .stock-sheet{padding:16px}
+ .sheet-actions{width:100%;gap:8px}
+ .sheet-actions button{padding:0 10px;flex:1;font-size:13px;white-space:nowrap}
+ .stock-report td,.stock-report th{padding:8px 4px;font-size:12px}
+}

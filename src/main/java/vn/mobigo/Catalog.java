@@ -46,7 +46,7 @@ class Catalog {
     }
     @GetMapping("/inventory")
     Object inventory(HttpSession session) {
-        allow(accounts.current(session).admin());
+        allow(accounts.current(session).inventory());
         return Map.of("models",db.queryForList("""
                 SELECT id,name,brand,image,screen,cpu,camera,system_name AS os,active FROM models ORDER BY id
                 """),

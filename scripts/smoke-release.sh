@@ -31,6 +31,11 @@ shop() {
 for attempt in {1..45}; do
   if curl -fsS --max-time 3 http://127.0.0.1:8080/api/health 2>/dev/null | jq -e '.revision=="smoke" and .payos==true and .webhook==false'; then
     shop / | grep -q 'MobiGo'
+    shop /inventory-xlsx.js >/dev/null
+    for path in /api/inventory/imports /api/inventory /api/staff; do
+      test "$(curl -sS -H 'Host: example.test' -o /dev/null -w '%{http_code}' "http://127.0.0.1:8080$path")" = 401
+    done
+    node frontend/test-inventory.mjs
     shop /trade-in.webp >/dev/null
     shop /hero-phones.webp >/dev/null
     for photo in hero-galaxy-s25-ultra hero-iphone-17-pro-max hero-iphone-17; do

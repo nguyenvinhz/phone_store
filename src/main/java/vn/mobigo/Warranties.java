@@ -41,9 +41,9 @@ class Warranties {
     @Transactional(readOnly=true)
     List<Map<String,Object>> list(@RequestParam(defaultValue="false") boolean manage,HttpSession session) {
         var user=accounts.current(session);
-        if(manage)allow(user.admin());
+        if(manage)allow(user.support());
         var cases=db.queryForList("""
-            SELECT w.id,w.code,w.offer,w.serial,w.issue,w.status,w.created,w.updated,l.label,o.recipient,o.phone
+            SELECT w.id,w.buyer,w.code,w.offer,w.serial,w.issue,w.status,w.created,w.updated,l.label,o.recipient,o.phone
             FROM warranty_cases w JOIN order_lines l ON l.code=w.code AND l.offer=w.offer
             JOIN orders o ON o.code=w.code
             WHERE (? OR w.buyer=?)
@@ -57,7 +57,11 @@ class Warranties {
             """+slots+") ORDER BY id",ids);
         var history=new HashMap<Object,List<Map<String,Object>>>();
         for(var event:events)history.computeIfAbsent(event.remove("case_id"),ignored->new ArrayList<>()).add(event);
-        for(var row:cases)row.put("events",history.getOrDefault(row.get("id"),List.of()));
+        for(var row:cases){
+            long buyer=((Number)row.remove("buyer")).longValue();
+            row.put("canProcess",manage && buyer!=user.id());
+            row.put("events",history.getOrDefault(row.get("id"),List.of()));
+        }
         return cases;
     }
 
@@ -107,9 +111,9 @@ class Warranties {
         var user=accounts.current(session);
         var current=db.queryForObject("SELECT buyer,status FROM warranty_cases WHERE id=? FOR UPDATE",
             (r,i)->new Case(r.getLong(1),r.getString(2)),id);
-        allow(user.admin()||current.buyer==user.id());
+        allow(user.support()||current.buyer==user.id());
         String next=clean(change.status,2,24,"Trạng thái");
-        boolean valid=user.admin()?STAFF_STEPS.getOrDefault(current.status,Set.of()).contains(next):
+        boolean valid=user.support()&&current.buyer!=user.id()?STAFF_STEPS.getOrDefault(current.status,Set.of()).contains(next):
             "REQUESTED".equals(current.status)&&"CANCELLED".equals(next);
         if(!valid)throw new Problem(409,"Trạng thái hồ sơ đã thay đổi. Vui lòng tải lại.");
         int minimum=Set.of("DECLINED","READY").contains(next)?3:0;

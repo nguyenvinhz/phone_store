@@ -20,6 +20,9 @@ class Accounts {
     static final long OWNER=1;
     record User(long id, String name, String email, String role) {
         boolean admin() {return id==OWNER && role.equals("ADMIN");}
+        boolean inventory() {return admin()||role.equals("INVENTORY");}
+        boolean sales() {return admin()||role.equals("SALES");}
+        boolean support() {return admin()||role.equals("SUPPORT");}
     }
     record Credentials(String name,String email,String password) {}
     record Registration(String name,String email,String password,String code) {}
@@ -47,19 +50,49 @@ class Accounts {
     User current(HttpSession s) {
         Long id=(Long)s.getAttribute("user");
         if(id==null) throw new Problem(401,"Vui lòng đăng nhập để tiếp tục.");
-        var users=db.query("SELECT id,name,email,role,password_hash FROM accounts WHERE id=?",
+        var users=db.query("""
+            SELECT a.id,a.name,a.email,a.role,a.password_hash,s.job FROM accounts a
+            LEFT JOIN staff_assignments s ON s.account_id=a.id WHERE a.id=?
+            """,
             (r,i)->{
-                if(live && id==4 && "buyer@mobigo.vn".equalsIgnoreCase(r.getString(2)))
+                if(live && id==4 && "buyer@mobigo.vn".equalsIgnoreCase(r.getString(3)))
                     throw new Problem(401,"Tài khoản không hoạt động.");
                 if((id==2 || id==3) && "SELLER".equals(r.getString(4)))
                     throw new Problem(401,"Tài khoản bán hàng mẫu đã ngừng hoạt động.");
                 if(!r.getString(5).substring(0,32).equals(s.getAttribute("loginVersion")))
                     throw new Problem(401,"Phiên đăng nhập đã hết hạn.");
                 String role=id==OWNER && "ADMIN".equals(r.getString(4))?"ADMIN":"BUYER";
+                if("BUYER".equals(r.getString(4)) && r.getString(6)!=null)role=r.getString(6);
                 return new User(r.getLong(1),r.getString(2),r.getString(3),role);
             },id);
         if(users.isEmpty())throw new Problem(401,"Phiên đăng nhập đã hết hạn.");
         return users.getFirst();
+    }
+    @GetMapping("/staff")
+    List<Map<String,Object>> staff(HttpSession s) {
+        allow(current(s).admin());
+        return db.queryForList("""
+            SELECT a.name,a.email,s.job FROM staff_assignments s JOIN accounts a ON a.id=s.account_id
+            ORDER BY a.name,a.id
+            """);
+    }
+    record Assignment(String email,String job) {}
+    @PostMapping("/staff")
+    @Transactional
+    void assign(@RequestBody Assignment input,HttpSession s) {
+        allow(current(s).admin());
+        var address=email(input.email);
+        String job=clean(input.job,4,20,"Vai trò");
+        check(Set.of("BUYER","INVENTORY","SALES","SUPPORT").contains(job),"Vai trò không hợp lệ.");
+        var ids=db.queryForList("""
+            SELECT id FROM accounts WHERE email=? AND BINARY LOWER(email)=BINARY ? AND role='BUYER' AND id<>?
+            AND NOT (id=4 AND email='buyer@mobigo.vn') FOR UPDATE
+            """,Long.class,address,address,OWNER);
+        check(ids.size()==1,"Không tìm thấy tài khoản phù hợp. Nhân viên cần đăng ký bằng email cá nhân trước.");
+        if(job.equals("BUYER"))db.update("DELETE FROM staff_assignments WHERE account_id=?",ids.getFirst());
+        else db.update("""
+            INSERT INTO staff_assignments(account_id,job) VALUES(?,?) ON DUPLICATE KEY UPDATE job=?
+            """,ids.getFirst(),job,job);
     }
     @GetMapping("/me")
     Object me(HttpSession s) {

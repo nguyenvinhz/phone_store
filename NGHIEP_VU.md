@@ -116,3 +116,21 @@ Chủ cửa hàng xác minh thiết bị và điều kiện bảo hành lúc ti�
 Ứng dụng đang chạy trên một máy chủ. Trước khi bán thật, chủ cửa hàng cần xác nhận danh mục, giá, tồn kho, ảnh có quyền sử dụng, điểm nhận, điều kiện giao nhận và chính sách hoàn tiền. Chuẩn bị sao lưu, thử khôi phục và đánh giá chịu tải.
 
 Chủ cửa hàng đối soát đơn giao thu số dư, cọc thiếu, thừa hoặc đến muộn và khoản hoàn tiền thực hiện ngoài website. Công ty tài chính, ngân hàng, đơn vị vận chuyển và dịch vụ phát hành hóa đơn vẫn do cửa hàng làm việc trực tiếp.
+
+## Nhập kho bằng Excel và phân quyền
+
+Chủ cửa hàng vào **Quản lý cửa hàng → Nhân viên** để cấp, đổi hoặc thu hồi một vai trò theo email tài khoản đã đăng ký. Quyền được kiểm tra lại ở mỗi yêu cầu. Tải lại trang để cập nhật menu.
+
+| Vai trò | Công việc |
+| --- | --- |
+| Kho hàng | Xem kho và nhập giá bán, số máy có thể bán qua Excel |
+| Bán hàng | Xác nhận, giao và bàn giao máy, xử lý hủy hoặc giao không thành công |
+| Chăm sóc khách hàng | Xử lý hồ sơ bảo hành |
+| Chủ cửa hàng | Toàn quyền, bao gồm phân quyền, xử lý trả hàng và xác nhận hoàn tiền |
+
+Nhân viên không được duyệt đơn hoặc bảo hành của chính mình. Chỉ chủ cửa hàng được sửa thông tin kinh doanh, điểm nhận, mẫu máy, cấu hình hiển thị và quản lý hóa đơn, trả góp, thu cũ.
+
+1. Chọn **Tải mẫu Excel** tại trang quản lý để lấy toàn bộ phiên bản mới nhất. Mẫu của kho thử không dùng cho kho thật.
+2. Chỉ nhập số nguyên vào F (giá bán 100.000–500.000.000 đồng) và G (số máy có thể bán 0–100.000, đã trừ lượt giữ máy). Đây là số dư cuối, không phải số cộng thêm. Chưa kiểm kho lần nào thì phải điền cả hai. Ô trống giữ nguyên giá trị đã kiểm. Cột giá tham khảo không tự chuyển thành giá bán.
+3. Lưu một trang tính .xlsx, tối đa 2 MB và 2.000 dòng, không dùng công thức. Chọn **Nhập Excel** và kiểm tra trước khi xác nhận. Nếu trùng mã, sai thông tin hoặc kho thay đổi, hệ thống không ghi dòng nào. Khi phiên bản kho thay đổi, tải mẫu mới rồi đối chiếu số dư.
+4. Giá bán thay đổi sẽ đặt lại giá niêm yết bằng giá bán, tránh giảm giá ngoài ý muốn. Cập nhật riêng tồn kho vẫn giữ giá niêm yết. File không thay đổi trạng thái ẩn máy hoặc tự mở cửa hàng. Hệ thống lưu người thực hiện, thời gian và dữ liệu trước, sau của từng dòng.

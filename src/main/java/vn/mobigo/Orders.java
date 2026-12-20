@@ -29,7 +29,7 @@ class Orders {
     @Transactional(readOnly=true)
     List<Map<String,Object>> list(@RequestParam(defaultValue="false") boolean sales,HttpSession session) {
         var user=accounts.current(session);
-        if(sales) allow(user.admin());
+        if(sales) allow(user.sales());
         var rows=db.queryForList("""
             SELECT t.code,t.recipient,t.phone,t.address,t.note,t.subtotal,t.shipping,t.discount,
                 t.subtotal+t.shipping-t.discount AS total,t.status,t.created,UNIX_TIMESTAMP(t.created)*1000 AS createdMs,
@@ -73,7 +73,7 @@ class Orders {
             row.put("balance",total-depositPaid);
             boolean own=((Number)row.remove("buyerId")).longValue()==user.id();
             row.put("canRecordRefund",due && sales && user.admin() && !own);
-            row.put("canProcess",sales && !own);
+            row.put("canProcess",sales && !own && (user.admin() || !"RETURN_REQUESTED".equals(row.get("status"))));
             row.put("items",itemsByOrder.getOrDefault(row.get("code"),List.of()));
             row.put("events",historyByOrder.getOrDefault(row.get("code"),List.of()));
         }
@@ -103,9 +103,10 @@ class Orders {
             LEFT JOIN installment_requests f ON f.order_code=o.code WHERE o.code=? FOR UPDATE
             """,(rs,i)->new State(rs.getLong(1),rs.getString(2),rs.getBoolean(3),rs.getBoolean(4),rs.getBoolean(5),
                 rs.getBoolean(6),rs.getBoolean(7)),code);
-        boolean buyer=t.buyer==u.id(), staff=u.admin();
+        boolean buyer=t.buyer==u.id(), staff=u.sales();
         allow(buyer||staff);
         String next=clean(c.status,2,30,"Trạng thái");
+        if(next.equals("REFUNDED"))allow(u.admin()&&!buyer);
         boolean cancelRefund=next.equals("REFUNDED")&&t.status.equals("CANCEL_REQUESTED");
         boolean paymentRefund=next.equals("REFUNDED")&&(t.status.equals("UNDELIVERED")||cancelRefund);
         if(paymentRefund) {
@@ -129,7 +130,7 @@ class Orders {
         Set<String> steps=STEPS.getOrDefault(t.status,Set.of());
         if(t.pickup && t.status.equals("CONFIRMED"))steps=Set.of("READY_FOR_PICKUP","CANCELLED");
         if(t.pickup && t.status.equals("READY_FOR_PICKUP"))steps=Set.of("DELIVERED","UNDELIVERED","CANCELLED");
-        boolean canProcess=staff && !buyer && steps.contains(next);
+        boolean canProcess=staff && !buyer && steps.contains(next) && (u.admin()||!t.status.equals("RETURN_REQUESTED"));
         if(!canCancel&&!canReturn&&!canProcess&&!paymentRefund&&!requestCancellation)
             throw new Problem(409,"Không thể chuyển trạng thái này. Hãy tải lại đơn hàng.");
         if(t.expiredHold&&Set.of("CONFIRMED","READY_FOR_PICKUP","DELIVERED").contains(next))

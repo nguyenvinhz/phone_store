@@ -171,12 +171,13 @@ function WarrantyUpdate({record,change,close,done}){
 }
 
 export function WarrantyDesk({manage=false}){
-  const {notify}=useStore()
+  const {notify,user}=useStore()
+  const back=manage?(user.role==='ADMIN'?'management':'home'):'orders'
   const [records,reload,error]=useQuery('warranties?manage='+manage)
   const [query,setQuery]=useState(''),[editor,edit]=useState(null)
   const visible=records?.filter(record=>normalize(['BH-'+record.id,record.code,record.label,record.serial].join(' ')).includes(normalize(query)))
   return <>
-    <Heading title={manage?'Quản lý bảo hành':'Hồ sơ bảo hành'} back={manage?'management':'orders'}>
+    <Heading title={manage?'Quản lý bảo hành':'Hồ sơ bảo hành'} back={back}>
       <button className="icon" aria-label="Tải lại bảo hành" onClick={reload}><RefreshCw/></button>
     </Heading>
     <div className="stack">
@@ -185,9 +186,9 @@ export function WarrantyDesk({manage=false}){
       {!!records?.length&&<div className="row orderfilter"><input type="search" value={query}
         aria-label="Tìm hồ sơ bảo hành" placeholder="Mã đơn, mã hồ sơ, máy hoặc IMEI / sê-ri…" onChange={e=>setQuery(e.target.value)}/></div>}
       {visible?.length===0&&<Empty title={query?'Không tìm thấy hồ sơ phù hợp':'Chưa có hồ sơ bảo hành'}
-        label={manage?'Quản lý cửa hàng':'Xem đơn hàng'} action={()=>go(manage?'management':'orders')}/>}
+        label={manage?(back==='home'?'Trang chủ':'Quản lý cửa hàng'):'Xem đơn hàng'} action={()=>go(back)}/>}
       {visible?.map(record=>{
-        const changes=manage?staffSteps[record.status]||[]:record.status==='REQUESTED'?[['CANCELLED','Rút yêu cầu']]:[]
+        const changes=manage?(record.canProcess?staffSteps[record.status]||[]:[]):record.status==='REQUESTED'?[['CANCELLED','Rút yêu cầu']]:[]
         return <article className="box stack order" key={record.id}>
           <div className="row between wraprow"><h3 className="row"><ShieldCheck size={20}/>BH-{record.id}</h3>
             <span className="badge">{warrantyStates[record.status]}</span></div>
