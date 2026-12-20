@@ -25,6 +25,10 @@ function call(path,body){
 }
 assert.equal((await call('health')).revision,'smoke')
 assert.equal((await call('login',{email:'admin@mobigo.vn',password:'ci-fixture-only'})).role,'ADMIN')
+const examples=await call('sample-orders?sales=true')
+assert.deepEqual(examples.map(o=>o.code).sort(),['MAU-GIAO-NHANH','MAU-GIU-MAY'])
+assert.ok(examples.every(o=>o.items.length===1&&o.actions.length&&o.events.length))
+assert.deepEqual(await call('sample-orders'),[])
 const {offers}=await call('inventory')
 const file=await workbook(offers,'example.test').toArrayBuffer()
 const grid=strFromU8(unzipSync(new Uint8Array(file))['xl/worksheets/sheet1.xml'])

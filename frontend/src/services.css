@@ -225,3 +225,22 @@ a.sample-line:hover b{color:#274bcd}
 }
 
 .sample-line>.outline{margin-left:auto;flex-shrink:0}
+
+.shared-orders{overflow-wrap:anywhere}
+.shared-orders .orderfilter input,.shared-orders .orderfilter select{min-width:0}
+.order-list-heading{width:min(100%,930px);margin:0 auto}
+@media(max-width:480px){
+ .order-warranty span{display:none}
+ .order-warranty{padding:0;width:40px;flex-shrink:0}
+}
+.shared-orders article .badge{position:static;white-space:normal}
+.shared-orders details{line-height:1.6}
+.shared-orders summary{color:#3043ba;cursor:pointer;font-weight:600}
+.shared-orders details p{margin-top:6px;font-size:14px}
+@media(max-width:620px){
+ .shared-orders{padding:15px}
+ .shared-orders>article{padding:14px}
+ .shared-orders .orderfilter{flex-direction:column;align-items:stretch}
+ .shared-orders .orderfilter input,.shared-orders .orderfilter select{width:100%}
+ .shared-orders .choices>button{flex:1 1 auto}
+}

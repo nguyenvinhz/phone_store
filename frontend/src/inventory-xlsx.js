@@ -7,7 +7,7 @@ const widths=[17,39,16,23,16,21,17,21,16,23,34,22,19]
 const editable=i=>i===5||i===6
 
 export function workbook(offers,host){
-  const samples=offers.some(o=>o.sampleStock)
+  const samples=offers.some(o=>o.sampleStock!=null)
   const columns=samples?[...fields,...sampleFields]:fields
   const header=columns.map((value,i)=>({value,fontWeight:'bold',color:'#ffffff',backgroundColor:editable(i)?'#047857':'#162447',height:26}))
   const data=offers.slice().sort((a,b)=>a.id-b.id).map((o,index)=>

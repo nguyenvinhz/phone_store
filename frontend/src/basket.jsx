@@ -21,7 +21,7 @@ export function Cart(){
   return <><Heading title={'Giỏ hàng ('+sum(cart,l=>l.qty)+')'}/>
     {!lines.length?samples?<div className="box stack sample-records">
       <h2>Chọn máy để thử đặt hàng</h2>
-      {models.filter(m=>m.best.sample).slice(0,3).map(m=><div className="sample-line" key={m.id}>
+      {models.filter(m=>m.best.sample&&m.best.stock>0).slice(0,3).map(m=><div className="sample-line" key={m.id}>
         <Phone image={m.image}/><div><b>{m.name}</b><small>{size(m.best.storage)} · {m.best.color} · {offerLabel(m.best)}</small></div>
         <button className="outline" onClick={()=>add(m.best)}>Thêm</button>
       </div>)}

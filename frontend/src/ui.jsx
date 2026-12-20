@@ -19,7 +19,7 @@ export function catalogModels(catalog){
   const offers=byModel(catalog.offers),reviews=byModel(catalog.reviews)
   return catalog.models.flatMap(model=>{
     const variants=(offers.get(model.id)||[]).map(o=>({...o,image:model.image,name:model.name,preowned:!!model.preowned,
-      ...(o.sampleStock?{sample:true,stock:o.sampleStock,price:o.samplePrice,original:o.sampleOriginal}:{})
+      ...(o.sampleStock!=null?{sample:true,stock:o.sampleStock,price:o.samplePrice,original:o.sampleOriginal}:{})
     })).sort((a,b)=>(a.price??Infinity)-(b.price??Infinity))
     const best=variants.find(o=>o.stock>0)||variants[0]
     return best?[{...model,offers:variants,best,reviews:reviews.get(model.id)||[]}]:[]

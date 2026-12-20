@@ -35,8 +35,8 @@ class Catalog {
                 r.source_available AS sourceAvailable,
                 IF(? AND v.offer IS NULL,s.price,NULL) AS samplePrice,
                 IF(? AND v.offer IS NULL,s.original,NULL) AS sampleOriginal,
-                IF(? AND v.offer IS NULL,s.stock,NULL) AS sampleStock
-            FROM offers o LEFT JOIN sample_inventory s ON s.offer=o.id
+                IF(? AND v.offer IS NULL,b.available,NULL) AS sampleStock
+            FROM offers o LEFT JOIN sample_inventory s ON s.offer=o.id LEFT JOIN sample_order_stock b ON b.offer=s.offer
             JOIN models m ON m.id=o.model LEFT JOIN offer_references r ON r.offer=o.id
             LEFT JOIN verified_offers v ON v.offer=o.id
             WHERE o.seller=? AND o.active AND m.active ORDER BY price,o.id
@@ -60,8 +60,8 @@ class Catalog {
                 SELECT o.id,o.model,o.color,o.storage,o.price,o.original,o.stock,o.active,o.version,m.name,
                     (? AND v.offer IS NULL) AS unverified,r.reference_price AS referencePrice,e.preowned,
                     IF(? AND v.offer IS NULL,s.price,NULL) AS samplePrice,
-                    IF(? AND v.offer IS NULL,s.stock,NULL) AS sampleStock
-                FROM offers o LEFT JOIN sample_inventory s ON s.offer=o.id JOIN models m ON m.id=o.model
+                    IF(? AND v.offer IS NULL,b.available,NULL) AS sampleStock
+                FROM offers o LEFT JOIN sample_inventory s ON s.offer=o.id LEFT JOIN sample_order_stock b ON b.offer=s.offer JOIN models m ON m.id=o.model
                 LEFT JOIN verified_offers v ON v.offer=o.id LEFT JOIN offer_references r ON r.offer=o.id
                 LEFT JOIN model_editions e ON e.model=m.id WHERE o.seller=? ORDER BY o.id DESC
                 """,shop.live(),samples,samples,Accounts.OWNER));
