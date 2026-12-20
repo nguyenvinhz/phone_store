@@ -1,4 +1,5 @@
 import {useRef,useState} from 'react'
+import {SampleRecords} from './samples'
 import {ArrowRight,ArrowUpRight,ClipboardList,RefreshCw,Repeat2,ShieldCheck,Smartphone} from 'lucide-react'
 import {api,Busy,Fail,Field,formData,Heading,Modal,money,size,useQuery,useStore} from './ui'
 
@@ -22,7 +23,7 @@ export function TradeInBanner(){
 }
 
 export function TradeIn({targetId}){
-  const {user,models,setAuth,store}=useStore()
+  const {user,models,setAuth,store,samples}=useStore()
   const target=models.find(m=>m.id===targetId)
   return <>
     <section className="trade-hero">
@@ -59,7 +60,7 @@ export function TradeIn({targetId}){
       </section>
       <section id="trade-requests" tabIndex={-1} className="trade-requests" aria-label="Yêu cầu thu cũ">
         {user?.role==='ADMIN'?<div className="box stack"><h2>Yêu cầu thu cũ</h2><a className="primary" href="#trade-desk">Mở trang xử lý yêu cầu</a></div>:
-          user?<BuyerRequests target={target} models={models}/>:store?.open===false?<p className="hint">Chưa tiếp nhận yêu cầu thu cũ mới.</p>:<div className="box stack"><h2>Nhận báo giá máy cũ</h2>
+          user?<BuyerRequests target={target} models={models}/>:samples?<SampleRecords kind="trade"/>:store?.open===false?<p className="hint">Chưa tiếp nhận yêu cầu thu cũ mới.</p>:<div className="box stack"><h2>Nhận báo giá máy cũ</h2>
             {target&&<p>Máy mới bạn đang xem: <b>{target.name}</b></p>}
             <p>Đăng nhập để gửi thông tin thiết bị và xem phản hồi trong tài khoản của bạn.</p>
             <button className="primary" onClick={()=>setAuth(true)}>Đăng nhập để gửi yêu cầu</button></div>}
@@ -69,7 +70,7 @@ export function TradeIn({targetId}){
 }
 
 function BuyerRequests({target,models}){
-  const {notify,store}=useStore()
+  const {notify,store,samples}=useStore()
   const [items,reload,fetchError]=useQuery('trade-ins')
   const [pending,setPending]=useState(false),[error,setError]=useState(''),[receipt,setReceipt]=useState(null)
   const token=useRef(null)
@@ -129,7 +130,7 @@ function BuyerRequests({target,models}){
     <section className="box stack trade-history">
       <div className="row between"><h2>Yêu cầu của tôi</h2><Refresh reload={reload}/></div>
       <Fail message={fetchError}/>
-      {!items&&!fetchError?<Busy/>:items?.length===0?<p>Chưa có yêu cầu thu cũ.</p>:
+      {!items&&!fetchError?<Busy/>:items?.length===0?(samples?<SampleRecords kind="trade"/>:<p>Chưa có yêu cầu thu cũ.</p>):
         items?.map(item=><TradeRequest key={item.id} item={item} reload={reload}/>) }
     </section>
   </>
@@ -140,6 +141,7 @@ function Refresh({reload}){
 }
 
 export function TradeDesk(){
+  const {samples}=useStore()
   const [items,reload,error]=useQuery('trade-ins?manage=true')
   const [filter,setFilter]=useState('open')
   const visible=items?.filter(x=>filter==='all'||['SUBMITTED','INSPECTION_REQUESTED','FINAL_ACCEPTED'].includes(x.status))
@@ -147,7 +149,7 @@ export function TradeDesk(){
     <div className="box stack trade-desk">
       <div className="row between wraprow"><label className="field">Hiển thị yêu cầu<select value={filter} onChange={e=>setFilter(e.target.value)}>
         <option value="open">Cần xử lý</option><option value="all">Tất cả trạng thái</option></select></label><Refresh reload={reload}/></div>
-      <Fail message={error}/>{!items&&!error?<Busy/>:visible?.length===0?<p>Chưa có yêu cầu phù hợp.</p>:
+      <Fail message={error}/>{!items&&!error?<Busy/>:samples&&items?.length===0?<SampleRecords kind="trade"/>:visible?.length===0?<p>Chưa có yêu cầu phù hợp.</p>:
         visible?.map(item=><TradeRequest key={item.id} item={item} manage reload={reload}/>) }
     </div>
   </>

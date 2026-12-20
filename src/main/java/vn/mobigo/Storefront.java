@@ -28,6 +28,20 @@ class Storefront {
             "SELECT taking_orders FROM store_profile WHERE id=1"+(lock?" FOR SHARE":""),Boolean.class));
     }
 
+    boolean samples(boolean open){
+        return live&&!open&&Boolean.TRUE.equals(db.queryForObject(
+            "SELECT enabled FROM sample_settings WHERE id=1",Boolean.class));
+    }
+    record SampleSettings(boolean enabled) {}
+
+    @PostMapping("/samples")
+    @Transactional
+    void setSamples(@RequestBody SampleSettings input,HttpSession session){
+        allow(accounts.current(session).admin());
+        check(live&&!open(true),"Chỉ bật dữ liệu mẫu khi cửa hàng đang ngừng nhận đơn.");
+        db.update("UPDATE sample_settings SET enabled=? WHERE id=1",input.enabled);
+    }
+
     void requireOpen(boolean lock) {
         if(!open(lock))throw new Problem(409,"Cửa hàng chưa nhận đơn mới. Bạn chưa cần thanh toán.");
     }
@@ -46,6 +60,7 @@ class Storefront {
         var result=new java.util.HashMap<String,Object>();
         result.put("live",live);
         result.put("open",!live||info.takingOrders);
+        result.put("samples",samples(info.takingOrders));
         if(manage||!info.name.isBlank())result.put("business",info);
         if(manage)result.put("ready",db.queryForObject("""
             SELECT COUNT(*) FROM verified_offers v JOIN offers o ON o.id=v.offer
@@ -76,6 +91,7 @@ class Storefront {
                 taking_orders=?,version=version+1 WHERE id=1 AND version=?
             """,name,tax,address,phone,email,warranty,input.takingOrders,input.version)!=1)
             throw new Problem(409,"Thông tin đã thay đổi. Hãy tải lại trước khi lưu.");
+        if(live&&input.takingOrders)db.update("UPDATE sample_settings SET enabled=false WHERE id=1");
     }
 
     // Never let a cancellation from before the production cutover create physical stock.

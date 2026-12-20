@@ -18,7 +18,9 @@ export function catalogModels(catalog){
   }
   const offers=byModel(catalog.offers),reviews=byModel(catalog.reviews)
   return catalog.models.flatMap(model=>{
-    const variants=(offers.get(model.id)||[]).map(o=>({...o,image:model.image,name:model.name,preowned:!!model.preowned}))
+    const variants=(offers.get(model.id)||[]).map(o=>({...o,image:model.image,name:model.name,preowned:!!model.preowned,
+      ...(o.sampleStock?{sample:true,stock:o.sampleStock,price:o.samplePrice,original:o.sampleOriginal}:{})
+    })).sort((a,b)=>(a.price??Infinity)-(b.price??Infinity))
     const best=variants.find(o=>o.stock>0)||variants[0]
     return best?[{...model,offers:variants,best,reviews:reviews.get(model.id)||[]}]:[]
   })
@@ -100,10 +102,11 @@ export function Heading({title,back='home',children}){
 }
 export function offerLabel(o){
   if(o.price==null)return 'Đang cập nhật giá'
-  return (o.unverified?'Tham khảo ':'')+money(o.price)
+  return (o.sample?'Giá mẫu ':o.unverified?'Tham khảo ':'')+money(o.price)
 }
 export function Price({offer:o}){
   if(!o.price)return <div className="prices"><b>Đang cập nhật giá</b></div>
+  if(o.sample)return <div className="prices reference"><small className="reference-label">Giá mô phỏng</small><b>{money(o.price)}</b></div>
   if(o.unverified)return <div className="prices reference"><small className="reference-label">Giá tham khảo</small><b>{money(o.price)}</b></div>
   return <div className="prices"><b>{money(o.price)}</b>{o.original>o.price&&<del>{money(o.original)}</del>}</div>
 }

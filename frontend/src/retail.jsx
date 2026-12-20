@@ -1,4 +1,5 @@
 import {useRef,useState} from 'react'
+import {SampleRecords,sampleLocations} from './samples'
 import {Clock3,MapPin,Plus,RefreshCw,ShieldCheck,Store,Search,Pencil,Power} from 'lucide-react'
 import {api,Busy,Empty,Fail,Field,formData,go,Heading,Modal,normalize,useQuery,useStore} from './ui'
 
@@ -44,13 +45,14 @@ function searchKey(text){
 }
 
 export function PickupDesk({manage=false}){
-  const {notify,preferStore,home,user,store}=useStore()
-  const [locations,reload,error]=useQuery('pickup-locations'+(manage?'?manage=true':''))
+  const {notify,preferStore,home,user,store,samples}=useStore()
+  const [realLocations,reload,error]=useQuery('pickup-locations'+(manage?'?manage=true':''))
+  const locations=realLocations&&samples?[...(manage?realLocations:[]),...sampleLocations]:realLocations
   const [editor,edit]=useState(null),[query,search]=useState(''),[status,filter]=useState('all')
   const open=locations?.filter(p=>p.active).length||0
   const terms=query.split(/\s+/).map(searchKey).filter(Boolean)
   const visible=locations?.filter(point=>{
-    if(status!=='all'&&point.active!==(status==='open'))return false
+    if(status==='sample'?!point.sample:status!=='all'&&(point.sample||point.active!==(status==='open')))return false
     const index=searchKey(point.name+' '+point.address)
     const aliases=index.replaceAll('hochiminh','hcm')
     return terms.every(term=>index.includes(term)||aliases.includes(term))
@@ -67,7 +69,8 @@ export function PickupDesk({manage=false}){
     </Heading>
     <div className="stack">
       {manage&&store?.live&&<p className="hint">Chỉ bật nhận đơn sau khi kiểm tra địa chỉ, giờ làm việc và khả năng giao máy tại quầy. Điểm nhận chỉ xuất hiện cho khách khi cửa hàng đang nhận đơn.</p>}
-      {!manage&&<div className="pickup-guide">
+      {samples&&<p className="hint">Các quầy ghi “Mô phỏng” chỉ để thử giữ máy. Vui lòng không đến nhận hàng tại những địa chỉ này.</p>}
+      {!manage&&!samples&&<div className="pickup-guide">
         <Store size={28}/><div><h3>Giữ máy trước, thanh toán tại quầy</h3>
           <p>Chọn “Nhận tại cửa hàng” khi thanh toán. Bạn có 24 giờ để nhận máy từ khi cửa hàng báo sẵn sàng.</p>
           <small>Chỉ đến cửa hàng sau khi nhận được thông báo máy đã sẵn sàng trong Đơn hàng.</small>
@@ -78,7 +81,8 @@ export function PickupDesk({manage=false}){
         {manage&&<select aria-label="Trạng thái điểm nhận" value={status} onChange={e=>filter(e.target.value)}>
           <option value="all">Tất cả ({locations?.length||0})</option>
           <option value="open">Đang nhận đơn ({open})</option>
-          <option value="closed">Đã đóng ({(locations?.length||0)-open})</option>
+          <option value="closed">Đã đóng ({(realLocations?.length||0)-open})</option>
+          {samples&&<option value="sample">Mô phỏng ({sampleLocations.length})</option>}
         </select>}
         <button className="outline" aria-label="Tải lại điểm nhận" title="Tải lại điểm nhận" onClick={reload}><RefreshCw size={17}/></button>
       </div>
@@ -91,13 +95,13 @@ export function PickupDesk({manage=false}){
       <div className="pickup-grid">
         {visible?.map(location=><article key={location.id} className="box pickup-card" aria-label={location.name}>
           <div className="row between"><span className="pickup-icon"><Store size={22}/></span>
-            <span className={'pickup-state'+(location.active?'':' closed')}>{location.active?'Đang nhận đơn':'Đã đóng'}</span></div>
+            <span className={'pickup-state'+(location.active?'':' closed')}>{location.sample?'Mô phỏng':location.active?'Đang nhận đơn':'Đã đóng'}</span></div>
           <h3>{location.name}</h3>
           <p><MapPin size={17}/>{location.address}</p>
           <p><Clock3 size={17}/>{location.hours}</p>
           {!manage&&user?.role!=='ADMIN'&&<button type="button" className="outline" disabled={!!error}
-            onClick={()=>{preferStore(location);home();notify('Đã chọn '+location.name+'. Hãy chọn máy để đặt giữ.')}}>Chọn cửa hàng này</button>}
-          {manage&&<div className="pickup-actions">
+            onClick={()=>{preferStore(location);home();notify('Đã chọn '+location.name+(location.sample?' để đặt thử.':'. Hãy chọn máy để đặt giữ.'))}}>Chọn cửa hàng này</button>}
+          {manage&&!location.sample&&<div className="pickup-actions">
             <button className="outline" onClick={()=>edit({location})}><Pencil size={15}/>Sửa điểm nhận</button>
             <button className={location.active?'outline':'primary'} onClick={()=>edit({location,toggle:true})}>
               <Power size={15}/>{location.active?'Đóng điểm nhận':'Mở điểm nhận'}</button>
@@ -171,7 +175,7 @@ function WarrantyUpdate({record,change,close,done}){
 }
 
 export function WarrantyDesk({manage=false}){
-  const {notify,user}=useStore()
+  const {notify,user,samples}=useStore()
   const back=manage?(user.role==='ADMIN'?'management':'home'):'orders'
   const [records,reload,error]=useQuery('warranties?manage='+manage)
   const [query,setQuery]=useState(''),[editor,edit]=useState(null)
@@ -185,7 +189,7 @@ export function WarrantyDesk({manage=false}){
       {!records&&!error&&<Busy/>}
       {!!records?.length&&<div className="row orderfilter"><input type="search" value={query}
         aria-label="Tìm hồ sơ bảo hành" placeholder="Mã đơn, mã hồ sơ, máy hoặc IMEI / sê-ri…" onChange={e=>setQuery(e.target.value)}/></div>}
-      {visible?.length===0&&<Empty title={query?'Không tìm thấy hồ sơ phù hợp':'Chưa có hồ sơ bảo hành'}
+      {samples&&records?.length===0?<SampleRecords kind="warranty"/>:visible?.length===0&&<Empty title={query?'Không tìm thấy hồ sơ phù hợp':'Chưa có hồ sơ bảo hành'}
         label={manage?(back==='home'?'Trang chủ':'Quản lý cửa hàng'):'Xem đơn hàng'} action={()=>go(back)}/>}
       {visible?.map(record=>{
         const changes=manage?(record.canProcess?staffSteps[record.status]||[]:[]):record.status==='REQUESTED'?[['CANCELLED','Rút yêu cầu']]:[]

@@ -10,6 +10,7 @@ import {PickupDesk,WarrantyDesk} from './retail'
 import {InvoiceDesk,InvoiceOrder} from './invoice'
 import {InstallmentDesk,InstallmentRequest} from './installment'
 import {Seller} from './business'
+import {SampleCheckout,SampleOrders,SampleNotice} from './samples'
 import {Advisor} from './advisor'
 import './style.css'
 import './storefront.css'
@@ -58,7 +59,7 @@ function SearchBox(){
 }
 
 function Header(){
-  const {user,setAuth,home,cart,likes,logout,route}=useStore()
+  const {user,setAuth,home,cart,likes,logout,route,samples}=useStore()
   const [open,menu]=useState(false)
   const panel=useRef()
   useEffect(()=>{
@@ -75,7 +76,7 @@ function Header(){
   return <header><div className="wrap navbar">
     <button className="brand" onClick={home} aria-label="MobiGo trang chủ"><Mark/></button>
     <SearchBox/>
-    <nav aria-label="Điều hướng cửa hàng">{link('favorites',Heart,'Yêu thích',likes.length)}{link('orders',Package,'Đơn hàng')}{link('cart',ShoppingCart,'Giỏ hàng',sum(cart,l=>l.qty))}
+    <nav aria-label="Điều hướng cửa hàng">{link('favorites',Heart,'Yêu thích',likes.length)}{link(samples&&!user?'sample-orders':'orders',Package,'Đơn hàng')}{link('cart',ShoppingCart,'Giỏ hàng',sum(cart,l=>l.qty))}
     {user?.role!=='ADMIN'&&<Advisor key={user?.id||'guest'}/>}
     <div className="account" ref={panel}>
       <button className="login" aria-label={user?.name||'Đăng nhập'} aria-expanded={user?open:undefined} onClick={()=>user?menu(!open):setAuth(true)}>
@@ -225,7 +226,7 @@ function path(){
 function App(){
   const [url,setUrl]=useState(path),[user,setUser]=useState(null),[catalog,setCatalog]=useState(null)
   const [query,setQuery]=useState(''),[auth,setAuth]=useState(false),[dialog,setDialog]=useState('')
-  const [cart,setCart]=useState([]),[likes,setLikes]=useState([]),[compare,setCompare]=useState([])
+  const [realCart,setCart]=useState([]),[likes,setLikes]=useState([]),[compare,setCompare]=useState([])
   const [recent,setRecent]=useState(()=>getLocal('recent'))
   const [preferredStore,preferStore]=useState(null)
   const [store,reloadStore]=useQuery('store')
@@ -241,15 +242,27 @@ function App(){
   const timer=useRef()
   const [route,id,offerId]=url.split('/')
   const key=user?.id||'guest'
+  const samples=!!catalog?.offers.some(o=>o.sampleStock)
+  const [trialCarts,trial]=useState(()=>getLocal('trial-baskets',{}))
+  const cart=samples?(trialCarts[key]||[]):realCart
   const notify=msg=>{tell(msg);clearTimeout(timer.current);timer.current=setTimeout(()=>tell(''),3200)}
   function home(){setQuery('');resetHome(r=>r+1);go();window.scrollTo(0,0)}
   function search(q){setQuery(q);if(route!=='home')go();window.scrollTo(0,0)}
   function loadLocal(k){setCart(getLocal('cart'+k));setLikes(getLocal('likes'+k))}
-  function changeCart(c){setCart(c);saveLocal('cart'+key,c)}
+  function changeCart(c){
+    if(samples){
+      const next={...trialCarts,[key]:c}
+      trial(next);saveLocal('trial-baskets',next)
+    }else {setCart(c);saveLocal('cart'+key,c)}
+  }
   function signIn(u){
     if(!user){
       let merged=getLocal('cart'+u.id)
-      for(let l of cart){
+      if(samples&&cart.length){
+        const next={...trialCarts,[u.id]:[...(trialCarts[u.id]||[]),...cart.filter(l=>!trialCarts[u.id]?.some(x=>x.id===l.id))],guest:[]}
+        trial(next);saveLocal('trial-baskets',next)
+      }
+      for(let l of realCart){
         const found=merged.find(x=>x.id===l.id)
         if(found)found.qty=Math.min(10,found.qty+l.qty)
         else merged.push(l)
@@ -269,6 +282,7 @@ function App(){
     try{
       const data=await api('catalog')
       setCatalog(data);reloadStore()
+      if(!data.offers.some(o=>o.sampleStock))preferStore(p=>p?.sample?null:p)
       return data
     }catch(e){notify(e.message);return null}
   }
@@ -304,14 +318,16 @@ function App(){
     else setCompare([...compare,id])
   }
   function add(o,qty=1,buy=false){
-    if(user?.role==='ADMIN')return notify('Vui lòng dùng tài khoản khách hàng để mua sản phẩm.')
+    if(o.sample&&buy){go('try/'+o.id+'/'+qty);return}
+    if(!!o.sample!==samples)return notify('Hãy tải lại danh mục trước khi thêm máy.')
+    if(!samples&&user?.role==='ADMIN')return notify('Vui lòng dùng tài khoản khách hàng để mua sản phẩm.')
     if(buy){go('buy/'+o.id+'/'+qty);return}
     let current=cart.find(x=>x.id===o.id),next=(current?.qty||0)+qty
     if(next>Math.min(o.stock,10))return notify('Vượt số lượng có thể mua. Vui lòng kiểm tra giỏ hàng.')
     if(!current&&cart.length>=40)return notify('Giỏ đã có 40 phiên bản. Hãy đặt đơn hoặc xóa bớt sản phẩm.')
     const line={id:o.id,qty:next,label:o.name+(o.preowned?' · Cũ':'')+' · '+o.color+' · '+o.storage+' GB'}
     changeCart(current?cart.map(x=>x.id===o.id?line:x):[...cart,line])
-    notify('Đã thêm vào giỏ hàng')
+    notify(samples?'Đã thêm vào giỏ hàng mẫu':'Đã thêm vào giỏ hàng')
   }
   if(error)return <Empty title={error} action={()=>location.reload()} label="Thử lại"/>
   if(!catalog)return <Busy/>
@@ -325,8 +341,10 @@ function App(){
     case 'profile':content=<Profile/>;break
     case 'compare':content=<Compare/>;break
     case 'cart':content=<Cart/>;break
-    case 'checkout':content=<Checkout key="basket"/>;break
-    case 'buy':content=<Checkout key={url} direct={{id:+id,qty:+offerId}}/>;break
+    case 'try':content=samples?<SampleCheckout key={url} id={+id} qty={+offerId}/>:<Empty title="Đã kết thúc chế độ mô phỏng"/>;break
+    case 'sample-orders':content=samples?<SampleOrders initial={id} key={key+url}/>:<Empty title="Đã kết thúc chế độ mô phỏng"/>;break
+    case 'checkout':content=samples?<Empty title="Hãy mở giỏ hàng mẫu để đặt thử"/>:<Checkout key="basket"/>;break
+    case 'buy':content=samples?<Empty title="Cửa hàng chưa nhận đơn thật"/>:<Checkout key={url} direct={{id:+id,qty:+offerId}}/>;break
     case 'success':content=<Success codes={id}/>;break
     case 'orders':content=<Orders key="orders"/>;break
     case 'sales':content=(staff||user?.role==='SALES')&&<Orders key="sales" sales/>;break
@@ -337,16 +355,16 @@ function App(){
     case 'pickup-desk':content=staff&&<PickupDesk key="pickup-desk" manage/>;break
     case 'warranty':content=<WarrantyDesk key="warranty"/>;break
     case 'warranty-desk':content=(staff||user?.role==='SUPPORT')&&<WarrantyDesk key="warranty-desk" manage/>;break
-    case 'installments':content=!staff&&(id?<InstallmentRequest key={url} offerId={+id}/>:<InstallmentDesk key="installments"/>);break
+    case 'installments':content=!staff&&(id&&!samples?<InstallmentRequest key={url} offerId={+id}/>:<InstallmentDesk key="installments"/>);break
     case 'installment-desk':content=staff&&<InstallmentDesk key="installment-desk" manage/>;break
     case 'invoices':content=!staff&&(id?<InvoiceOrder key={url} code={id}/>:<InvoiceDesk key="invoices"/>);break
     case 'invoice-desk':content=staff&&<InvoiceDesk key="invoice-desk" manage/>;break
   }
-  return <Store.Provider value={{user,cart,changeCart,add,likes,toggleLike,compare,toggleCompare,models,query,search,notify,
+  return <Store.Provider value={{user,samples,cart,changeCart,add,likes,toggleLike,compare,toggleCompare,models,query,search,notify,
     logout,setAuth,signIn,home,route,refresh,setDialog,recent,preferredStore,preferStore,watching,reloadWatching,business:store?.business,store}}>
     <a className="skip" href="#store-main" onClick={e=>{e.preventDefault();document.getElementById('store-main').focus()}}>Đến nội dung chính</a>
     <Header/>
-    <main className="wrap" id="store-main" tabIndex={-1}>{required?<Busy/>:content||<Empty title="Trang không tồn tại"/>}</main>
+    <main className="wrap" id="store-main" tabIndex={-1}>{samples&&!required&&<SampleNotice/>}{required?<Busy/>:content||<Empty title="Trang không tồn tại"/>}</main>
     <footer><div className="wrap row between"><button onClick={home}><Mark/></button>
       <a className="footer-trade" href="#stores"><Shop size={18}/>Cửa hàng</a>
       <button onClick={()=>setDialog('info')}><Info/> Hỗ trợ mua hàng</button>

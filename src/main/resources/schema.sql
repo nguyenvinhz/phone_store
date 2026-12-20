@@ -334,3 +334,19 @@ CREATE TABLE IF NOT EXISTS inventory_changes(
  FOREIGN KEY(import_id) REFERENCES inventory_imports(id),
  FOREIGN KEY(offer) REFERENCES offers(id)
 );
+
+-- Training data never changes physical counts, paid orders or the publishable price list.
+CREATE TABLE IF NOT EXISTS sample_settings(
+ id INT PRIMARY KEY,
+ enabled BOOLEAN NOT NULL DEFAULT FALSE
+);
+INSERT IGNORE INTO sample_settings(id,enabled)
+ SELECT id,NOT taking_orders AND NOT EXISTS(SELECT 1 FROM verified_offers) FROM store_profile WHERE id=1;
+CREATE TABLE IF NOT EXISTS sample_inventory(
+ offer BIGINT PRIMARY KEY,
+ price BIGINT NOT NULL CHECK(price>0),
+ original BIGINT NOT NULL,
+ CHECK(original>=price),
+ stock INT NOT NULL CHECK(stock>0),
+ FOREIGN KEY(offer) REFERENCES offers(id) ON DELETE CASCADE
+);

@@ -1,4 +1,5 @@
 import {useState,useEffect} from 'react'
+import {SampleRecords} from './samples'
 import {Store,Package,Plus,RefreshCw,Pencil,Star,ShoppingCart,ShieldCheck} from 'lucide-react'
 import {useStore,money,size,go,api,Phone,Modal,Empty,Heading,Fail,Busy,Field,formData,useQuery,normalize,sum} from './ui'
 import {StockSheet,StaffButton} from './operations'
@@ -47,7 +48,7 @@ function OrderDialog({data,close,done}){
     </form></Modal>
 }
 export function Orders({sales=false}){
-  const {refresh,notify,cart,changeCart,user}=useStore()
+  const {refresh,notify,cart,changeCart,user,samples}=useStore()
   const [orders,reload,error]=useQuery('orders?sales='+sales)
   const [filter,set]=useState(''),[modal,open]=useState(null),[query,search]=useState('')
   const [paying,setPaying]=useState(false),[reordering,setReordering]=useState(false)
@@ -108,7 +109,7 @@ export function Orders({sales=false}){
         <option value="REFUND_DUE">Cần đối soát hoàn tiền</option>
         {Object.entries(names).map(([k,v])=><option value={k} key={k}>{v}</option>)}</select>
       </div>
-      {!visible.length&&<Empty title="Chưa có đơn phù hợp"/>}
+      {samples&&!orders.length?<SampleRecords/>:!visible.length&&<Empty title="Chưa có đơn phù hợp"/>}
       {visible.map(o=>{
         const pickup=!!o.pickupName
         const deposit=Number(o.deposit)||0
@@ -218,11 +219,12 @@ export function Management(){
   const enabled=new Set(models.filter(m=>+m.active).map(m=>m.id))
   function status(o){
     if(!+o.active||!enabled.has(o.model))return 'hidden'
+    if(o.sampleStock)return 'sample'
     if(o.unverified)return 'unchecked'
     if(!o.stock)return 'out'
     return o.stock<=3?'low':'available'
   }
-  const statuses={...(store?.live?{unchecked:'Chưa kiểm kho'}:{}),hidden:'Đã ẩn',out:'Hết hàng',low:'Sắp hết',available:'Đang bán'}
+  const statuses={...(store?.live?{sample:'Mô phỏng',unchecked:'Chưa kiểm kho'}:{}),hidden:'Đã ẩn',out:'Hết hàng',low:'Sắp hết',available:'Đang bán'}
   const out=offers.filter(o=>status(o)==='out').length,low=offers.filter(o=>status(o)==='low').length
   const matchingOffers=offers.filter(o=>(stockFilter==='all'||status(o)===stockFilter)&&normalize(o.name+o.color+size(o.storage)).includes(normalize(query)))
   const matchingModels=models.filter(m=>normalize(m.name+' '+m.brand).includes(normalize(query)))
@@ -235,8 +237,8 @@ export function Management(){
     <a className="outline" href="#invoice-desk">Hóa đơn điện tử</a>
     <a className="outline" href="#trade-desk">Thu cũ</a>
   </div>
-    <BusinessDesk key={inventory.offers.reduce((n,o)=>n+o.version+1,0)} select={name=>{setTab('Kho hàng');setStockFilter('all');search(name)}}/></>}
-    <StockSheet count={offers.length} done={()=>{refresh();reload()}}/>
+    <BusinessDesk reloadInventory={reload} key={inventory.offers.reduce((n,o)=>n+o.version+1,0)} select={name=>{setTab('Kho hàng');setStockFilter('all');search(name)}}/></>}
+    <StockSheet samples={offers.some(o=>o.sampleStock)} count={offers.length} done={()=>{refresh();reload()}}/>
     <div className="stack box">
       <div className="row wraprow between"><div className="choices">
         {(owner?['Kho hàng','Mẫu máy']:['Kho hàng']).map(t=><button className={'choice '+(tab===t?'selected':'')} key={t} aria-pressed={tab===t} onClick={()=>{setTab(t);search('')}}>{t}</button>)}</div>
@@ -245,6 +247,7 @@ export function Management(){
       </div>
       {tab==='Kho hàng'?<>
         <div className="choices inventory-metrics">
+          {offers.some(o=>o.sampleStock)&&<button className="choice" aria-pressed={stockFilter==='sample'} onClick={()=>setStockFilter('sample')}><b>{offers.filter(o=>o.sampleStock).length}</b> Mô phỏng</button>}
           {[[offers.length,'Tất cả phiên bản','all'],[low,'Sắp hết','low'],[out,'Hết hàng','out']].map(([count,label,key])=>
             <button key={key} className="choice" aria-pressed={stockFilter===key} onClick={()=>setStockFilter(key)}><b>{count}</b> {label}</button>)}
         </div>
@@ -254,7 +257,7 @@ export function Management(){
         {!matchingOffers.length&&<p>Không tìm thấy phiên bản phù hợp.</p>}
         <div className="table"><table><thead><tr>{['Mẫu máy','Giá bán','Tồn','Trạng thái',...(owner?['Sửa']:[])].map(x=><th key={x}>{x}</th>)}</tr></thead>
           <tbody>{matchingOffers.map(o=>
-            <tr key={o.id}><td><b>{o.name}{o.preowned?' · Máy cũ':''}</b><small>{size(o.storage)} · {o.color}</small></td><td>{o.unverified?'—':money(o.price)}</td><td>{o.unverified?'—':o.stock}</td>
+            <tr key={o.id}><td><b>{o.name}{o.preowned?' · Máy cũ':''}</b><small>{size(o.storage)} · {o.color}</small></td><td>{o.samplePrice?money(o.samplePrice):o.unverified?'—':money(o.price)}</td><td>{o.sampleStock??(o.unverified?'—':o.stock)}</td>
             <td><span className={'badge inventory-'+status(o)}>{statuses[status(o)]}</span></td>
             {owner&&<td><button className="icon" aria-label={'Sửa '+o.name} onClick={()=>open(o)}><Pencil size={17}/></button></td>}</tr>)}
           </tbody></table></div>

@@ -94,7 +94,7 @@ export function recommend(models,{budget,use,brand,os,preowned},named=[],{refere
   const candidates=models.flatMap(model=>{
     if(preowned!=null&&!!model.preowned!==preowned)return []
     if(explicit ? !named.includes(model.id) : (brand&&model.brand!==brand)||(os&&model.os!==os))return []
-    const offer=model.offers.filter(o=>(referenceOnly?o.referencePrice>0&&o.unverified:o.stock>0)&&(!budget||(o.price>=budget.min&&(budget.exclusive?o.price<budget.max:o.price<=budget.max))))
+    const offer=model.offers.filter(o=>(referenceOnly?(o.sample||o.referencePrice>0&&o.unverified):o.stock>0)&&(!budget||(o.price>=budget.min&&(budget.exclusive?o.price<budget.max:o.price<=budget.max))))
       .sort((a,b)=>a.price-b.price||b.storage-a.storage)[0]
     return offer?[{model,offer}]:[]
   })

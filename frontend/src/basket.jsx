@@ -10,7 +10,7 @@ function useLines(direct){
   return (direct?[direct]:cart).map(l=>({...l,offer:offers.find(o=>o.id===l.id)}))
 }
 export function Cart(){
-  const {changeCart,cart,home,refresh}=useStore()
+  const {changeCart,cart,home,refresh,samples,models,add}=useStore()
   const lines=useLines()
   useEffect(()=>{refresh()},[])
   const invalid=lines.some(l=>!l.offer||l.offer.stock<l.qty)||lines.length>40
@@ -19,7 +19,14 @@ export function Cart(){
     changeCart(qty?cart.map(x=>x.id===l.id?{...x,qty}:x):cart.filter(x=>x.id!==l.id))
   }
   return <><Heading title={'Giỏ hàng ('+sum(cart,l=>l.qty)+')'}/>
-    {!lines.length?<Empty title="Giỏ hàng của bạn đang trống"/>:<div className="split"><div className="stack">
+    {!lines.length?samples?<div className="box stack sample-records">
+      <h2>Chọn máy để thử đặt hàng</h2>
+      {models.filter(m=>m.best.sample).slice(0,3).map(m=><div className="sample-line" key={m.id}>
+        <Phone image={m.image}/><div><b>{m.name}</b><small>{size(m.best.storage)} · {m.best.color} · {offerLabel(m.best)}</small></div>
+        <button className="outline" onClick={()=>add(m.best)}>Thêm</button>
+      </div>)}
+      <button className="link" onClick={home}>Xem tất cả điện thoại</button>
+    </div>:<Empty title="Giỏ hàng của bạn đang trống"/>:<div className="split"><div className="stack">
       <div className="box">
         <h3 className="row"><Store size={18}/>MobiGo</h3>
         {lines.map(l=>{
@@ -40,7 +47,7 @@ export function Cart(){
       <div className="row between"><span>Tạm tính</span><strong>{invalid?'—':money(total)}</strong></div>
       <div className="hint"><TicketPercent/> Nhập MOBI200 khi thanh toán để giảm 200.000₫ cho đơn từ 10 triệu đồng.</div>
       <p>Phí vận chuyển và ưu đãi sẽ được tính khi thanh toán.</p>
-      <button className="primary" disabled={invalid} onClick={()=>go('checkout')}>Thanh toán <ArrowRight size={18}/></button>
+      <button className="primary" disabled={invalid} onClick={()=>go(samples?'try':'checkout')}>{samples?'Đặt thử':'Thanh toán'} <ArrowRight size={18}/></button>
       {invalid&&<Fail message={lines.length>40?'Mỗi đơn mua tối đa 40 phiên bản. Hãy xóa bớt sản phẩm để tiếp tục.':'Vui lòng cập nhật các sản phẩm không đủ hàng.'}/>}
     </div></div>}
   </>

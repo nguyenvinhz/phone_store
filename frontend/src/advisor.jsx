@@ -30,7 +30,7 @@ function policyReply(q,policy,question){
 }
 
 function Result({products,close}){
-  const rows=[['Tình trạng',m=>m.preowned?'Máy cũ':'Máy mới'],[products[0].offer.unverified?'Tham khảo':'Giá',(_,o)=>money(o.price)],['Dung lượng',(_,o)=>size(o.storage)],['Chip',m=>m.cpu],['Màn hình',m=>m.screen],['Camera sau',m=>m.camera]]
+  const rows=[['Tình trạng',m=>m.preowned?'Máy cũ':'Máy mới'],[products[0].offer.sample?'Giá mẫu':products[0].offer.unverified?'Tham khảo':'Giá',(_,o)=>money(o.price)],['Dung lượng',(_,o)=>size(o.storage)],['Chip',m=>m.cpu],['Màn hình',m=>m.screen],['Camera sau',m=>m.camera]]
   return <>
     {products.map(({model,offer})=><a className="advisor-product" key={offer.id} href={`#phone/${model.id}/${offer.id}`} onClick={close}>
       <Phone image={model.image}/><span><b>{model.name}</b><small>{model.preowned?'Máy cũ · ':''}{size(offer.storage)} · {money(offer.price)}</small></span><ArrowUpRight size={15}/>
@@ -89,7 +89,7 @@ export function Advisor(){
         append({text:paused?'Chưa có giá tham khảo phù hợp. Bạn thử đổi mức giá hoặc hãng nhé.':'Hiện chưa có phiên bản còn hàng theo tiêu chí này. Bạn muốn đổi ngân sách, bỏ lọc hãng hay tìm mẫu khác?'})
       }else{
         const count=products.length
-        const text=paused?'Cửa hàng chưa nhận đơn mới. Đây là các mẫu để so sánh theo giá tham khảo, chưa xác nhận còn hàng.':count===1?'Hiện có 1 máy còn hàng phù hợp.':`Mình tìm thấy ${count} máy còn hàng phù hợp.`
+        const text=products.some(p=>p.offer.sample)?'Đây là các máy phù hợp theo giá và số lượng mô phỏng. Bạn có thể đặt thử mà không cần chuyển tiền.':paused?'Cửa hàng chưa nhận đơn mới. Đây là các mẫu để so sánh theo giá tham khảo, chưa xác nhận còn hàng.':count===1?'Hiện có 1 máy còn hàng phù hợp.':`Mình tìm thấy ${count} máy còn hàng phù hợp.`
         append({text:reason?`${text} ${reason}`:text,products,comparison:comparePhones(products,query.prefs.use)})
       }
     }catch{

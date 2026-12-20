@@ -1,4 +1,5 @@
 import {useRef,useState} from 'react'
+import {SampleRecords} from './samples'
 import {CreditCard,RefreshCw} from 'lucide-react'
 import {api,Busy,DeliveryFields,Empty,Fail,Field,formData,go,Heading,Modal,money,normalize,size,useQuery,useStore} from './ui'
 
@@ -115,7 +116,7 @@ function InstallmentDialog({item,mode,close,done}){
 }
 
 export function InstallmentDesk({manage=false}){
-  const {notify}=useStore()
+  const {notify,samples}=useStore()
   const [items,reload,error]=useQuery('installments?manage='+manage)
   const [query,search]=useState(''),[editor,edit]=useState(null)
   const visible=items?.filter(item=>normalize([item.id,item.label,item.recipient,item.orderCode].join(' ')).includes(normalize(query)))
@@ -128,7 +129,7 @@ export function InstallmentDesk({manage=false}){
       {!items&&!error&&<Busy/>}
       {!!items?.length&&<div className="row orderfilter"><input type="search" value={query}
         aria-label="Tìm hồ sơ trả góp" placeholder="Mã hồ sơ, máy, người nhận hoặc mã đơn…" onChange={e=>search(e.target.value)}/></div>}
-      {visible?.length===0&&<Empty title={query?'Không tìm thấy hồ sơ phù hợp':'Chưa có hồ sơ trả góp'}
+      {samples&&items?.length===0?<SampleRecords kind="installments"/>:visible?.length===0&&<Empty title={query?'Không tìm thấy hồ sơ phù hợp':'Chưa có hồ sơ trả góp'}
         label={manage?'Quản lý cửa hàng':'Xem danh mục'} action={()=>go(manage?'management':'home')}/>}
       {visible?.map(item=>{
         const active=['REQUESTED','QUOTED','ACCEPTED'].includes(item.status)

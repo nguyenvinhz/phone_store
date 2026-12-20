@@ -134,3 +134,12 @@ Nhân viên không được duyệt đơn hoặc bảo hành của chính mình.
 2. Chỉ nhập số nguyên vào F (giá bán 100.000–500.000.000 đồng) và G (số máy có thể bán 0–100.000, đã trừ lượt giữ máy). Đây là số dư cuối, không phải số cộng thêm. Chưa kiểm kho lần nào thì phải điền cả hai. Ô trống giữ nguyên giá trị đã kiểm. Cột giá tham khảo không tự chuyển thành giá bán.
 3. Lưu một trang tính .xlsx, tối đa 2 MB và 2.000 dòng, không dùng công thức. Chọn **Nhập Excel** và kiểm tra trước khi xác nhận. Nếu trùng mã, sai thông tin hoặc kho thay đổi, hệ thống không ghi dòng nào. Khi phiên bản kho thay đổi, tải mẫu mới rồi đối chiếu số dư.
 4. Giá bán thay đổi sẽ đặt lại giá niêm yết bằng giá bán, tránh giảm giá ngoài ý muốn. Cập nhật riêng tồn kho vẫn giữ giá niêm yết. File không thay đổi trạng thái ẩn máy hoặc tự mở cửa hàng. Hệ thống lưu người thực hiện, thời gian và dữ liệu trước, sau của từng dòng.
+
+## Chế độ trải nghiệm trước khi mở bán
+
+Khi cửa hàng chưa mở và chưa có máy nào được xác nhận, trang hiển thị giá và số lượng minh họa cho mỗi phiên bản. Dữ liệu được lưu trong bảng sample_inventory, tách biệt với tồn kho và giá bán thật. Nếu có giá tham khảo thì dùng giá đó, còn lại dùng giá khởi tạo của danh mục. Số lượng và mức giảm giá trong chế độ này đều là mô phỏng.
+
+- Chủ cửa hàng vào **Quản lý cửa hàng → Tắt dữ liệu mẫu** để ẩn. Mở bán thật tự động tắt chế độ này và tạm ngừng bán sau đó không tự bật lại.
+- Mẫu Excel thêm cột L và M cho số liệu mô phỏng. Chỉ cột F và G mới dùng để nhập giá và số lượng đã kiểm tra. Máy đã xác nhận sẽ không hiển thị số liệu mẫu.
+- Nút **Đặt thử** cho phép thử 6 điểm nhận hoặc giao tận nhà. Giỏ và đơn mẫu lưu riêng trên trình duyệt theo tài khoản. Không gửi đơn lên máy chủ, trừ kho, gửi hóa đơn hoặc tạo giao dịch payOS.
+- Mục **Xem đơn mẫu** minh họa đơn hàng, bảo hành, hóa đơn, trả góp và thu cũ. Dữ liệu minh họa không cấp quyền nhân viên, tạo tài khoản thật hay giả mạo đánh giá đã mua hàng.
