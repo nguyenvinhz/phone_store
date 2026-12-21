@@ -30,7 +30,8 @@ export function workbook(offers,host,training=false){
 }
 
 export function download(offers,training=false){
-  return workbook(offers,location.host,training).toFile((training?'MobiGo-mo-phong-':'MobiGo-kho-')+new Date().toISOString().slice(0,10)+'.xlsx')
+  const day=new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Ho_Chi_Minh'}).format(new Date())
+  return workbook(offers,location.host,training).toFile((training?'MobiGo-mo-phong-':'MobiGo-kho-')+day+'.xlsx')
 }
 
 const invalid='File không đúng mẫu. Hãy tải lại file Excel từ kho MobiGo.'

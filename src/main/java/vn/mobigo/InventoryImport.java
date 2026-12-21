@@ -45,7 +45,7 @@ class InventoryImport {
         allow(accounts.current(session).inventory());
         String prefix=sample?"sample_":"";
         return db.queryForList("""
-            SELECT i.id,a.name,i.created_at AS created,COUNT(*) AS total
+            SELECT i.id,a.name,i.created_at AS created,UNIX_TIMESTAMP(i.created_at)*1000 AS createdMs,COUNT(*) AS total
             FROM %sinventory_imports i JOIN accounts a ON a.id=i.operator_id
             JOIN %sinventory_changes c ON c.import_id=i.id
             GROUP BY i.id,a.name,i.created_at ORDER BY i.id DESC LIMIT 10

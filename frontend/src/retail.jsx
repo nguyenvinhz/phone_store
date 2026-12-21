@@ -1,7 +1,7 @@
 import {useRef,useState} from 'react'
 import {SampleRecords,sampleLocations} from './samples'
 import {Clock3,MapPin,Plus,RefreshCw,ShieldCheck,Store,Search,Pencil,Power} from 'lucide-react'
-import {api,Busy,Empty,Fail,Field,formData,go,Heading,Modal,normalize,useQuery,useStore} from './ui'
+import {api,Busy,Empty,Fail,Field,formData,go,Heading,Modal,normalize,storeTime,useQuery,useStore} from './ui'
 
 function PickupEditor({location,toggle,close,done,refresh}){
   const [error,fail]=useState(''),[busy,setBusy]=useState(false)
@@ -202,7 +202,7 @@ export function WarrantyDesk({manage=false}){
           {manage&&<p>{record.recipient} · {record.phone}</p>}
           <details><summary>Lịch sử xử lý</summary>
             {record.events.map((event,index)=><p key={index}>
-              {new Date(event.created).toLocaleString('vi-VN')} · <b>{warrantyStates[event.status]}</b> {event.note}
+              {storeTime(event.createdMs??event.created)} · <b>{warrantyStates[event.status]}</b> {event.note}
             </p>)}
           </details>
           {!!changes.length&&<div className="row wraprow">

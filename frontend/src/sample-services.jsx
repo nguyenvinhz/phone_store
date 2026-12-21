@@ -1,6 +1,6 @@
 import {useState} from 'react'
 import {RefreshCw} from 'lucide-react'
-import {api,Busy,Fail,Field,formData,Modal,money,normalize,size,useQuery,useStore} from './ui'
+import {api,Busy,Fail,Field,formData,Modal,money,normalize,size,useQuery,useStore,storeTime as when} from './ui'
 
 const prefix={invoices:'HĐ',installments:'TG',warranty:'BH',trade:'TC'}
 const states={REQUESTED:'Chờ xử lý',QUOTED:'Đã báo giá',ACCEPTED:'Đã đồng ý báo giá',ORDERED:'Đã tạo đơn',
@@ -13,7 +13,6 @@ const buttons={QUOTED:'Gửi báo giá',ACCEPTED:'Đồng ý báo giá',ORDERED:
   FINAL_ACCEPTED:'Đồng ý giá chốt',CLOSED:'Hoàn tất thu cũ'}
 const start={invoices:'Yêu cầu hóa đơn mẫu',warranty:'Gửi yêu cầu bảo hành mẫu',trade:'Gửi máy cũ để báo giá',installments:'Yêu cầu trả góp mẫu'}
 const code=(kind,id)=>'MẪU-'+prefix[kind]+'-'+id
-const when=ms=>new Date(ms).toLocaleString('vi-VN',{timeZone:'Asia/Ho_Chi_Minh'})
 const action=(kind,next)=>kind==='warranty'&&next==='CLOSED'?'Xác nhận đã trả máy':buttons[next]
 const state=(kind,status)=>kind==='warranty'&&status==='CLOSED'?'Đã trả máy':states[status]
 

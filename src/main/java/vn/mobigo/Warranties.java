@@ -53,7 +53,7 @@ class Warranties {
         var ids=cases.stream().map(row->row.get("id")).toArray();
         String slots=String.join(",",java.util.Collections.nCopies(ids.length,"?"));
         var events=db.queryForList("""
-            SELECT case_id,status,note,created FROM warranty_events WHERE case_id IN (
+            SELECT case_id,status,note,created,UNIX_TIMESTAMP(created)*1000 AS createdMs FROM warranty_events WHERE case_id IN (
             """+slots+") ORDER BY id",ids);
         var history=new HashMap<Object,List<Map<String,Object>>>();
         for(var event:events)history.computeIfAbsent(event.remove("case_id"),ignored->new ArrayList<>()).add(event);
