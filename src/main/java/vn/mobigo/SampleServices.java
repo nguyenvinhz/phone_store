@@ -197,7 +197,7 @@ class SampleServices {
         } else check(amount==null,"Không thể thay đổi số tiền tại bước này.");
         if(c.kind==Kind.installments&&Set.of("QUOTED","ACCEPTED").contains(next)&&catalog(c.offer).price!=c.price)
             throw new Problem(409,"Giá máy mẫu đã thay đổi.");
-        String order=next.equals("ORDERED")?orders.fromInstallment(c.buyer,c.offer,c.price):c.orderCode;
+        String order=next.equals("ORDERED")?orders.fromInstallment(c.buyer,c.offer,c.price,user):c.orderCode;
         db.update("UPDATE sample_service_cases SET status=?,amount=COALESCE(?,amount),order_code=? WHERE id=?",
             next,amount,order,id);
         event(id,user.id(),next,amount,note);

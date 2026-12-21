@@ -213,6 +213,18 @@ class CommerceTest {
         assertEquals(order.get("code"),result.get("orderCode"));
         assertEquals(4,((List<?>)result.get("events")).size());
         assertEquals("ORDERED",result.get("status"));
+        var code=(String)order.get("code");
+        var actorSql="SELECT actor FROM sample_order_events WHERE code=? AND status='NEW'";
+        assertEquals(Accounts.OWNER,db.queryForObject(actorSql,Long.class,code));
+        assertEquals("Cửa hàng",((Map<?,?>)((List<?>)order.get("events")).getFirst()).get("actor"));
+        db.update("UPDATE sample_order_events SET actor=4 WHERE code=? AND status='NEW'",code);
+        var direct=sales.create(new SampleOrders.Request(UUID.randomUUID(),"home",null,false,
+            List.of(new Checkout.Item(first,1,10000000))),buyer);
+        sales.restoreInstallmentActors();
+        sales.restoreInstallmentActors();
+        assertEquals(Accounts.OWNER,db.queryForObject(actorSql,Long.class,code));
+        assertEquals(4L,db.queryForObject(actorSql,Long.class,direct.code()));
+        assertEquals(0,sampleStock());
     }
     @Test void simulatedTradeNeedsBothQuotesAndSeparateBuyerApprovals(){
         var desk=sampleServices(sharedSamples());

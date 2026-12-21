@@ -76,6 +76,8 @@ async function run(){
     await badge(buyer,loan,'Đã tạo đơn')
     const {orderCode}= (await get(buyer,'sample-services?kind=installments'))[0]
     assert.match(orderCode,/^MAU-[A-F0-9]{16}$/)
+    const financed=(await get(buyer,'sample-orders')).find(o=>o.code===orderCode)
+    assert.equal(financed.events[0].actor,'Cửa hàng')
     for(const status of ['CONFIRMED','SHIPPING','DELIVERED'])assert.ok((await post(admin,'sample-orders/'+orderCode,{status})).ok())
     console.log('PASS installment quote, acceptance, order creation, handover and automatic refresh')
     await go(buyer,'orders')
