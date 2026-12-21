@@ -237,6 +237,17 @@ a.sample-line:hover b{color:#274bcd}
 .shared-orders details{line-height:1.6}
 .shared-orders summary{color:#3043ba;cursor:pointer;font-weight:600}
 .shared-orders details p{margin-top:6px;font-size:14px}
+.sample-services{margin:0 auto 20px;line-height:1.5}
+.sample-services fieldset{border:0;padding:0;margin:0;min-inline-size:0;gap:14px}
+.sample-services form,.sample-services select,.sample-services input{min-width:0;max-width:100%;width:100%}
+.sample-services article{gap:12px}
+.sample-services .hint{background:white;padding:12px 16px;border-radius:12px}
+.sample-services .sample-bill{display:grid;gap:8px;border:1px dashed #aab9de;font-variant-numeric:tabular-nums}
+.sample-services .choices{gap:8px}
+.sample-services .choices button{white-space:normal;height:auto;min-height:42px}
+.sample-services .link{align-self:flex-start}
+.sample-services summary{padding:4px 0}
+.sample-services .formgrid{grid-template-columns:repeat(auto-fit,minmax(min(175px,100%),1fr))}
 @media(max-width:620px){
  .shared-orders{padding:15px}
  .shared-orders>article{padding:14px}

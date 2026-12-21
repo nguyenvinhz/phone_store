@@ -1,6 +1,7 @@
 import {useState} from 'react'
 import {FlaskConical,Store,Truck,ArrowRight,RefreshCw} from 'lucide-react'
 import {useStore,useQuery,Phone,Heading,Empty,CheckOption,money,size,sum,go,api,Busy,Fail,Modal,normalize} from './ui'
+import {SampleServiceDesk} from './sample-services'
 
 export const sampleLocations=[
   ['Bến Thành','TP. Hồ Chí Minh','08:00 – 21:30'],
@@ -83,13 +84,14 @@ export function SampleCheckout({id,qty}){
 }
 
 const sections={orders:'Đơn hàng',warranty:'Bảo hành',trade:'Thu cũ',installments:'Trả góp',invoices:'Hóa đơn'}
-export function SampleOrders({initial}){
+export function SampleOrders({initial,preferred}){
   const {user}=useStore()
   const [tab,set]=useState(Object.hasOwn(sections,initial)?initial:'orders')
   return <><Heading title="Hồ sơ mô phỏng"/>
     <div className="choices sample-tabs">{Object.entries(sections).map(([key,text])=>
       <CheckOption key={key} active={tab===key} onClick={()=>set(key)}>{text}</CheckOption>)}</div>
-    {tab==='orders'&&user?<SharedOrders sales={user.role==='ADMIN'||user.role==='SALES'}/>:<SampleRecords key={tab} kind={tab}/>}
+    {tab==='orders'&&user?<SharedOrders sales={user.role==='ADMIN'||user.role==='SALES'}/>:
+      <SampleRecords key={tab} kind={tab} preferred={initial===tab?preferred:null} manage={user?.role==='ADMIN'}/>}
   </>
 }
 
@@ -109,15 +111,17 @@ function examples(offers,kind){
   })
 }
 
-export function SampleRecords({kind='orders'}){
-  const {samples,models}=useStore()
+export function SampleRecords({kind='orders',manage=false,preferred}){
+  const {samples,models,user,setAuth}=useStore()
   if(!samples)return null
+  if(user&&kind!=='orders')return <SampleServiceDesk key={kind+'-'+manage+'-'+user.id} kind={kind} title={sections[kind]} manage={manage} preferred={preferred}/>
   const choices=models.filter(m=>m.best.sample)
   const offers=[...new Set([choices[0],choices.find(m=>m.brand==='Samsung'),choices.find(m=>m.brand==='Xiaomi')].filter(Boolean).concat(choices))].slice(0,3).map(m=>m.best)
   const rows=examples(offers,kind)
   return <section className="box stack sample-records">
     <h3>{sections[kind]} mô phỏng</h3>
     {kind==='orders'&&<a href="#orders" className="outline">Đăng nhập để xem đơn của bạn</a>}
+    {kind!=='orders'&&<button className="outline" onClick={()=>setAuth(true)}>Đăng nhập để gửi yêu cầu mẫu</button>}
     {rows.map(({offer:o,code,text,status})=><a className="sample-line" key={code} href={'#phone/'+o.model+'/'+o.id}>
       <Phone image={o.image}/><div><small>{code} · {status}</small><b>{label(o)}</b><small>{text}</small></div>
     </a>)}
@@ -177,13 +181,17 @@ export function SharedOrders({sales,realOrders,realCount}){
         <small>{sales&&o.customer+' · '}{when(o.createdMs)}</small>
         {o.items.map((item,i)=><div className="sample-line" key={i}><Phone image={item.image}/>
           <div><b>{item.label}</b><small>{item.qty} × {money(item.price)}</small></div></div>)}
-        <div className="row between wraprow"><b>{o.pickupName||(o.method==='fast'?'Giao nhanh':'Giao tiêu chuẩn')}</b><strong>{money(o.total)}</strong></div>
+        <div className="row between wraprow"><b>{o.pickupName||(o.method==='fast'?'Giao nhanh':o.method==='financed'?'Trả góp mẫu · Giao tiêu chuẩn':'Giao tiêu chuẩn')}</b><strong>{money(o.total)}</strong></div>
         {o.expiresMs&&<span>Giữ máy đến {when(o.expiresMs)}</span>}
         <details><summary>Chi phí và lịch sử đơn</summary>
           <p>Tiền máy {money(o.subtotal)} · Giảm {money(o.discount)} · Phí giao {money(o.shipping)}</p>
-          {!o.pickupName&&<p>Cọc mẫu {money(o.deposit)} · Khi nhận {money(o.total-o.deposit)}</p>}
+          {o.method==='financed'?<p>Đã đối soát mô phỏng · Khi nhận {money(0)}</p>:!o.pickupName&&<p>Cọc mẫu {money(o.deposit)} · Khi nhận {money(o.total-o.deposit)}</p>}
           {o.events.map((ev,i)=><p key={i}>{when(ev.createdMs)} · <b>{stateName(o,ev.status)}</b> · {ev.actor}</p>)}
         </details>
+        {samples&&!sales&&o.status==='DELIVERED'&&<div className="choices">
+          <a className="outline" href={'#sample-orders/invoices/'+o.code}>Hóa đơn mẫu</a>
+          <a className="outline" href={'#sample-orders/warranty/'+o.code}>Bảo hành mẫu</a>
+        </div>}
         {!!o.actions.length&&<div className="choices">{o.actions.map(s=><button key={s}
           className={s==='CANCELLED'||s==='UNDELIVERED'?'outline':'primary'} onClick={()=>{fail('');select({order:o,status:s})}}>
           {actionName(o,s)}</button>)}</div>}

@@ -320,7 +320,7 @@ export function Product({model:m,offerId}){
       <div className="row actions"><button className="outline" disabled={!o.stock} onClick={()=>add(o,qty)}><ShoppingCart size={18}/>Thêm vào giỏ</button>
         <button className="primary" disabled={!o.stock} onClick={()=>add(o,qty,true)}>{o.sample?'Đặt thử':'Mua ngay'}</button></div></>}
       {(o.sample||!o.stock||watching.some(r=>r.offer===o.id))&&<Interest offer={o}/>}
-      {o.sample&&<a className="outline" href="#sample-orders/installments"><CreditCard size={18}/>Xem ví dụ trả góp</a>}
+      {o.sample&&<a className="outline" href={'#sample-orders/installments/'+o.id}><CreditCard size={18}/>{user?'Trả góp mô phỏng':'Xem ví dụ trả góp'}</a>}
       {!!o.stock&&!o.sample&&user?.role!=='ADMIN'&&<a className="outline" href={'#installments/'+o.id}><CreditCard size={18}/>Tư vấn trả góp</a>}
       <div className="row terms"><Truck/> Miễn phí giao tiêu chuẩn <ShieldCheck/> Bảo hành theo máy</div>
       <a className="trade-product-link" href={'#trade-in/'+m.id}><Repeat2 size={19}/><span><b>Thu cũ đổi lên {m.name}</b><small>Gửi tình trạng máy cũ để nhận báo giá dự kiến</small></span><ArrowRight size={18}/></a>

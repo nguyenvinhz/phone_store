@@ -183,7 +183,8 @@ async function run(){
     for(const name of ['Bảo hành','Trả góp','Hóa đơn','Thu cũ']){
       await button(guest,name).click()
       await guest.getByRole('heading',{name:name+' mô phỏng'}).waitFor()
-      assert.equal(await guest.locator('.sample-line').count(),3)
+      await guest.locator('.sample-services').waitFor()
+      assert.equal(await guest.locator('.sample-services form').count(),1)
       await fits(guest)
     }
     console.log('PASS delivery, deposit, cancellation, concurrent last unit, safe retries, real orders untouched')

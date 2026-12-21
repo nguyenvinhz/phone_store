@@ -396,3 +396,40 @@ CREATE TABLE IF NOT EXISTS sample_order_events(
  FOREIGN KEY(code) REFERENCES sample_orders(code),
  FOREIGN KEY(actor) REFERENCES accounts(id)
 );
+
+-- Training requests only reference simulated orders and catalog variants.
+CREATE TABLE IF NOT EXISTS sample_service_cases(
+ id BIGINT AUTO_INCREMENT PRIMARY KEY,
+ buyer BIGINT NOT NULL,
+ token CHAR(36) NOT NULL,
+ fingerprint CHAR(64) NOT NULL,
+ kind VARCHAR(20) NOT NULL,
+ status VARCHAR(24) NOT NULL,
+ order_code VARCHAR(24),
+ offer BIGINT,
+ label VARCHAR(220) NOT NULL,
+ detail VARCHAR(300) NOT NULL,
+ price BIGINT NOT NULL,
+ months INT NOT NULL DEFAULT 0,
+ upfront BIGINT NOT NULL DEFAULT 0,
+ amount BIGINT,
+ created DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+ updated DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3) ON UPDATE CURRENT_TIMESTAMP(3),
+ UNIQUE(buyer,token),
+ INDEX(kind,updated),
+ INDEX(buyer,kind,order_code,offer),
+ FOREIGN KEY(buyer) REFERENCES accounts(id),
+ FOREIGN KEY(offer) REFERENCES sample_order_stock(offer),
+ FOREIGN KEY(order_code) REFERENCES sample_orders(code)
+);
+CREATE TABLE IF NOT EXISTS sample_service_events(
+ id BIGINT AUTO_INCREMENT PRIMARY KEY,
+ case_id BIGINT NOT NULL,
+ actor BIGINT NOT NULL,
+ status VARCHAR(24) NOT NULL,
+ amount BIGINT,
+ note VARCHAR(300) NOT NULL,
+ created DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+ FOREIGN KEY(case_id) REFERENCES sample_service_cases(id),
+ FOREIGN KEY(actor) REFERENCES accounts(id)
+);

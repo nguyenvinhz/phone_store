@@ -129,7 +129,8 @@ export function InstallmentDesk({manage=false}){
       {!items&&!error&&<Busy/>}
       {!!items?.length&&<div className="row orderfilter"><input type="search" value={query}
         aria-label="Tìm hồ sơ trả góp" placeholder="Mã hồ sơ, máy, người nhận hoặc mã đơn…" onChange={e=>search(e.target.value)}/></div>}
-      {samples&&items?.length===0?<SampleRecords kind="installments"/>:visible?.length===0&&<Empty title={query?'Không tìm thấy hồ sơ phù hợp':'Chưa có hồ sơ trả góp'}
+      {samples&&<SampleRecords kind="installments" manage={manage}/>}
+      {(!samples||items?.length>0)&&visible?.length===0&&<Empty title={query?'Không tìm thấy hồ sơ phù hợp':'Chưa có hồ sơ trả góp'}
         label={manage?'Quản lý cửa hàng':'Xem danh mục'} action={()=>go(manage?'management':'home')}/>}
       {visible?.map(item=>{
         const active=['REQUESTED','QUOTED','ACCEPTED'].includes(item.status)
