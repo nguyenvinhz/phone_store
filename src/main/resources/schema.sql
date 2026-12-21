@@ -396,6 +396,11 @@ CREATE TABLE IF NOT EXISTS sample_order_events(
  FOREIGN KEY(code) REFERENCES sample_orders(code),
  FOREIGN KEY(actor) REFERENCES accounts(id)
 );
+CREATE TABLE IF NOT EXISTS sample_order_notes(
+ event_id BIGINT PRIMARY KEY,
+ note VARCHAR(300) NOT NULL,
+ FOREIGN KEY(event_id) REFERENCES sample_order_events(id) ON DELETE CASCADE
+);
 
 -- Training requests only reference simulated orders and catalog variants.
 CREATE TABLE IF NOT EXISTS sample_service_cases(

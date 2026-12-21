@@ -145,12 +145,19 @@ Khi cửa hàng chưa mở và chưa có máy nào được xác nhận, trang h
 - Mẫu Excel thêm cột L và M cho số liệu mô phỏng. Chỉ cột F và G mới dùng để nhập giá và số lượng đã kiểm tra. Máy đã xác nhận sẽ không hiển thị số liệu mẫu.
 - Nút **Đặt thử** yêu cầu đăng nhập. Khách chọn một trong 6 điểm nhận mẫu hoặc giao tận nhà. Giỏ chưa gửi lưu trên thiết bị. Sau khi gửi, MySQL lưu đơn, sản phẩm, lịch sử và số lượng còn lại lần lượt trong `sample_orders`, `sample_order_lines`, `sample_order_events` và `sample_order_stock`. Đơn mô phỏng không trừ kho thật, ghi doanh thu, gửi hóa đơn hay tạo thanh toán payOS.
 - Khách theo dõi đơn của mình trong **Đơn hàng → Đơn mẫu** trên mọi thiết bị và có thể hủy khi chờ xác nhận. Với đơn nhận tại quầy, khách cũng có thể hủy khi máy đã sẵn sàng và còn trong thời hạn giữ máy. Các bản ghi cũ lưu riêng trong trình duyệt thiếu mã phiên bản và thông tin xác thực người đặt nên không tự nhập vào hệ thống.
-- Chủ cửa hàng và nhân viên bán hàng vào **Đơn bán → Đơn mẫu** để tìm kiếm, xác nhận và xử lý. Không ai được tự duyệt đơn của mình. Khi mở màn hình, danh sách được cập nhật định kỳ. Giao tận nhà đi qua bước đang giao, nhận tại quầy đi qua bước sẵn sàng nhận. Hệ thống trả số lượng về kho mẫu khi hủy, giao thất bại hoặc hết 24 giờ giữ máy tính từ lúc sẵn sàng.
+- Chủ cửa hàng và nhân viên bán hàng vào **Đơn bán → Đơn mẫu** để tìm kiếm, xác nhận và xử lý. Không ai được tự duyệt đơn của mình. Giao tận nhà đi qua bước đang giao, nhận tại quầy đi qua bước sẵn sàng nhận. Lượt giữ máy của khách có hạn 48 giờ kể từ lúc đặt, kể cả khi đã xác nhận. Khi báo sẵn sàng, thời hạn chuyển thành 24 giờ tính từ thời điểm đó. Hủy, giao thất bại hoặc hết hạn đều hoàn số lượng từng phiên bản đúng một lần.
+- Danh sách đơn cập nhật mỗi 10 giây. Khi mở danh mục, trang sản phẩm, yêu thích, so sánh hoặc giỏ hàng, trang kiểm tra lại số máy có thể mua mỗi 15 giây. Trang kiểm tra lại khi quay về thẻ và tạm dừng khi thẻ ẩn hoặc đang mở hộp thoại. Máy chủ luôn kiểm tra tồn trước khi đặt.
 - Khi kho mẫu được bật lúc khởi tạo và chưa có đơn mẫu, hệ thống chuẩn bị hai đơn **MAU-GIU-MAY** và **MAU-GIAO-NHANH** nếu đủ máy. Chỉ bộ phận bán hàng thấy các đơn này, với tên **Khách minh họa**. Hệ thống không tạo tài khoản, tự khôi phục đơn đã hủy hoặc đặt lại trạng thái khi triển khai bản mới.
 - Sau khi tắt dữ liệu mẫu, cửa hàng ngừng nhận đơn mẫu mới. Đơn đã gửi vẫn tra cứu và xử lý được ở thẻ riêng bên cạnh **Đơn thật**.
 - Khách chưa đăng nhập thấy ví dụ ở mục **Xem đơn mẫu**. Sau khi đăng nhập, các hồ sơ mẫu và lịch sử xử lý được lưu trong MySQL tại `sample_service_cases` và `sample_service_events`. Chỉ dùng thông tin giả lập. Khi tắt chế độ mẫu, hệ thống ngừng nhận và xử lý các hồ sơ này.
 
 ### Dịch vụ trong chế độ trải nghiệm
+
+Khách vào **Đơn hàng → Đơn mẫu → Yêu cầu trả hàng mẫu** trong 7 ngày kể từ lúc nhận hàng. Yêu cầu áp dụng cho toàn đơn và cần lý do. Nếu đang có hồ sơ bảo hành hoặc yêu cầu lập hóa đơn chưa xử lý, cần giải quyết hồ sơ đó trước. Sau khi yêu cầu trả hàng bị từ chối, khách có thể tiếp tục dùng dịch vụ bảo hành và hóa đơn.
+
+1. Nhân viên bán hàng hoặc chủ cửa hàng chọn **Tiếp nhận máy trả**, ghi nhận số máy và tình trạng. Chưa cộng vào kho bán.
+2. Chủ cửa hàng từ chối kèm lý do hoặc xác nhận hoàn tiền mẫu khi đã nhận máy. Không giao dịch tiền thật. Việc hoàn tiền chưa thay đổi tồn.
+3. Sau kiểm định, chủ cửa hàng chọn **Nhập lại kho mẫu** nếu toàn bộ máy đủ điều kiện bán lại. Nếu còn máy cần kiểm tra, chọn **Tách riêng máy trả** để toàn bộ lô nằm ngoài số lượng có thể bán. Đây là quyết định cuối cho cả lô. Lịch sử ghi người xử lý, thời gian và ghi chú.
 
 | Dịch vụ | Thao tác của khách | Thao tác của cửa hàng |
 |---|---|---|

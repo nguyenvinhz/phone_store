@@ -130,9 +130,16 @@ export function SampleRecords({kind='orders',manage=false,preferred}){
 }
 
 const states={NEW:'Chờ xác nhận',CONFIRMED:'Đã xác nhận',SHIPPING:'Đang giao',READY_FOR_PICKUP:'Sẵn sàng nhận',
-  DELIVERED:'Đã giao',CANCELLED:'Đã hủy',UNDELIVERED:'Giao thất bại',EXPIRED:'Hết hạn giữ máy'}
+  DELIVERED:'Đã giao',CANCELLED:'Đã hủy',UNDELIVERED:'Giao thất bại',EXPIRED:'Hết hạn giữ máy',
+  RETURN_REQUESTED:'Chờ tiếp nhận trả hàng',RETURN_RECEIVED:'Đã nhận máy trả',REJECTED:'Từ chối trả hàng',
+  REFUNDED:'Đã hoàn tiền mẫu',RESTOCKED:'Đã hoàn tiền và nhập kho mẫu',QUARANTINED:'Đã hoàn tiền · Tách riêng máy trả'}
 const actions={CONFIRMED:'Xác nhận đơn mẫu',SHIPPING:'Bắt đầu giao',READY_FOR_PICKUP:'Báo sẵn sàng nhận',
-  DELIVERED:'Xác nhận đã giao',CANCELLED:'Hủy đơn mẫu',UNDELIVERED:'Giao thất bại'}
+  DELIVERED:'Xác nhận đã giao',CANCELLED:'Hủy đơn mẫu',UNDELIVERED:'Giao thất bại',
+  RETURN_REQUESTED:'Yêu cầu trả hàng mẫu',RETURN_RECEIVED:'Tiếp nhận máy trả',REJECTED:'Từ chối trả hàng',
+  REFUNDED:'Xác nhận hoàn tiền mẫu',RESTOCKED:'Nhập lại kho mẫu',QUARANTINED:'Tách riêng máy trả'}
+const noteLabels={RETURN_REQUESTED:'Lý do trả toàn bộ đơn',RETURN_RECEIVED:'Tình trạng máy khi nhận',
+  REJECTED:'Lý do từ chối',REFUNDED:'Ghi chú hoàn tiền mẫu',RESTOCKED:'Kết quả kiểm định tất cả máy',
+  QUARANTINED:'Lý do chưa đưa máy vào kho bán'}
 const when=ms=>new Date(ms).toLocaleString('vi-VN',{timeZone:'Asia/Ho_Chi_Minh'})
 const stateName=(o,status)=>o.pickupName&&status==='DELIVERED'?'Đã nhận tại quầy':states[status]
 const actionName=(o,status)=>o.pickupName&&status==='DELIVERED'?'Bàn giao máy':actions[status]
@@ -144,11 +151,12 @@ export function SharedOrders({sales,realOrders,realCount}){
   const [query,search]=useState(''),[filter,setFilter]=useState('')
   const [confirm,select]=useState(null),[busy,setBusy]=useState(false),[problem,fail]=useState('')
   const pending=orders?.filter(o=>o.status==='NEW').length||0
-  async function submit(){
+  async function submit(e){
+    e.preventDefault()
     if(busy)return
     setBusy(true)
     try{
-      await api('sample-orders/'+confirm.order.code,{status:confirm.status})
+      await api('sample-orders/'+confirm.order.code,{status:confirm.status,note:e.currentTarget.elements.note?.value})
       notify('Đã cập nhật '+confirm.order.code)
       refresh()
     }catch(e){fail(e.message)}
@@ -182,25 +190,33 @@ export function SharedOrders({sales,realOrders,realCount}){
         {o.items.map((item,i)=><div className="sample-line" key={i}><Phone image={item.image}/>
           <div><b>{item.label}</b><small>{item.qty} × {money(item.price)}</small></div></div>)}
         <div className="row between wraprow"><b>{o.pickupName||(o.method==='fast'?'Giao nhanh':o.method==='financed'?'Trả góp mẫu · Giao tiêu chuẩn':'Giao tiêu chuẩn')}</b><strong>{money(o.total)}</strong></div>
-        {o.expiresMs&&<span>Giữ máy đến {when(o.expiresMs)}</span>}
+        {o.expiresMs&&<span>{o.status==='READY_FOR_PICKUP'?'Giữ máy đến':'Hạn chuẩn bị máy'} {when(o.expiresMs)}</span>}
+        {o.actions.includes('RETURN_REQUESTED')&&<small>Có thể trả toàn bộ đơn đến {when(o.returnUntilMs)}.</small>}
+        {o.returnBlocked&&<small>Đơn đang xử lý bảo hành hoặc hóa đơn mẫu. Hạn yêu cầu trả hàng là {when(o.returnUntilMs)}.</small>}
+        {o.events.at(-1)?.note&&<p><b>{o.events.at(-1).actor}</b> · {o.events.at(-1).note}</p>}
+        {sales&&o.status==='REFUNDED'&&<small>Đang chờ kiểm định. Chỉ nhập kho nếu tất cả máy đủ điều kiện bán lại.</small>}
         <details><summary>Chi phí và lịch sử đơn</summary>
           <p>Tiền máy {money(o.subtotal)} · Giảm {money(o.discount)} · Phí giao {money(o.shipping)}</p>
           {o.method==='financed'?<p>Đã đối soát mô phỏng · Khi nhận {money(0)}</p>:!o.pickupName&&<p>Cọc mẫu {money(o.deposit)} · Khi nhận {money(o.total-o.deposit)}</p>}
-          {o.events.map((ev,i)=><p key={i}>{when(ev.createdMs)} · <b>{stateName(o,ev.status)}</b> · {ev.actor}</p>)}
+          {o.events.map((ev,i)=><p key={i}>{when(ev.createdMs)} · <b>{stateName(o,ev.status)}</b> · {ev.actor}{ev.note&&' · '+ev.note}</p>)}
         </details>
-        {samples&&!sales&&o.status==='DELIVERED'&&<div className="choices">
+        {samples&&!sales&&['DELIVERED','REJECTED'].includes(o.status)&&<div className="choices">
           <a className="outline" href={'#sample-orders/invoices/'+o.code}>Hóa đơn mẫu</a>
           <a className="outline" href={'#sample-orders/warranty/'+o.code}>Bảo hành mẫu</a>
         </div>}
         {!!o.actions.length&&<div className="choices">{o.actions.map(s=><button key={s}
-          className={s==='CANCELLED'||s==='UNDELIVERED'?'outline':'primary'} onClick={()=>{fail('');select({order:o,status:s})}}>
+          className={['CANCELLED','UNDELIVERED','REJECTED','RETURN_REQUESTED','QUARANTINED'].includes(s)?'outline':'primary'} onClick={()=>{fail('');select({order:o,status:s})}}>
           {actionName(o,s)}</button>)}</div>}
       </article>)}
       {confirm&&<Modal title={actionName(confirm.order,confirm.status)} close={()=>{if(!busy)select(null)}}>
-        <div className="stack"><b>{confirm.order.code}</b>
+        <form className="stack" onSubmit={submit}><b>{confirm.order.code} · {money(confirm.order.total)}</b>
           <p>Chuyển đơn mẫu sang “{stateName(confirm.order,confirm.status)}”?</p>
-          <button className="primary" disabled={busy} onClick={submit}>Xác nhận</button>
-        </div>
+          {confirm.status==='REFUNDED'&&<small>Chỉ mô phỏng hoàn tiền. Số máy có thể bán vẫn giữ nguyên.</small>}
+          {confirm.status==='RESTOCKED'&&<small>Xác nhận tất cả {sum(confirm.order.items,l=>l.qty)} máy đã được kiểm định và đủ điều kiện bán lại.</small>}
+          {noteLabels[confirm.status]&&<label>{noteLabels[confirm.status]}
+            <input name="note" required minLength={3} maxLength={300} placeholder="Chỉ dùng thông tin giả lập"/></label>}
+          <button className="primary" type="submit" disabled={busy}>Xác nhận</button>
+        </form>
       </Modal>}
     </section>}
   </>

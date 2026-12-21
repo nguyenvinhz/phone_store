@@ -297,8 +297,9 @@ export function Compare(){
 }
 export function Product({model:m,offerId}){
   const {add,models,user,watching}=useStore()
-  const [id,set]=useState(offerId),[qty,setQty]=useState(1)
+  const [id,set]=useState(offerId||m.best.id),[qty,setQty]=useState(1)
   const o=m.offers.find(x=>x.id===id)||m.best
+  useEffect(()=>setQty(n=>Math.max(1,Math.min(n,o.stock))),[o.stock])
   const similar=models.filter(x=>x.id!==m.id&&x.best.stock).sort((a,b)=>Number(b.brand===m.brand)-Number(a.brand===m.brand)||Math.abs(a.best.price-o.price)-Math.abs(b.best.price-o.price)).slice(0,4)
   function select(key,value){
     let choices=m.offers.filter(x=>x[key]===value)
@@ -320,7 +321,8 @@ export function Product({model:m,offerId}){
       <div className="row actions"><button className="outline" disabled={!o.stock} onClick={()=>add(o,qty)}><ShoppingCart size={18}/>Thêm vào giỏ</button>
         <button className="primary" disabled={!o.stock} onClick={()=>add(o,qty,true)}>{o.sample?'Đặt thử':'Mua ngay'}</button></div></>}
       {(o.sample||!o.stock||watching.some(r=>r.offer===o.id))&&<Interest offer={o}/>}
-      {o.sample&&<a className="outline" href={'#sample-orders/installments/'+o.id}><CreditCard size={18}/>{user?'Trả góp mô phỏng':'Xem ví dụ trả góp'}</a>}
+      {o.sample&&!o.stock&&<p>Phiên bản này đã hết máy mẫu.</p>}
+      {o.sample&&!!o.stock&&<a className="outline" href={'#sample-orders/installments/'+o.id}><CreditCard size={18}/>{user?'Trả góp mô phỏng':'Xem ví dụ trả góp'}</a>}
       {!!o.stock&&!o.sample&&user?.role!=='ADMIN'&&<a className="outline" href={'#installments/'+o.id}><CreditCard size={18}/>Tư vấn trả góp</a>}
       <div className="row terms"><Truck/> Miễn phí giao tiêu chuẩn <ShieldCheck/> Bảo hành theo máy</div>
       <a className="trade-product-link" href={'#trade-in/'+m.id}><Repeat2 size={19}/><span><b>Thu cũ đổi lên {m.name}</b><small>Gửi tình trạng máy cũ để nhận báo giá dự kiến</small></span><ArrowRight size={18}/></a>

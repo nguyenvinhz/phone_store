@@ -330,6 +330,35 @@ function App(){
       window.removeEventListener('focus',syncAccount)
     }
   },[user])
+  // A different shopper or a return can change stock while this page stays open.
+  useEffect(()=>{
+    if(!catalog||!['home','phone','favorites','compare','cart'].includes(route))return
+    let active=true,checking=false
+    async function syncStock(){
+      if(document.hidden||checking||document.querySelector('dialog[open]'))return
+      checking=true
+      try{
+        const stock=await api('catalog/stock')
+        if(!active)return
+        const offers=catalog.offers
+        if(Object.keys(stock).length!==offers.length||offers.some(o=>stock[o.id]!== (o.sampleStock??o.stock))){
+          const latest=await api('catalog')
+          if(active){setCatalog(latest);reloadStore()}
+        }
+      }catch{
+        // Keep the visible selection on connection loss. Checkout rechecks every item.
+      }finally{checking=false}
+    }
+    const timer=setInterval(syncStock,15000)
+    document.addEventListener('visibilitychange',syncStock)
+    window.addEventListener('focus',syncStock)
+    return ()=>{
+      active=false
+      clearInterval(timer)
+      document.removeEventListener('visibilitychange',syncStock)
+      window.removeEventListener('focus',syncStock)
+    }
+  },[catalog,route])
   const models=useMemo(()=>catalog?catalogModels(catalog):[],[catalog])
   const model=models.find(m=>m.id===+id)
   useEffect(()=>{

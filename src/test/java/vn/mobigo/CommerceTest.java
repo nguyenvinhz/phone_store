@@ -309,6 +309,89 @@ class CommerceTest {
         assertTrue(rows.stream().anyMatch(o->"SHIPPING".equals(o.get("status"))));
     }
 
+    @Test void pendingPickupKeepsOriginalDeadlineAndExpiresBeforeHandover() {
+        var s=sharedSamples();
+        var lines=List.of(new Checkout.Item(first,1,10000000));
+        for(int i=0;i<2;i++) {
+            var code=s.create(new SampleOrders.Request(UUID.randomUUID(),"pickup","sample-0",false,lines),buyer).code();
+            assertEquals(48,db.queryForObject("SELECT TIMESTAMPDIFF(HOUR,DATE_FORMAT(created,'%Y-%m-%d %H:%i:%s'),expires) FROM sample_orders WHERE code=?",Integer.class,code));
+            if(i==1){
+                db.update("UPDATE sample_orders SET created=NOW()-INTERVAL 1 HOUR,expires=NULL WHERE code=?",code);
+                s.restoreHoldDeadlines();
+                s.transition(code,new SampleOrders.Change("CONFIRMED"),owner);
+                assertEquals(48,db.queryForObject("SELECT TIMESTAMPDIFF(HOUR,created,expires) FROM sample_orders WHERE code=?",Integer.class,code));
+            }
+            db.update("UPDATE sample_orders SET expires=NOW()-INTERVAL 1 MINUTE WHERE code=?",code);
+            s.restoreHoldDeadlines();
+            assertThrows(Problem.class,()->s.transition(code,new SampleOrders.Change("READY_FOR_PICKUP"),owner));
+        }
+        assertEquals(0,sampleStock());
+        s.expire();s.expire();
+        assertEquals(2,sampleStock());
+        assertTrue(s.list(false,buyer).stream().allMatch(r->"EXPIRED".equals(r.get("status"))));
+    }
+    private String deliveredSample(SampleOrders s) {
+        String code=s.create(new SampleOrders.Request(UUID.randomUUID(),"home",null,false,
+            List.of(new Checkout.Item(first,1,10000000))),buyer).code();
+        for(String status:List.of("CONFIRMED","SHIPPING","DELIVERED"))s.transition(code,new SampleOrders.Change(status),owner);
+        return code;
+    }
+    @Test void sampleReturnRequiresInspectionAndOwnerDecisionBeforeRestockingOnce() {
+        var s=sharedSamples();
+        accounts.assign(new Accounts.Assignment("other@fixture.test","SALES"),owner);
+        var code=deliveredSample(s);
+        var request=new SampleOrders.Change("RETURN_REQUESTED","Loa rè");
+        var intake=new SampleOrders.Change("RETURN_RECEIVED","Đã nhận đủ máy");
+        var refund=new SampleOrders.Change("REFUNDED","Hoàn mẫu");
+        var restock=new SampleOrders.Change("RESTOCKED","Kiểm định đạt");
+        assertEquals(List.of("RETURN_REQUESTED"),s.list(false,buyer).getFirst().get("actions"));
+        assertThrows(Problem.class,()->s.transition(code,request,other));
+        assertThrows(Problem.class,()->s.transition(code,new SampleOrders.Change("RETURN_REQUESTED"),buyer));
+        s.transition(code,request,buyer);
+        assertThrows(Problem.class,()->s.transition(code,refund,owner));
+        assertThrows(Problem.class,()->s.transition(code,intake,buyer));
+        s.transition(code,intake,other);
+        assertEquals(403,assertThrows(Problem.class,()->s.transition(code,refund,other)).status);
+        assertThrows(Problem.class,()->s.transition(code,restock,owner));
+        s.transition(code,refund,owner);
+        assertEquals(1,sampleStock());
+        assertThrows(Problem.class,()->s.transition(code,restock,other));
+        s.transition(code,restock,owner);
+        assertThrows(Problem.class,()->s.transition(code,restock,owner));
+        assertEquals(2,sampleStock());
+        var events=(List<?>)s.list(false,buyer).getFirst().get("events");
+        assertEquals("Kiểm định đạt",((Map<?,?>)events.getLast()).get("note"));
+        assertEquals(8,events.size());
+        var damaged=deliveredSample(s);
+        s.transition(damaged,request,buyer);
+        s.transition(damaged,intake,other);
+        s.transition(damaged,refund,owner);
+        s.transition(damaged,new SampleOrders.Change("QUARANTINED","Tách riêng máy lỗi"),owner);
+        assertThrows(Problem.class,()->s.transition(damaged,restock,owner));
+        assertEquals(1,sampleStock());
+        assertEquals(2,stock(first));
+    }
+    @Test void sampleReturnsRespectDeliveryDateAndWarrantyEvenOnStaleRequests(){
+        var s=sharedSamples();
+        var desk=sampleServices(s);
+        var code=deliveredSample(s);
+        var request=new SampleOrders.Change("RETURN_REQUESTED","Giao nhầm màu");
+        var repair=new SampleServices.Request(UUID.randomUUID(),SampleServices.Kind.warranty,code,first,null,0,0,"Kiểm tra loa");
+        long id=desk.submit(repair,buyer).get("id");
+        assertTrue((Boolean)s.list(false,buyer).getFirst().get("returnBlocked"));
+        assertThrows(Problem.class,()->s.transition(code,request,buyer));
+        desk.change(id,step("WITHDRAWN"),buyer);
+        s.transition(code,request,buyer);
+        var secondRepair=new SampleServices.Request(UUID.randomUUID(),SampleServices.Kind.warranty,code,first,null,0,0,"Kiểm tra pin");
+        assertThrows(Problem.class,()->desk.submit(secondRepair,buyer));
+        s.transition(code,new SampleOrders.Change("REJECTED","Đúng màu đã đặt"),owner);
+        desk.submit(secondRepair,buyer);
+        var old=deliveredSample(s);
+        db.update("UPDATE sample_order_events SET created=NOW()-INTERVAL 8 DAY WHERE code=? AND status='DELIVERED'",old);
+        assertThrows(Problem.class,()->s.transition(old,request,buyer));
+        assertTrue(s.list(false,buyer).stream().allMatch(r->List.of().equals(r.get("actions"))));
+        assertEquals(0,sampleStock());
+    }
     @Test void sharedPickupIsPrivateIdempotentAndExpiresOnce() {
         var samples=sharedSamples();
         var lines=List.of(new Checkout.Item(first,2,10000000));
@@ -416,6 +499,10 @@ class CommerceTest {
         seed.seedSamples();
         seed.seedSamples();
         var rows=liveCatalog.catalog().get("offers");
+        var visible=liveCatalog.availability();
+        assertEquals(rows.size(),visible.size());
+        for(var row:rows)assertEquals(((Number)Objects.requireNonNullElse(row.get("sampleStock"),row.get("stock"))).intValue(),
+            visible.get(((Number)row.get("id")).longValue()));
         assertTrue(rows.size()>=476);
         assertTrue(rows.stream().allMatch(o->((Number)o.get("stock")).intValue()==0));
         assertTrue(rows.stream().filter(o->((Number)o.get("unverified")).intValue()==1)
@@ -423,6 +510,7 @@ class CommerceTest {
         assertEquals(2,stock(first));
         assertThrows(Problem.class,()->live.requireOpen(false));
         live.setSamples(new Storefront.SampleSettings(false),owner);
+        assertTrue(liveCatalog.availability().values().stream().allMatch(n->n==0));
         assertTrue(liveCatalog.catalog().get("offers").stream().allMatch(o->o.get("samplePrice")==null));
         live.setSamples(new Storefront.SampleSettings(true),owner);
         liveCatalog.save(new Catalog.Offer(first,1,"Xanh",256,8500000,8500000,7,true,0,true),owner);
@@ -431,10 +519,12 @@ class CommerceTest {
         var confirmed=liveCatalog.catalog().get("offers").stream()
             .filter(o->((Number)o.get("id")).longValue()==first).findFirst().orElseThrow();
         assertNull(confirmed.get("sampleStock"));
+        assertEquals(0,liveCatalog.availability().get(first));
         assertEquals(8500000L,((Number)confirmed.get("price")).longValue());
         live.update(new Storefront.Business("MobiGo","","12 đường vào trung tâm",
             "0900000000","shop@example.org","Tiếp nhận bảo hành trực tiếp tại cửa hàng.",true,0),owner);
         assertThrows(Problem.class,()->live.setSamples(new Storefront.SampleSettings(true),owner));
+        assertEquals(7,liveCatalog.availability().get(first));
         assertTrue(liveCatalog.catalog().get("offers").stream().allMatch(o->o.get("sampleStock")==null));
         db.update("UPDATE store_profile SET taking_orders=false WHERE id=1");
         assertFalse(live.samples(false));

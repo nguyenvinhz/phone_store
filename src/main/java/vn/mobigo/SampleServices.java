@@ -114,7 +114,7 @@ class SampleServices {
         var rows=db.query("""
             SELECT t.subtotal+t.shipping-t.discount,l.label,l.price,l.qty
             FROM sample_orders t JOIN sample_order_lines l ON l.code=t.code
-            WHERE t.buyer=? AND t.code=? AND t.status='DELIVERED' AND (? IS NULL OR l.offer=?)
+            WHERE t.buyer=? AND t.code=? AND t.status IN ('DELIVERED','REJECTED') AND (? IS NULL OR l.offer=?)
             ORDER BY l.offer FOR SHARE
             """,(rs,i)->r.kind==Kind.invoices?
             new Item("Đơn "+r.orderCode,rs.getLong(1),1):new Item(rs.getString(2),rs.getLong(3),rs.getInt(4)),
