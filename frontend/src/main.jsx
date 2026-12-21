@@ -298,6 +298,38 @@ function App(){
     }).catch(()=>fail('Không thể tải dữ liệu từ máy chủ.'))
     return ()=>{window.removeEventListener('hashchange',handle);window.removeEventListener('session-ended',expired)}
   },[])
+  // A manager can change staff assignments while the employee's tab stays open.
+  // Check even during a dialog so a revoked workspace and its controls unmount.
+  useEffect(()=>{
+    if(!user)return
+    let active=true,checking=false
+    async function syncAccount(){
+      if(document.hidden||checking)return
+      checking=true
+      try{
+        const next=await api('me')
+        if(!active)return
+        if(!next.id){window.dispatchEvent(new Event('session-ended'));return}
+        // Another tab signed in to a different account. Discard all page state.
+        if(next.id!==user.id){location.reload();return}
+        if(next.role===user.role)return
+        setUser(next)
+        if(['sales','management','warranty-desk'].includes(path().split('/')[0]))go('orders')
+        notify('Quyền tài khoản đã thay đổi. Menu đã được cập nhật.')
+      }catch{
+        // Keep the current screen on a network failure and retry on the next tick.
+      }finally{checking=false}
+    }
+    const timer=setInterval(syncAccount,10000)
+    document.addEventListener('visibilitychange',syncAccount)
+    window.addEventListener('focus',syncAccount)
+    return ()=>{
+      active=false
+      clearInterval(timer)
+      document.removeEventListener('visibilitychange',syncAccount)
+      window.removeEventListener('focus',syncAccount)
+    }
+  },[user])
   const models=useMemo(()=>catalog?catalogModels(catalog):[],[catalog])
   const model=models.find(m=>m.id===+id)
   useEffect(()=>{

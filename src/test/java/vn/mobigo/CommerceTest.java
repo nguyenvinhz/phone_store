@@ -243,6 +243,28 @@ class CommerceTest {
         assertTrue(orders.list(true,owner).stream().noneMatch(o->code.equals(o.get("code"))));
     }
 
+    @Test void buyerCanReleaseReadySamplePickupAndStockReturnsOnce() {
+        var samples=sharedSamples();
+        var request=new SampleOrders.Request(UUID.randomUUID(),"pickup","sample-1",true,
+            List.of(new Checkout.Item(first,1,10000000)));
+        var code=samples.create(request,buyer).code();
+        var cancel=new SampleOrders.Change("CANCELLED");
+        samples.transition(code,new SampleOrders.Change("CONFIRMED"),owner);
+        assertThrows(Problem.class,()->samples.transition(code,cancel,buyer));
+        samples.transition(code,new SampleOrders.Change("READY_FOR_PICKUP"),owner);
+        assertEquals(List.of("CANCELLED"),samples.list(false,buyer).getFirst().get("actions"));
+        assertEquals(1,sampleStock());
+        samples.transition(code,cancel,buyer);
+        var result=samples.list(true,owner).getFirst();
+        assertEquals("CANCELLED",result.get("status"));
+        assertNull(result.get("expiresMs"));
+        assertThrows(Problem.class,()->samples.transition(code,cancel,buyer));
+        assertThrows(Problem.class,()->samples.transition(code,new SampleOrders.Change("DELIVERED"),owner));
+        samples.expire();
+        assertEquals(2,sampleStock());
+        assertEquals(2,stock(first));
+    }
+
     @Test void deliveryUsesServerPricesAndNeverTouchesLiveStockOrPayments() {
         var samples=sharedSamples();
         var lines=List.of(new Checkout.Item(first,1,10000000));

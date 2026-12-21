@@ -149,7 +149,10 @@ class SampleOrders {
     }
 
     private static List<String> actions(String status,boolean pickup,boolean own) {
-        if(own)return "NEW".equals(status)?List.of("CANCELLED"):List.of();
+        if(own){
+            boolean canCancel="NEW".equals(status)||pickup&&"READY_FOR_PICKUP".equals(status);
+            return canCancel?List.of("CANCELLED"):List.of();
+        }
         return switch(status){
             case "NEW" -> List.of("CONFIRMED","CANCELLED");
             case "CONFIRMED" -> List.of(pickup?"READY_FOR_PICKUP":"SHIPPING","CANCELLED");
