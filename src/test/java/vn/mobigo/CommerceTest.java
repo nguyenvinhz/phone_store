@@ -196,7 +196,10 @@ class CommerceTest {
         assertNotNull(result.importId());
         assertEquals(8,sampleStock());
         assertEquals(2,db.queryForObject("SELECT COUNT(*) FROM sample_inventory_changes WHERE import_id=?",Integer.class,result.importId()));
-        assertEquals(result.importId(),excel.sampleHistory(owner).getFirst().get("id"));
+        var history=excel.sampleHistory(owner).getFirst();
+        assertEquals(result.importId(),history.get("id"));
+        assertEquals(db.queryForObject("SELECT UNIX_TIMESTAMP(created_at)*1000 FROM sample_inventory_imports WHERE id=?",Long.class,result.importId()),
+            ((Number)history.get("createdMs")).longValue());
         assertEquals(8900000L,db.queryForObject("SELECT price FROM sample_inventory WHERE offer=?",Long.class,second));
         var catalog=new Catalog(db,accounts,live);
         assertEquals(0,catalog.availability().get(second));
@@ -234,7 +237,10 @@ class CommerceTest {
         live.setSamples(new Storefront.SampleSettings(false),owner);
         assertEquals(409,assertThrows(Problem.class,()->excel.applySample(testFile,owner)).status);
         live.setSamples(new Storefront.SampleSettings(true),owner);
-        assertNotNull(excel.apply(realFile,owner).importId());
+        var realId=excel.apply(realFile,owner).importId();
+        assertNotNull(realId);
+        assertEquals(db.queryForObject("SELECT UNIX_TIMESTAMP(created_at)*1000 FROM inventory_imports WHERE id=?",Long.class,realId),
+            ((Number)excel.history(owner).getFirst().get("createdMs")).longValue());
         assertEquals(1,excel.applySample(testFile,owner).errors().size());
         assertEquals(7,stock(first));
         assertEquals(2,sampleStock());
@@ -833,6 +839,9 @@ class CommerceTest {
         var saved=warranties.list(false,buyer).stream().filter(item->item.get("id").equals(id)).findFirst().orElseThrow();
         assertEquals("CLOSED",saved.get("status"));
         assertEquals(5,((List<?>)saved.get("events")).size());
+        var firstEvent=(Map<?,?>)((List<?>)saved.get("events")).getFirst();
+        assertEquals(db.queryForObject("SELECT UNIX_TIMESTAMP(created)*1000 FROM warranty_events WHERE case_id=? ORDER BY id LIMIT 1",Long.class,id),
+            ((Number)firstEvent.get("createdMs")).longValue());
         orders.transition(code,new Orders.Change("RETURN_REQUESTED","Đề nghị trả máy"),buyer);
         assertEquals(1,stock(first));
         assertEquals(409,assertThrows(Problem.class,()->warranties.submit(

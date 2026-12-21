@@ -1,6 +1,6 @@
 import {useState} from 'react'
 import {FlaskConical,Store,Truck,ArrowRight,RefreshCw} from 'lucide-react'
-import {useStore,useQuery,Phone,Heading,Empty,CheckOption,money,size,sum,go,api,Busy,Fail,Modal,normalize} from './ui'
+import {useStore,useQuery,Phone,Heading,Empty,CheckOption,money,size,sum,go,api,Busy,Fail,Modal,normalize,storeTime as when} from './ui'
 import {SampleServiceDesk} from './sample-services'
 
 export const sampleLocations=[
@@ -140,7 +140,6 @@ const actions={CONFIRMED:'Xác nhận đơn mẫu',SHIPPING:'Bắt đầu giao',
 const noteLabels={RETURN_REQUESTED:'Lý do trả toàn bộ đơn',RETURN_RECEIVED:'Tình trạng máy khi nhận',
   REJECTED:'Lý do từ chối',REFUNDED:'Ghi chú hoàn tiền mẫu',RESTOCKED:'Kết quả kiểm định tất cả máy',
   QUARANTINED:'Lý do chưa đưa máy vào kho bán'}
-const when=ms=>new Date(ms).toLocaleString('vi-VN',{timeZone:'Asia/Ho_Chi_Minh'})
 const stateName=(o,status)=>o.pickupName&&status==='DELIVERED'?'Đã nhận tại quầy':states[status]
 const actionName=(o,status)=>o.pickupName&&status==='DELIVERED'?'Bàn giao máy':actions[status]
 

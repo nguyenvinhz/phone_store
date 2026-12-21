@@ -1,6 +1,6 @@
 import {useRef,useState} from 'react'
 import {FileSpreadsheet,Download,Upload,History,UsersRound} from 'lucide-react'
-import {api,Fail,Field,Modal,money,size,useQuery,useStore} from './ui'
+import {api,Fail,Field,Modal,money,size,storeTime,useQuery,useStore} from './ui'
 
 const excel=()=>import('/inventory-xlsx.js')
 
@@ -84,7 +84,7 @@ function ImportForm({count,done,samples,training}){
     {!preview&&<Fail message={error}/>}
     {historyError&&<Fail message={historyError}/>}
     {!!history?.length&&<details><summary><History size={15}/> {training?'Lịch sử nhập mô phỏng':'Lịch sử nhập gần đây'}</summary>
-      {history.map(h=><p key={h.id}>#{h.id} · {new Date(h.created).toLocaleString('vi-VN')} · {h.name} · {h.total} phiên bản</p>)}
+      {history.map(h=><p key={h.id}>#{h.id} · {storeTime(h.createdMs??h.created)} · {h.name} · {h.total} phiên bản</p>)}
     </details>}
     {preview&&<Modal title={training?'Kiểm tra trước khi nhập kho mô phỏng':'Kiểm tra trước khi nhập'} wide close={close}>
       <div className="stack stock-report">
