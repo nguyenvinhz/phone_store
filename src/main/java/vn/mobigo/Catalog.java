@@ -49,6 +49,21 @@ class Catalog {
                 AND (? OR EXISTS(SELECT 1 FROM live_orders l WHERE l.code=t.code)) ORDER BY r.created DESC
             """,!shop.live()));
     }
+    // Public availability only. Never return private counts for paused or unverified variants.
+    @GetMapping("/catalog/stock")
+    @Transactional(readOnly=true)
+    Map<Long,Integer> availability() {
+        boolean open=shop.open(false),samples=shop.samples(open);
+        var stock=new LinkedHashMap<Long,Integer>();
+        db.query("""
+            SELECT o.id,CASE WHEN ? AND v.offer IS NULL THEN COALESCE(b.available,0)
+                WHEN ? AND (? OR v.offer IS NOT NULL) THEN o.stock ELSE 0 END
+            FROM offers o JOIN models m ON m.id=o.model LEFT JOIN verified_offers v ON v.offer=o.id
+            LEFT JOIN sample_order_stock b ON b.offer=o.id
+            WHERE o.seller=? AND o.active AND m.active ORDER BY o.id
+            """,rs->{stock.put(rs.getLong(1),rs.getInt(2));},samples,open,!shop.live(),Accounts.OWNER);
+        return stock;
+    }
     @GetMapping("/inventory")
     Object inventory(HttpSession session) {
         allow(accounts.current(session).inventory());

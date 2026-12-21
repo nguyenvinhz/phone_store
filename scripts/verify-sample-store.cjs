@@ -97,6 +97,7 @@ async function run(){
     const order=(await orders(guest))[0]
     assert.equal(order.pickupName,'MobiGo Hoàn Kiếm')
     assert.equal(order.status,'NEW')
+    assert.ok(Math.abs(order.expiresMs-order.createdMs-48*3600000)<1500)
     assert.equal(await guest.evaluate(()=>Object.keys(localStorage).some(k=>k.includes('practice-orders-'))),false)
     assert.equal((await post(guest,'sample-orders/'+order.code,{status:'CONFIRMED'})).status(),403)
     assert.equal((await guest.request.get(url+'api/sample-orders?sales=true')).status(),403)
@@ -109,9 +110,12 @@ async function run(){
     await card(sales).waitFor({timeout:18000})
     await sales.screenshot({path:'.local/shared-sales.png'})
     await step(sales,card(sales),'Xác nhận đơn mẫu')
+    assert.equal((await orders(guest))[0].expiresMs,order.expiresMs)
     await card(guest).getByText('Đã xác nhận',{exact:true}).first().waitFor({timeout:18000})
     await button(card(admin),'Báo sẵn sàng nhận').waitFor({timeout:18000})
     await step(admin,card(admin),'Báo sẵn sàng nhận')
+    const ready=(await orders(guest))[0]
+    assert.ok(Math.abs(ready.expiresMs-ready.events.at(-1).createdMs-24*3600000)<1500)
     await card(admin).getByText(/Giữ máy đến/).waitFor()
     await Promise.all([guest,otherDevice].map(pg=>card(pg).getByText(/Giữ máy đến/).waitFor({timeout:18000})))
     await fits(otherDevice)
@@ -162,14 +166,42 @@ async function run(){
       assert.equal((await orders(guest))[0].events.length,4)
       console.log('PASS',method,final,'in all open sessions')
     }
+    for(const [page,title,note,label,delta] of [
+      [otherDevice,'Yêu cầu trả hàng mẫu','Máy không đúng màu','Chờ tiếp nhận trả hàng',2],
+      [sales,'Tiếp nhận máy trả','Đã nhận đủ máy','Đã nhận máy trả',2],
+      [admin,'Xác nhận hoàn tiền mẫu','Hoàn mẫu toàn bộ','Đã hoàn tiền mẫu',2],
+      [admin,'Nhập lại kho mẫu','Kiểm định đạt','Đã hoàn tiền và nhập kho mẫu',1]
+    ]){
+      await button(card(page),title).click()
+      const dialog=page.getByRole('dialog',{name:title})
+      await dialog.locator('input[name=note]').fill(note)
+      await fits(page)
+      await button(dialog,'Xác nhận').click()
+      await Promise.all([guest,otherDevice,sales,admin].map(pg=>
+        card(pg).locator('.badge').getByText(label,{exact:true}).waitFor({timeout:18000})))
+      assert.equal((await stock(item.id)).sampleStock,item.sampleStock-delta)
+      assert.equal((await orders(guest)).find(o=>o.code===order.code).events.at(-1).note,note)
+      await fits(otherDevice)
+    }
+    console.log('PASS return intake, simulated refund, inspected restock, four sessions and 320px layout')
     const last=catalog.offers.find(o=>o.sampleStock===1)
+    const watcher=await browser.newPage({viewport:{width:320,height:760}})
+    await watcher.goto(url+'#phone/'+last.model+'/'+last.id)
+    await button(watcher,'Đặt thử').waitFor()
     const request=()=>({token:require('node:crypto').randomUUID(),method:'home',point:null,coupon:false,
       items:[{offer:last.id,price:last.samplePrice,qty:1}]})
     const race=await Promise.all([guest,sales].map(pg=>post(pg,'sample-orders',request())))
     assert.deepEqual(race.map(r=>r.status()).sort(),[200,409])
     assert.equal((await stock(last.id)).sampleStock,0)
+    await watcher.getByText('Phiên bản này đã hết máy mẫu.').waitFor({timeout:21000})
+    assert.equal(await button(watcher,'Đặt thử').count(),0)
+    assert.equal(await watcher.getByText('Xem ví dụ trả góp').count(),0)
     const {code}=await race.find(r=>r.ok()).json()
     assert.ok((await post(admin,'sample-orders/'+code,{status:'CANCELLED'})).ok())
+    await button(watcher,'Đặt thử').waitFor({timeout:21000})
+    await fits(watcher)
+    await watcher.close()
+    console.log('PASS open product page updated sold-out and available without reloading')
     assert.equal((await stock(last.id)).sampleStock,1)
     const repeat=request()
     const both=await Promise.all([guest,otherDevice].map(pg=>post(pg,'sample-orders',repeat)))

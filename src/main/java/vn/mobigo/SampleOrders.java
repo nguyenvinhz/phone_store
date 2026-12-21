@@ -112,16 +112,23 @@ class SampleOrders {
         var p=Checkout.totals(lines,request.coupon,request.method.equals("fast"),location!=null,
             request.method.equals("financed")?0:percent);
         db.update("""
-            INSERT INTO sample_orders(code,buyer,token,fingerprint,method,pickup_name,subtotal,shipping,discount,deposit,status)
-            VALUES(?,?,?,SHA2(?,256),?,?,?,?,?,?,'NEW')
+            INSERT INTO sample_orders(code,buyer,token,fingerprint,method,pickup_name,subtotal,shipping,discount,deposit,status,expires)
+            VALUES(?,?,?,SHA2(?,256),?,?,?,?,?,?,'NEW',IF(?,NOW()+INTERVAL 48 HOUR,NULL))
             """,code,buyer,request.token.toString(),request.toString(),request.method,location,
-            p.subtotal(),p.shipping(),p.discount(),p.deposit());
+            p.subtotal(),p.shipping(),p.discount(),p.deposit(),location!=null&&buyer!=null);
         for(var l:lines){
             db.update("UPDATE sample_order_stock SET available=available-? WHERE offer=?",l.qty(),l.id());
             db.update("INSERT INTO sample_order_lines(code,offer,label,price,qty) VALUES(?,?,?,?,?)",
                 code,l.id(),l.label(),l.price(),l.qty());
         }
         event(code,"NEW",actor);
+    }
+
+    void restoreHoldDeadlines() {
+        db.update("""
+            UPDATE sample_orders SET expires=created+INTERVAL 48 HOUR
+            WHERE buyer IS NOT NULL AND method='pickup' AND status IN ('NEW','CONFIRMED') AND expires IS NULL
+            """);
     }
 
     // Recover only the initial actor of legacy sample orders from their matching approval event.
@@ -145,7 +152,12 @@ class SampleOrders {
         var rows=db.queryForList("""
             SELECT t.code,t.buyer,COALESCE(a.name,'Khách minh họa') AS customer,t.method,t.pickup_name AS pickupName,t.status,
                 t.subtotal,t.shipping,t.discount,t.deposit,t.subtotal+t.shipping-t.discount AS total,
-                UNIX_TIMESTAMP(t.created)*1000 AS createdMs,UNIX_TIMESTAMP(t.expires)*1000 AS expiresMs
+                UNIX_TIMESTAMP(t.created)*1000 AS createdMs,UNIX_TIMESTAMP(t.expires)*1000 AS expiresMs,
+                UNIX_TIMESTAMP(NOW(3))*1000 AS nowMs,
+                IF(t.status='DELIVERED',(SELECT UNIX_TIMESTAMP(MAX(d.created)+INTERVAL 7 DAY)*1000
+                    FROM sample_order_events d WHERE d.code=t.code AND d.status='DELIVERED'),NULL) AS returnUntilMs,
+                EXISTS(SELECT 1 FROM sample_service_cases c WHERE c.buyer=t.buyer AND c.order_code=t.code
+                    AND c.kind IN ('warranty','invoices') AND c.status NOT IN ('WITHDRAWN','DECLINED','CLOSED','ISSUED')) AS serviceOpen
             FROM sample_orders t LEFT JOIN accounts a ON a.id=t.buyer
             WHERE (? OR t.buyer=?) ORDER BY t.created DESC,t.code
             """,sales,user.id());
@@ -156,23 +168,31 @@ class SampleOrders {
             WHERE (? OR t.buyer=?) ORDER BY l.code,l.offer
             """,sales,user.id()));
         var events=Orders.byOrder(db.queryForList("""
-            SELECT e.code,e.status,UNIX_TIMESTAMP(e.created)*1000 AS createdMs,
+            SELECT e.code,e.status,UNIX_TIMESTAMP(e.created)*1000 AS createdMs,n.note,
                 CASE WHEN e.actor IS NULL THEN 'Hệ thống' WHEN e.actor=t.buyer THEN 'Khách hàng'
                      WHEN ? THEN a.name ELSE 'Cửa hàng' END AS actor
             FROM sample_order_events e JOIN sample_orders t ON t.code=e.code LEFT JOIN accounts a ON a.id=e.actor
+            LEFT JOIN sample_order_notes n ON n.event_id=e.id
             WHERE (? OR t.buyer=?) ORDER BY e.id
             """,sales,sales,user.id()));
         for(var row:rows){
             boolean own=row.remove("buyer") instanceof Number buyer&&buyer.longValue()==user.id();
-            row.put("actions",sales&&own?List.of():actions((String)row.get("status"),row.get("pickupName")!=null,own));
+            long now=((Number)row.remove("nowMs")).longValue();
+            boolean expired=row.get("expiresMs") instanceof Number end&&end.longValue()<=now;
+            boolean withinWeek=row.get("returnUntilMs") instanceof Number deadline&&deadline.longValue()>=now;
+            boolean blocked=((Number)row.remove("serviceOpen")).intValue()!=0;
+            row.put("returnBlocked",withinWeek&&blocked);
+            row.put("actions",expired||sales&&own?List.of():actions((String)row.get("status"),
+                row.get("pickupName")!=null,own,user.admin(),withinWeek&&!blocked));
             row.put("items",lines.get(row.get("code")));
             row.put("events",events.get(row.get("code")));
         }
         return rows;
     }
 
-    private static List<String> actions(String status,boolean pickup,boolean own) {
+    private static List<String> actions(String status,boolean pickup,boolean own,boolean admin,boolean returnable) {
         if(own){
+            if("DELIVERED".equals(status)&&returnable)return List.of("RETURN_REQUESTED");
             boolean canCancel="NEW".equals(status)||pickup&&"READY_FOR_PICKUP".equals(status);
             return canCancel?List.of("CANCELLED"):List.of();
         }
@@ -181,10 +201,16 @@ class SampleOrders {
             case "CONFIRMED" -> List.of(pickup?"READY_FOR_PICKUP":"SHIPPING","CANCELLED");
             case "READY_FOR_PICKUP" -> List.of("DELIVERED","CANCELLED");
             case "SHIPPING" -> List.of("DELIVERED","UNDELIVERED");
+            case "RETURN_REQUESTED" -> admin?List.of("RETURN_RECEIVED","REJECTED"):List.of("RETURN_RECEIVED");
+            case "RETURN_RECEIVED" -> admin?List.of("REFUNDED","REJECTED"):List.of();
+            case "REFUNDED" -> admin?List.of("RESTOCKED","QUARANTINED"):List.of();
             default -> List.of();
         };
     }
-    record Change(String status) {}
+    record Change(String status,String note) {
+        Change(String status){this(status,null);}
+    }
+    private static final Set<String> ADMIN_STEPS=Set.of("REJECTED","REFUNDED","RESTOCKED","QUARANTINED");
     record State(long buyer,String status,boolean pickup,boolean expired) {}
     @PostMapping("/{code}")
     @Transactional
@@ -195,10 +221,28 @@ class SampleOrders {
             WHERE code=? AND (? OR buyer=?) FOR UPDATE
             """,(r,i)->new State(r.getLong(1),r.getString(2),r.getBoolean(3),r.getBoolean(4)),code,user.sales(),user.id());
         boolean own=state.buyer==user.id();
-        allow(!own||"CANCELLED".equals(change.status));
-        if(change.status==null||state.expired||!actions(state.status,state.pickup,own).contains(change.status))
+        String next=clean(change.status,2,24,"Trạng thái");
+        boolean request=next.equals("RETURN_REQUESTED");
+        allow(!own||"CANCELLED".equals(next)||request);
+        if(ADMIN_STEPS.contains(next))allow(user.admin());
+        if(state.expired||!actions(state.status,state.pickup,own,user.admin(),request).contains(next))
             throw new Problem(409,"Không thể chuyển trạng thái. Vui lòng kiểm tra lại đơn mẫu.");
-        apply(code,change.status,user.id());
+        if(request){
+            // New warranty and invoice requests lock this same order before insertion.
+            if(db.queryForList("""
+                SELECT id FROM sample_order_events WHERE code=? AND status='DELIVERED'
+                AND created>=NOW(3)-INTERVAL 7 DAY FOR SHARE
+                """,Long.class,code).isEmpty())throw new Problem(409,"Đã hết 7 ngày trả hàng mẫu.");
+            if(!db.queryForList("""
+                SELECT id FROM sample_service_cases WHERE buyer=? AND order_code=?
+                AND kind IN ('warranty','invoices') AND status NOT IN ('WITHDRAWN','DECLINED','CLOSED','ISSUED') FOR SHARE
+                """,Long.class,user.id(),code).isEmpty())
+                throw new Problem(409,"Đơn đang được xử lý bảo hành hoặc lập hóa đơn mẫu.");
+        }
+        boolean reason=request||next.equals("RETURN_RECEIVED")||ADMIN_STEPS.contains(next);
+        String note=clean(change.note,reason?3:0,300,"Ghi chú");
+        apply(code,next,user.id());
+        if(!note.isEmpty())db.update("INSERT INTO sample_order_notes(event_id,note) VALUES(LAST_INSERT_ID(),?)",note);
     }
 
     private void event(String code,String status,Long actor) {
@@ -206,10 +250,11 @@ class SampleOrders {
     }
     private void apply(String code,String status,Long actor) {
         db.update("""
-            UPDATE sample_orders SET status=?,expires=IF(?='READY_FOR_PICKUP',NOW()+INTERVAL 24 HOUR,NULL)
+            UPDATE sample_orders SET status=?,expires=CASE ? WHEN 'READY_FOR_PICKUP' THEN NOW()+INTERVAL 24 HOUR
+                WHEN 'CONFIRMED' THEN expires ELSE NULL END
             WHERE code=?
             """,status,status,code);
-        if(Set.of("CANCELLED","EXPIRED","UNDELIVERED").contains(status)){
+        if(Set.of("CANCELLED","EXPIRED","UNDELIVERED","RESTOCKED").contains(status)){
             for(var line:db.queryForList("SELECT offer,qty FROM sample_order_lines WHERE code=? ORDER BY offer",code))
                 db.update("UPDATE sample_order_stock SET available=available+? WHERE offer=?",line.get("qty"),line.get("offer"));
         }
@@ -220,7 +265,7 @@ class SampleOrders {
     @Transactional
     void expire() {
         var codes=db.queryForList("""
-            SELECT code FROM sample_orders WHERE status='READY_FOR_PICKUP' AND expires<=NOW()
+            SELECT code FROM sample_orders WHERE status IN ('NEW','CONFIRMED','READY_FOR_PICKUP') AND expires<=NOW()
             ORDER BY expires LIMIT 100 FOR UPDATE SKIP LOCKED
             """,String.class);
         for(String code:codes)apply(code,"EXPIRED",null);

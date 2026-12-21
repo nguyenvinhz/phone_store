@@ -51,7 +51,7 @@ function PurchaseFields({kind,preferred}){
   const [orders,reload,error]=useQuery('sample-orders?sales=false',10000)
   if(error)return <><Fail message={error}/><button type="button" className="outline" onClick={reload}>Tải lại</button></>
   if(!orders)return <Busy/>
-  const received=orders.filter(o=>o.status==='DELIVERED')
+  const received=orders.filter(o=>['DELIVERED','REJECTED'].includes(o.status))
   const choices=received.flatMap(o=>kind==='invoices'?[{value:o.code,label:o.code+' · '+money(o.total)}]:
     o.items.map(item=>({value:o.code+'/'+item.offer,label:item.label+' · '+o.code})))
   if(!choices.length)return <p>Chỉ áp dụng cho máy đã nhận. <a className="link" href="#orders">Xem đơn hàng</a></p>
