@@ -77,6 +77,8 @@ Lệnh `test:fulfillment` đăng nhập bằng năm vai trò và mở hai phiên
 
 Bộ thử trình duyệt dùng Chrome và Playwright Core. Máy hiện tại có sẵn gói trong `.local/package`. Trên máy mới, cài bằng `npm.cmd install --no-save playwright-core`. Hai bộ thử sử dụng schema `mobigo_test` riêng. Kịch bản trình duyệt tạo dữ liệu mẫu thực trong schema thử, gồm tài khoản, đơn, đánh giá và phiên bản máy. Không đặt biến môi trường chuyển nguồn dữ liệu thử sang cơ sở dữ liệu đang dùng.
 
+Để thử riêng chế độ trải nghiệm, dùng một schema thử mới với máy chủ cục bộ tại `127.0.0.1:8092`, `MOBIGO_LIVE=true`, `MOBIGO_DELIVERY_DEPOSIT_PERCENT=10`, lưu mã thử tại `.local/mail-capture` và không cấu hình SMTP, payOS hay `MOBIGO_REVISION`. Chạy lần lượt `node scripts/verify-sample-store.cjs` và `node scripts/verify-sample-services.cjs`. Cả hai bài thử đều đặt máy nên chạy đồng thời trên cùng kho có thể làm lệch số lượng dự kiến.
+
 ## Cấu trúc
 
 - `frontend/src` chứa ứng dụng React, danh mục, giỏ hàng, thanh toán, tài khoản và giao diện vận hành.

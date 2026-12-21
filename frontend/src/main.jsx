@@ -374,7 +374,7 @@ function App(){
     case 'compare':content=<Compare/>;break
     case 'cart':content=<Cart/>;break
     case 'try':content=samples?<SampleCheckout key={url} id={+id} qty={+offerId}/>:<Empty title="Đã kết thúc chế độ mô phỏng"/>;break
-    case 'sample-orders':content=samples?<SampleOrders initial={id} key={key+url}/>:<Empty title="Đã kết thúc chế độ mô phỏng"/>;break
+    case 'sample-orders':content=samples?<SampleOrders initial={id} preferred={offerId} key={key+url}/>:<Empty title="Đã kết thúc chế độ mô phỏng"/>;break
     case 'checkout':content=samples?<Empty title="Hãy mở giỏ hàng mẫu để đặt thử"/>:<Checkout key="basket"/>;break
     case 'buy':content=samples?<Empty title="Cửa hàng chưa nhận đơn thật"/>:<Checkout key={url} direct={{id:+id,qty:+offerId}}/>;break
     case 'success':content=<Success codes={id}/>;break

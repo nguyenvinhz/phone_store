@@ -148,4 +148,15 @@ Khi cửa hàng chưa mở và chưa có máy nào được xác nhận, trang h
 - Chủ cửa hàng và nhân viên bán hàng vào **Đơn bán → Đơn mẫu** để tìm kiếm, xác nhận và xử lý. Không ai được tự duyệt đơn của mình. Khi mở màn hình, danh sách được cập nhật định kỳ. Giao tận nhà đi qua bước đang giao, nhận tại quầy đi qua bước sẵn sàng nhận. Hệ thống trả số lượng về kho mẫu khi hủy, giao thất bại hoặc hết 24 giờ giữ máy tính từ lúc sẵn sàng.
 - Khi kho mẫu được bật lúc khởi tạo và chưa có đơn mẫu, hệ thống chuẩn bị hai đơn **MAU-GIU-MAY** và **MAU-GIAO-NHANH** nếu đủ máy. Chỉ bộ phận bán hàng thấy các đơn này, với tên **Khách minh họa**. Hệ thống không tạo tài khoản, tự khôi phục đơn đã hủy hoặc đặt lại trạng thái khi triển khai bản mới.
 - Sau khi tắt dữ liệu mẫu, cửa hàng ngừng nhận đơn mẫu mới. Đơn đã gửi vẫn tra cứu và xử lý được ở thẻ riêng bên cạnh **Đơn thật**.
-- Mục **Xem đơn mẫu** minh họa đơn hàng, bảo hành, hóa đơn, trả góp và thu cũ. Dữ liệu minh họa không cấp quyền nhân viên, tạo tài khoản thật hay giả mạo đánh giá đã mua hàng.
+- Khách chưa đăng nhập thấy ví dụ ở mục **Xem đơn mẫu**. Sau khi đăng nhập, các hồ sơ mẫu và lịch sử xử lý được lưu trong MySQL tại `sample_service_cases` và `sample_service_events`. Chỉ dùng thông tin giả lập. Khi tắt chế độ mẫu, hệ thống ngừng nhận và xử lý các hồ sơ này.
+
+### Dịch vụ trong chế độ trải nghiệm
+
+| Dịch vụ | Thao tác của khách | Thao tác của cửa hàng |
+|---|---|---|
+| Trả góp | Chọn phiên bản còn hàng, kỳ hạn, số tiền trả trước, kiểm tra tổng chi phí rồi đồng ý hoặc rút yêu cầu | Chủ cửa hàng gửi tổng báo giá gồm phí. Khi khách đồng ý, chủ cửa hàng có thể tạo một đơn giao tiêu chuẩn trong kho mẫu. Hệ thống kiểm tra lại giá và giữ đúng một máy. |
+| Hóa đơn | Chọn một đơn mẫu đã nhận và xem chi tiết đơn sau khi cửa hàng xử lý | Chủ cửa hàng lập bản minh họa có số HD-MAU, danh sách máy, giảm giá, phí giao và tổng cộng. Mỗi đơn chỉ có một bản. |
+| Thu cũ đổi mới | Chọn máy muốn đổi lên, mô tả máy cũ, yêu cầu kiểm tra sau khi có giá dự kiến và xác nhận giá chốt | Chủ cửa hàng báo giá dự kiến, gửi giá chốt sau kiểm tra và xác nhận hoàn tất. |
+| Bảo hành | Chọn đúng máy đã nhận, mô tả lỗi và theo dõi lịch sử | Chủ cửa hàng hoặc nhân viên chăm sóc khách hàng xác nhận nhận máy, kiểm tra, nhập kết quả và xác nhận trả máy. Nhân viên không thể xử lý hồ sơ của chính mình. |
+
+Không có khoản vay, hóa đơn hợp lệ, thu chi hay thay đổi tồn kho thật trong các bước trên. Các hồ sơ thật vẫn dùng quy trình riêng.

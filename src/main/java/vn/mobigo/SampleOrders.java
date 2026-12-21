@@ -82,6 +82,14 @@ class SampleOrders {
         }
     }
 
+    // Called only in the transaction finalizing an accepted training quote.
+    String fromInstallment(long buyer,long offer,long price) {
+        String code="MAU-"+UUID.randomUUID().toString().replace("-","").substring(0,16).toUpperCase(Locale.ROOT);
+        var items=List.of(new Checkout.Item(offer,1,price));
+        save(code,buyer,new Request(UUID.randomUUID(),"financed",null,false,items),null,items);
+        return code;
+    }
+
     private void save(String code,Long buyer,Request request,String location,Collection<Checkout.Item> sorted) {
         var lines=new ArrayList<Checkout.Line>();
         for(var item:sorted){
@@ -100,7 +108,8 @@ class SampleOrders {
             if(line.stock()<line.qty())throw new Problem(409,line.label()+" chỉ còn "+line.stock()+" máy mẫu.");
             lines.add(line);
         }
-        var p=Checkout.totals(lines,request.coupon,request.method.equals("fast"),location!=null,percent);
+        var p=Checkout.totals(lines,request.coupon,request.method.equals("fast"),location!=null,
+            request.method.equals("financed")?0:percent);
         db.update("""
             INSERT INTO sample_orders(code,buyer,token,fingerprint,method,pickup_name,subtotal,shipping,discount,deposit,status)
             VALUES(?,?,?,SHA2(?,256),?,?,?,?,?,?,'NEW')
@@ -128,7 +137,7 @@ class SampleOrders {
             """,sales,user.id());
         if(rows.isEmpty())return rows;
         var lines=Orders.byOrder(db.queryForList("""
-            SELECT l.code,l.label,l.qty,l.price,m.image FROM sample_order_lines l
+            SELECT l.code,l.offer,l.label,l.qty,l.price,m.image FROM sample_order_lines l
             JOIN sample_orders t ON t.code=l.code JOIN offers o ON o.id=l.offer JOIN models m ON m.id=o.model
             WHERE (? OR t.buyer=?) ORDER BY l.code,l.offer
             """,sales,user.id()));

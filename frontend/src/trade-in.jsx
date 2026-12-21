@@ -105,7 +105,7 @@ function BuyerRequests({target,models}){
   }
 
   return <>
-    {store?.open===false?<p className="hint">Chưa tiếp nhận yêu cầu thu cũ mới.</p>:<form className="box stack trade-form" onSubmit={submit}>
+    {samples?<SampleRecords kind="trade" preferred={target?.best?.id}/>:store?.open===false?<p className="hint">Chưa tiếp nhận yêu cầu thu cũ mới.</p>:<form className="box stack trade-form" onSubmit={submit}>
       <h2>Nhận báo giá máy cũ</h2>
       <fieldset disabled={pending||receipt?.uncertain} className="stack">
         <Field label="Tên máy cũ" name="device" placeholder="Ví dụ iPhone 13" minLength="2" maxLength="100"/>
@@ -127,12 +127,12 @@ function BuyerRequests({target,models}){
       {receipt?.uncertain&&<button type="button" className="outline" disabled={pending} onClick={e=>send(e.currentTarget.form,receipt.request)}>Gửi lại yêu cầu vừa nhập</button>}
       {receipt?.id&&<p className="trade-success" role="status">Đã tiếp nhận yêu cầu <b>TC{receipt.id}</b>. Bạn có thể theo dõi bên dưới.</p>}
     </form>}
-    <section className="box stack trade-history">
+    {(!samples||items?.length>0||fetchError)&&<section className="box stack trade-history">
       <div className="row between"><h2>Yêu cầu của tôi</h2><Refresh reload={reload}/></div>
       <Fail message={fetchError}/>
-      {!items&&!fetchError?<Busy/>:items?.length===0?(samples?<SampleRecords kind="trade"/>:<p>Chưa có yêu cầu thu cũ.</p>):
+      {!items&&!fetchError?<Busy/>:items?.length===0?<p>Chưa có yêu cầu thu cũ.</p>:
         items?.map(item=><TradeRequest key={item.id} item={item} reload={reload}/>) }
-    </section>
+    </section>}
   </>
 }
 
@@ -146,12 +146,13 @@ export function TradeDesk(){
   const [filter,setFilter]=useState('open')
   const visible=items?.filter(x=>filter==='all'||['SUBMITTED','INSPECTION_REQUESTED','FINAL_ACCEPTED'].includes(x.status))
   return <><Heading title="Quản lý thu cũ" back="management"/>
-    <div className="box stack trade-desk">
+    {samples&&<SampleRecords kind="trade" manage/>}
+    {(!samples||items?.length>0||error)&&<div className="box stack trade-desk">
       <div className="row between wraprow"><label className="field">Hiển thị yêu cầu<select value={filter} onChange={e=>setFilter(e.target.value)}>
         <option value="open">Cần xử lý</option><option value="all">Tất cả trạng thái</option></select></label><Refresh reload={reload}/></div>
-      <Fail message={error}/>{!items&&!error?<Busy/>:samples&&items?.length===0?<SampleRecords kind="trade"/>:visible?.length===0?<p>Chưa có yêu cầu phù hợp.</p>:
+      <Fail message={error}/>{!items&&!error?<Busy/>:visible?.length===0?<p>Chưa có yêu cầu phù hợp.</p>:
         visible?.map(item=><TradeRequest key={item.id} item={item} manage reload={reload}/>) }
-    </div>
+    </div>}
   </>
 }
 

@@ -177,6 +177,108 @@ class CommerceTest {
     private int sampleStock(){
         return db.queryForObject("SELECT available FROM sample_order_stock WHERE offer=?",Integer.class,first);
     }
+    private SampleServices sampleServices(SampleOrders orders){
+        return new SampleServices(db,accounts,new Storefront(db,accounts,true),orders);
+    }
+    private SampleServices.Change step(String status){
+        return new SampleServices.Change(status,null,"Kết quả kiểm thử");
+    }
+    @Test void simulatedFinancingRequiresCustomerConsentAndReservesOnlyOnce(){
+        var sales=sharedSamples();
+        var desk=sampleServices(sales);
+        var kind=SampleServices.Kind.installments;
+        var request=new SampleServices.Request(UUID.randomUUID(),kind,null,first,10000000L,6,3000000,"");
+        var id=desk.submit(request,buyer).get("id");
+        assertEquals(id,desk.submit(request,buyer).get("id"));
+        assertThrows(Problem.class,()->desk.submit(new SampleServices.Request(UUID.randomUUID(),kind,null,first,10000000L,6,3000000,""),buyer));
+        assertTrue(desk.list(kind,false,other).isEmpty());
+        assertThrows(Problem.class,()->desk.list(kind,true,other));
+        assertThrows(Problem.class,()->desk.change(id,step("ORDERED"),owner));
+        var quote=new SampleServices.Change("QUOTED",10200000L,"Tổng đã gồm phí");
+        assertThrows(Problem.class,()->desk.change(id,quote,buyer));
+        assertThrows(Problem.class,()->desk.change(id,new SampleServices.Change("QUOTED",9000000L,""),owner));
+        desk.change(id,quote,owner);
+        assertThrows(Problem.class,()->desk.change(id,step("ACCEPTED"),other));
+        assertThrows(Problem.class,()->desk.change(id,step("ORDERED"),owner));
+        desk.change(id,step("ACCEPTED"),buyer);
+        assertEquals(2,sampleStock());
+        desk.change(id,step("ORDERED"),owner);
+        assertThrows(Problem.class,()->desk.change(id,step("ORDERED"),owner));
+        assertEquals(1,sampleStock());
+        assertEquals(2,stock(first));
+        var order=sales.list(false,buyer).getFirst();
+        assertEquals("financed",order.get("method"));
+        assertEquals(0L,order.get("deposit"));
+        var result=desk.list(kind,false,buyer).getFirst();
+        assertEquals(order.get("code"),result.get("orderCode"));
+        assertEquals(4,((List<?>)result.get("events")).size());
+        assertEquals("ORDERED",result.get("status"));
+    }
+    @Test void simulatedTradeNeedsBothQuotesAndSeparateBuyerApprovals(){
+        var desk=sampleServices(sharedSamples());
+        var kind=SampleServices.Kind.trade;
+        var request=new SampleServices.Request(UUID.randomUUID(),kind,null,first,10000000L,0,0,"Máy thử 128GB");
+        var id=desk.submit(request,buyer).get("id");
+        accounts.assign(new Accounts.Assignment("other@fixture.test","SUPPORT"),owner);
+        var quote=new SampleServices.Change("QUOTED",3210000L,"Dự kiến");
+        assertThrows(Problem.class,()->desk.change(id,quote,other));
+        desk.change(id,quote,owner);
+        assertThrows(Problem.class,()->desk.change(id,step("FINAL_ACCEPTED"),buyer));
+        desk.change(id,step("INSPECTION_REQUESTED"),buyer);
+        desk.change(id,new SampleServices.Change("FINAL_QUOTED",3000000L,"Sau kiểm tra"),owner);
+        assertThrows(Problem.class,()->desk.change(id,step("CLOSED"),owner));
+        desk.change(id,step("FINAL_ACCEPTED"),buyer);
+        desk.change(id,step("CLOSED"),owner);
+        var result=desk.list(kind,true,owner).getFirst();
+        assertEquals(3000000L,result.get("amount"));
+        assertEquals(6,((List<?>)result.get("events")).size());
+        var next=desk.submit(new SampleServices.Request(UUID.randomUUID(),kind,null,first,10000000L,0,0,"Máy thử 256GB"),buyer);
+        desk.change(next.get("id"),step("WITHDRAWN"),buyer);
+        assertThrows(Problem.class,()->desk.change(next.get("id"),quote,owner));
+        assertEquals(2,sampleStock());
+    }
+    @Test void sampleWarrantyAndInvoiceRequireDeliveredOwnedOrderAndRespectRevocation(){
+        var sales=sharedSamples();
+        var desk=sampleServices(sales);
+        var code=sales.create(new SampleOrders.Request(UUID.randomUUID(),"home",null,false,
+            List.of(new Checkout.Item(first,1,10000000))),buyer).code();
+        var invoice=SampleServices.Kind.invoices;
+        var warranty=SampleServices.Kind.warranty;
+        var bill=new SampleServices.Request(UUID.randomUUID(),invoice,code,null,null,0,0,"");
+        var repair=new SampleServices.Request(UUID.randomUUID(),warranty,code,first,null,0,0,"Loa bị rè");
+        assertThrows(Problem.class,()->desk.submit(bill,buyer));
+        assertThrows(Problem.class,()->desk.submit(repair,buyer));
+        for(String s:List.of("CONFIRMED","SHIPPING","DELIVERED"))sales.transition(code,new SampleOrders.Change(s),owner);
+        assertThrows(Problem.class,()->desk.submit(bill,other));
+        assertThrows(Problem.class,()->desk.submit(repair,other));
+        assertThrows(Problem.class,()->desk.submit(new SampleServices.Request(UUID.randomUUID(),warranty,code,second,null,0,0,"Loa bị rè"),buyer));
+        var billId=desk.submit(bill,buyer).get("id");
+        var id=desk.submit(repair,buyer).get("id");
+        accounts.assign(new Accounts.Assignment("other@fixture.test","SUPPORT"),owner);
+        assertThrows(Problem.class,()->desk.change(billId,step("ISSUED"),other));
+        desk.change(billId,step("ISSUED"),owner);
+        var issued=desk.list(invoice,false,buyer).getFirst();
+        assertEquals("ISSUED",issued.get("status"));
+        assertEquals(10000000L,issued.get("price"));
+        assertEquals(1,((List<?>)issued.get("items")).size());
+        assertThrows(Problem.class,()->desk.submit(new SampleServices.Request(UUID.randomUUID(),invoice,code,null,null,0,0,""),buyer));
+        assertThrows(Problem.class,()->desk.submit(new SampleServices.Request(UUID.randomUUID(),warranty,code,first,null,0,0,"Loa bị rè"),buyer));
+        assertEquals(1,desk.list(warranty,true,other).size());
+        db.update("INSERT INTO staff_assignments(account_id,job) VALUES(4,'SUPPORT')");
+        assertThrows(Problem.class,()->desk.change(id,step("RECEIVED"),buyer));
+        desk.change(id,step("RECEIVED"),other);
+        desk.change(id,step("SERVICING"),other);
+        assertThrows(Problem.class,()->desk.change(id,new SampleServices.Change("READY",null,""),other));
+        desk.change(id,step("READY"),other);
+        accounts.assign(new Accounts.Assignment("other@fixture.test","BUYER"),owner);
+        assertThrows(Problem.class,()->desk.change(id,step("CLOSED"),other));
+        desk.change(id,step("CLOSED"),owner);
+        assertEquals(5,((List<?>)desk.list(warranty,false,buyer).getFirst().get("events")).size());
+        assertEquals(0,db.queryForObject("SELECT COUNT(*) FROM order_invoices WHERE code=?",Integer.class,code));
+        assertEquals(2,stock(first));
+        new Storefront(db,accounts,true).setSamples(new Storefront.SampleSettings(false),owner);
+        assertThrows(Problem.class,()->desk.submit(repair,buyer));
+    }
     @Test void exampleOrdersAreStaffOnlyAndDoNotResetAfterRestart() {
         var samples=sharedSamples();
         samples.seedExamples();
