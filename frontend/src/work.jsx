@@ -246,7 +246,7 @@ export function Management(){
     <a className="outline" href="#trade-desk">Thu cũ</a>
   </div>
     <BusinessDesk reloadInventory={reload} key={inventory.offers.reduce((n,o)=>n+o.version+1,0)} select={showDemand}/></>}
-    <StockSheet samples={offers.some(o=>o.sampleStock!=null)} count={offers.length} done={()=>{refresh();reload()}}/>
+    <StockSheet sampleCount={offers.filter(o=>o.sampleStock!=null).length} count={offers.length} done={()=>{refresh();reload()}}/>
     <div className="stack box" ref={inventoryPanel} tabIndex={-1} role="region" aria-label="Danh sách trong kho">
       <div className="row wraprow between"><div className="choices">
         {(owner?['Kho hàng','Mẫu máy']:['Kho hàng']).map(t=><button className={'choice '+(tab===t?'selected':'')} key={t} aria-pressed={tab===t} onClick={()=>{setTab(t);selectOffer(null);search('')}}>{t}</button>)}</div>

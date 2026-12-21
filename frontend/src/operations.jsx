@@ -2,14 +2,26 @@ import {useRef,useState} from 'react'
 import {FileSpreadsheet,Download,Upload,History,UsersRound} from 'lucide-react'
 import {api,Fail,Field,Modal,money,size,useQuery,useStore} from './ui'
 
-const path='inventory/imports'
 const excel=()=>import('/inventory-xlsx.js')
 
-export function StockSheet({count,done,samples}){
+export function StockSheet({count,done,sampleCount}){
+  const [mode,setMode]=useState('sample')
+  const training=sampleCount>0&&mode==='sample'
+  return <section className="stock-sheet">
+    {sampleCount>0&&<div className="choices sheet-mode" role="group" aria-label="Kho nhập Excel">
+      <button className={'choice '+(training?'selected':'')} aria-pressed={training} onClick={()=>setMode('sample')}>Kho mô phỏng</button>
+      <button className={'choice '+(!training?'selected':'')} aria-pressed={!training} onClick={()=>setMode('real')}>Kho thật</button>
+    </div>}
+    <ImportForm key={String(training)} training={training} samples={sampleCount>0} done={done} count={training?sampleCount:count}/>
+  </section>
+}
+
+function ImportForm({count,done,samples,training}){
+  const path='inventory/imports'+(training?'/sample':'')
   const picker=useRef(null)
   const {notify}=useStore()
   const [busy,work]=useState(''),[error,fail]=useState(''),[preview,view]=useState(null)
-  const [history,reload,historyError]=useQuery(path)
+  const [history,reload,historyError]=useQuery(path,15000)
   const [confirmed,confirm]=useState(false)
 
   async function run(action){
@@ -20,7 +32,7 @@ export function StockSheet({count,done,samples}){
     work('Đang tạo file…')
     run(async()=>{
       const [xlsx,inventory]=await Promise.all([excel(),api('inventory')])
-      await xlsx.download(inventory.offers)
+      await xlsx.download(inventory.offers,training)
     })
   }
   function upload(event){
@@ -30,7 +42,7 @@ export function StockSheet({count,done,samples}){
     work('Đang kiểm tra…')
     confirm(false)
     run(async()=>{
-      const rows=await (await excel()).read(file)
+      const rows=await (await excel()).read(file,training)
       const report=await api(path+'/preview',{rows,confirmed:false})
       view({report,rows,name:file.name})
     })
@@ -47,31 +59,34 @@ export function StockSheet({count,done,samples}){
       view(null)
       reload()
       done()
-      notify('Đã cập nhật '+report.changes.length+' phiên bản · Lượt nhập #'+report.importId)
+      notify('Đã cập nhật '+report.changes.length+' phiên bản · Lượt nhập '+(training?'mô phỏng ':'')+'#'+report.importId)
     })
   }
   function close(){if(!busy){view(null);fail('')}}
   const report=preview?.report
-  return <section className="stock-sheet">
+  return <>
     <div className="row between wraprow">
       <div className="row"><span className="sheet-icon"><FileSpreadsheet/></span>
-        <div><h3>Nhập giá và tồn kho bằng Excel</h3><small>Mẫu gồm {count} phiên bản · .xlsx, tối đa 2 MB</small></div></div>
+        <div><h3>{training?'Nhập kho mô phỏng bằng Excel':'Nhập giá và tồn kho bằng Excel'}</h3><small>Mẫu gồm {count} phiên bản · .xlsx, tối đa 2 MB</small></div></div>
       <div className="row wraprow sheet-actions">
         <button className="outline" disabled={!!busy} onClick={download}><Download size={17}/>Tải mẫu Excel</button>
         <button className="primary" disabled={!!busy} onClick={()=>picker.current.click()}><Upload size={17}/>Nhập Excel</button>
         <input type="file" hidden ref={picker} accept=".xlsx" aria-label="Chọn file Excel" onChange={upload}/>
       </div>
     </div>
+    {training?<><p>Điền <b>F · Giá mẫu mới</b> hoặc <b>G · Tồn mẫu mới</b>. Nhập tổng số máy mẫu còn có thể đặt, trừ máy đã giữ. Ô trống giữ nguyên giá trị cũ.</p>
+      <small>Chỉ áp dụng cho đơn mẫu. Kho thật và trạng thái mở bán không thay đổi.</small></>:<>
     <p>Điền <b>F · Giá bán mới</b> và <b>G · Tồn kho mới</b> bằng số nguyên. Nhập số máy còn có thể bán, trừ máy đã giữ. Điền 0 nếu hết hàng.</p>
     <small>Lần đầu cần cả hai cột. Với máy đã kiểm kho, ô trống giữ nguyên giá trị cũ. Giữ nguyên các cột còn lại.</small>
     {samples&&<p className="sample-explanation">Cột L và M chứa giá và tồn kho mô phỏng. Hai cột này chỉ dùng để tham khảo, không tự ghi vào kho thật.</p>}
+    </>}
     {busy&&!preview&&<p role="status">{busy}</p>}
     {!preview&&<Fail message={error}/>}
     {historyError&&<Fail message={historyError}/>}
-    {!!history?.length&&<details><summary><History size={15}/> Lịch sử nhập gần đây</summary>
+    {!!history?.length&&<details><summary><History size={15}/> {training?'Lịch sử nhập mô phỏng':'Lịch sử nhập gần đây'}</summary>
       {history.map(h=><p key={h.id}>#{h.id} · {new Date(h.created).toLocaleString('vi-VN')} · {h.name} · {h.total} phiên bản</p>)}
     </details>}
-    {preview&&<Modal title="Kiểm tra trước khi nhập" wide close={close}>
+    {preview&&<Modal title={training?'Kiểm tra trước khi nhập kho mô phỏng':'Kiểm tra trước khi nhập'} wide close={close}>
       <div className="stack stock-report">
         <div><small>{preview.name} · Giá và tồn cũ ở trên, số mới ở dưới</small><h3>{report.changes.length} thay đổi · {report.unchanged} giữ nguyên · {report.errors.length} lỗi</h3></div>
         {!!report.errors.length&&<div className="stock-errors" role="alert">
@@ -86,13 +101,13 @@ export function StockSheet({count,done,samples}){
           </tr>)}</tbody></table></div>}
         <Fail message={error}/>
         {!report.errors.length&&!!report.changes.length?<>
-          <small>Khi đổi giá bán, giá niêm yết cũng được đặt bằng giá mới. Máy đang ẩn vẫn ẩn. Nếu cửa hàng đang mở, khách có thể mua ngay sau khi lưu.</small>
-          <label className="row"><input type="checkbox" checked={confirmed} onChange={e=>confirm(e.target.checked)}/>Tôi đã kiểm tra giá bán và tồn kho thực tế.</label>
+          <small>{training?'Đơn mẫu sẽ dùng số lượng mới. Không xác nhận tồn kho thật hoặc mở bán.':'Khi đổi giá bán, giá niêm yết cũng được đặt bằng giá mới. Máy đang ẩn vẫn ẩn. Nếu cửa hàng đang mở, khách có thể mua ngay sau khi lưu.'}</small>
+          <label className="row"><input type="checkbox" checked={confirmed} onChange={e=>confirm(e.target.checked)}/>{training?'Tôi xác nhận chỉ cập nhật kho mô phỏng.':'Tôi đã kiểm tra giá bán và tồn kho thực tế.'}</label>
           <button className="primary" disabled={!confirmed||!!busy} onClick={save}>{busy||'Xác nhận nhập '+report.changes.length+' phiên bản'}</button>
         </>:<button className="outline" onClick={close}>Đóng</button>}
       </div>
     </Modal>}
-  </section>
+  </>
 }
 
 const jobs={INVENTORY:'Kho hàng',SALES:'Bán hàng',SUPPORT:'Chăm sóc khách hàng'}

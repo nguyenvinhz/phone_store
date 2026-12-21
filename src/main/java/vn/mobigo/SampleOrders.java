@@ -118,6 +118,7 @@ class SampleOrders {
             p.subtotal(),p.shipping(),p.discount(),p.deposit(),location!=null&&buyer!=null);
         for(var l:lines){
             db.update("UPDATE sample_order_stock SET available=available-? WHERE offer=?",l.qty(),l.id());
+            bumpStockRevision(db,l.id());
             db.update("INSERT INTO sample_order_lines(code,offer,label,price,qty) VALUES(?,?,?,?,?)",
                 code,l.id(),l.label(),l.price(),l.qty());
         }
@@ -248,6 +249,13 @@ class SampleOrders {
     private void event(String code,String status,Long actor) {
         db.update("INSERT INTO sample_order_events(code,status,actor) VALUES(?,?,?)",code,status,actor);
     }
+    // Call after locking and changing sample_order_stock in the same transaction.
+    static void bumpStockRevision(JdbcTemplate db,long offer) {
+        db.update("""
+            INSERT INTO sample_stock_revisions(offer,revision) VALUES(?,1)
+            ON DUPLICATE KEY UPDATE revision=revision+1
+            """,offer);
+    }
     private void apply(String code,String status,Long actor) {
         db.update("""
             UPDATE sample_orders SET status=?,expires=CASE ? WHEN 'READY_FOR_PICKUP' THEN NOW()+INTERVAL 24 HOUR
@@ -255,8 +263,10 @@ class SampleOrders {
             WHERE code=?
             """,status,status,code);
         if(Set.of("CANCELLED","EXPIRED","UNDELIVERED","RESTOCKED").contains(status)){
-            for(var line:db.queryForList("SELECT offer,qty FROM sample_order_lines WHERE code=? ORDER BY offer",code))
+            for(var line:db.queryForList("SELECT offer,qty FROM sample_order_lines WHERE code=? ORDER BY offer",code)){
                 db.update("UPDATE sample_order_stock SET available=available+? WHERE offer=?",line.get("qty"),line.get("offer"));
+                bumpStockRevision(db,((Number)line.get("offer")).longValue());
+            }
         }
         event(code,status,actor);
     }

@@ -3,12 +3,19 @@ import {unzipSync,strFromU8} from 'fflate'
 
 const fields=['Mã phiên bản','Tên máy','Bộ nhớ (GB)','Màu','Tình trạng','Giá bán mới (đ)','Tồn kho mới','Giá bán hiện tại','Tồn hiện tại','Giá tham khảo (đ)','Phiên bản kho']
 const sampleFields=['Giá mô phỏng (đ)','Tồn mô phỏng']
+const trainingFields=[...fields.slice(0,5),'Giá mẫu mới (đ)','Tồn mẫu mới','Giá mẫu hiện tại','Tồn mẫu hiện tại',fields[9],'Phiên bản kho mẫu']
 const widths=[17,39,16,23,16,21,17,21,16,23,34,22,19]
 const editable=i=>i===5||i===6
 
-export function workbook(offers,host){
-  const samples=offers.some(o=>o.sampleStock!=null)
-  const columns=samples?[...fields,...sampleFields]:fields
+export function workbook(offers,host,training=false){
+  if(training){
+    offers=offers.filter(o=>o.sampleStock!=null&&o.sampleVersion!=null).map(o=>({
+      ...o,price:o.samplePrice,stock:o.sampleStock,unverified:false,version:'sample-'+o.sampleVersion
+    }))
+    requireValid(offers.length,'Không còn phiên bản mô phỏng. Hãy tải lại kho.')
+  }
+  const samples=!training&&offers.some(o=>o.sampleStock!=null)
+  const columns=training?trainingFields:samples?[...fields,...sampleFields]:fields
   const header=columns.map((value,i)=>({value,fontWeight:'bold',color:'#ffffff',backgroundColor:editable(i)?'#047857':'#162447',height:26}))
   const data=offers.slice().sort((a,b)=>a.id-b.id).map((o,index)=>
     [o.id,o.name,o.storage,o.color,+o.preowned?'Máy cũ':'Máy mới',null,null,
@@ -18,12 +25,12 @@ export function workbook(offers,host){
       })))
   return writeExcelFile([header,...data],{
     // Keep compression on the page. Large workbooks otherwise use blob workers blocked by our CSP.
-    worker:false,sheet:'Kho MobiGo',stickyRowsCount:1,stickyColumnsCount:2,columns:widths.slice(0,columns.length).map(width=>({width}))
+    worker:false,sheet:training?'Kho mẫu MobiGo':'Kho MobiGo',stickyRowsCount:1,stickyColumnsCount:2,columns:widths.slice(0,columns.length).map((width,i)=>({width:training&&i===10?43:width}))
   })
 }
 
-export function download(offers){
-  return workbook(offers,location.host).toFile('MobiGo-kho-'+new Date().toISOString().slice(0,10)+'.xlsx')
+export function download(offers,training=false){
+  return workbook(offers,location.host,training).toFile((training?'MobiGo-mo-phong-':'MobiGo-kho-')+new Date().toISOString().slice(0,10)+'.xlsx')
 }
 
 const invalid='File không đúng mẫu. Hãy tải lại file Excel từ kho MobiGo.'
@@ -37,7 +44,7 @@ function xml(bytes){
 }
 const nodes=(el,name)=>Array.from(el.getElementsByTagNameNS('*',name))
 const stringValue=el=>nodes(el,'t').map(n=>n.textContent).join('')
-function parseSheet(files){
+function parseSheet(files,training){
   const data=xml(files['xl/worksheets/sheet1.xml'])
   const strings=files['xl/sharedStrings.xml']?nodes(xml(files['xl/sharedStrings.xml']),'si').map(stringValue):[]
   const rows=nodes(data,'row')
@@ -66,11 +73,14 @@ function parseSheet(files){
     }
     if(line===1){
       if(cells.L||cells.M)requireValid(cells.L===sampleFields[0]&&cells.M===sampleFields[1])
-      requireValid(fields.every((field,i)=>cells[String.fromCharCode(65+i)]===field))
+      requireValid((training?trainingFields:fields).every((field,i)=>cells[String.fromCharCode(65+i)]===field),
+        training?'Hãy dùng file Excel của kho mô phỏng.':cells.K===trainingFields[10]?'File mô phỏng không thể nhập vào kho thật.':invalid)
     }else if(cells.F||cells.G){
       requireValid(cells.K?.startsWith(location.host+'#'),'Dòng '+line+' không thuộc kho này hoặc đã mất mã kiểm tra. Hãy tải mẫu mới tại đây.')
+      const version=cells.K.slice(location.host.length+1)
+      requireValid((training?/^sample-\d+$/:/^\d+$/).test(version),'Dòng '+line+' không khớp loại kho đang chọn.')
       result.push({line,id:cells.A,name:cells.B,storage:cells.C,color:cells.D,condition:cells.E,
-        price:cells.F,stock:cells.G,version:cells.K.slice(location.host.length+1)})
+        price:cells.F,stock:cells.G,version})
     }
   }
   requireValid(result.length,'Chưa có giá hoặc tồn kho mới. Điền vào cột F và G màu xanh rồi lưu lại file.')
@@ -78,7 +88,7 @@ function parseSheet(files){
 }
 
 // Only read the grid and shared strings. No spreadsheet formulas or links are evaluated.
-export async function read(file){
+export async function read(file,training=false){
   requireValid(/\.xlsx$/i.test(file.name)&&file.size<=2097152,'Chọn file .xlsx có dung lượng tối đa 2 MB.')
   const bytes=new Uint8Array(await file.arrayBuffer())
   let size=0
@@ -96,5 +106,5 @@ export async function read(file){
     }})
     requireValid(files['xl/worksheets/sheet1.xml'])
   }catch{throw new Error('Không đọc được file. Dùng mẫu .xlsx một trang tính, không đặt mật khẩu hoặc dùng macro.')}
-  return parseSheet(files)
+  return parseSheet(files,training)
 }
