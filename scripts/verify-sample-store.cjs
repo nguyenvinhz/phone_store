@@ -124,6 +124,14 @@ async function run(){
     await guest.locator('dialog .primary').click()
     await guest.locator('select').waitFor()
     assert.equal(await guest.locator('select').inputValue(),'sample-1')
+    const coupon=guest.getByRole('checkbox',{name:'Áp dụng MOBI200'})
+    const discount=guest.locator('.summary .row').filter({hasText:'Ưu đãi'}).locator('b')
+    if(await coupon.isVisible())await coupon.uncheck()
+    assert.equal(await discount.innerText(),'0₫')
+    if(await coupon.isVisible()){
+      await coupon.check()
+      assert.equal(await discount.innerText(),'-200.000₫')
+    }
     await button(guest,'Tạo đơn mẫu').click()
     await guest.locator('.shared-orders article').first().waitFor()
     const order=(await orders(guest))[0]
