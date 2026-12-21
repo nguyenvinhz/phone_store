@@ -75,7 +75,7 @@ export function SampleCheckout({id,qty}){
     </section>
     <section className="stack box summary"><h2>Chi phí mô phỏng</h2>
       {subtotal>=10000000&&<label className="row"><input type="checkbox" disabled={busy} checked={coupon} onChange={e=>apply(e.target.checked)}/>Áp dụng MOBI200</label>}
-      {[['Tiền máy',subtotal],['Ưu đãi',-discount],['Vận chuyển',shipping],['Tổng cộng',total],['Cọc mẫu',deposit],['Khi nhận máy',total-deposit]].map(([title,amount])=>
+      {[['Tiền máy',subtotal],['Ưu đãi',discount>0?-discount:0],['Vận chuyển',shipping],['Tổng cộng',total],['Cọc mẫu',deposit],['Khi nhận máy',total-deposit]].map(([title,amount])=>
         <div className="row between" key={title}><span>{title}</span><b>{money(amount)}</b></div>)}
       <Fail message={error}/>
       <button className="primary" disabled={busy} onClick={record}>{busy?'Đang gửi đơn…':'Tạo đơn mẫu'}</button>
