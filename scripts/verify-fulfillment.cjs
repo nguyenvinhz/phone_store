@@ -35,12 +35,12 @@ async function register(p,role){
   assert.ok((await post(p,'register',{name:'Kiểm thử '+role,email:who,password:secret,code})).ok())
   assert.ok((await post(p,'logout',{})).ok())
 }
-async function login(p,role,route){
+async function login(p,role,route,expected=role){
   await goto(p,route)
   await field(p.locator('dialog'),'email',role==='ADMIN'?'admin@mobigo.vn':email(role))
   await field(p.locator('dialog'),'password',role==='ADMIN'?ownerPassword:secret)
   await confirm(p)
-  assert.equal((await get(p,'me')).role,role)
+  assert.equal((await get(p,'me')).role,expected)
 }
 async function run(){
   const browser=await chromium.launch({channel:'chrome',headless:true})
@@ -63,6 +63,10 @@ async function run(){
     const team=admin.getByRole('dialog',{name:'Phân quyền nhân viên'})
     for(const [person,role] of [[sales,'SALES'],[support,'SUPPORT'],[inventory,'INVENTORY']]){
       await register(person,role)
+      if(role==='SALES'){
+        await login(sales,'SALES','orders','BUYER')
+        await wait(sales.getByRole('link',{name:'Đơn hàng',exact:true}))
+      }
       await field(team,'email',email(role))
       await team.getByLabel('Vai trò').selectOption(role)
       await button(team,'Cấp hoặc đổi quyền').click()
@@ -70,7 +74,10 @@ async function run(){
       await team.locator('.staff-member').filter({hasText:email(role)}).waitFor()
     }
     await button(team,'Đóng').click()
-    await Promise.all([[buyer,'BUYER','orders'],[sales,'SALES','sales'],[support,'SUPPORT','warranty-desk'],
+    const salesLink=sales.getByRole('link',{name:'Đơn bán',exact:true})
+    await wait(salesLink)
+    await salesLink.click()
+    await Promise.all([[buyer,'BUYER','orders'],[support,'SUPPORT','warranty-desk'],
       [inventory,'INVENTORY','management'],[second,'BUYER','orders']].map(args=>login(...args)))
     await second.getByText('Chưa có đơn phù hợp').waitFor()
     await inventory.locator('tbody tr').first().waitFor()
@@ -165,6 +172,8 @@ async function run(){
     await team.locator('.staff-member').filter({hasText:email('SALES')}).waitFor({state:'detached'})
     assert.equal((await sales.request.get(base+'api/orders?sales=true')).status(),403)
     await card(sales,financed).waitFor({state:'detached',timeout:18000})
+    await wait(sales.getByRole('link',{name:'Đơn hàng',exact:true}))
+    assert.equal(await salesLink.count(),0)
     assert.equal(await sales.locator('article.order').count(),0)
     assert.deepEqual(errors,[])
     console.log('PASS revocation clears sales view, no payOS requests or browser errors')

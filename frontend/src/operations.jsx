@@ -127,7 +127,7 @@ function Staff({close}){
         <button className="primary" disabled={busy} onClick={save}>Xác nhận</button></div>
     </div>:<div className="stack">
       <form className="stack" onSubmit={e=>{e.preventDefault();review({email:email.trim(),job})}}>
-        <p>Dùng email nhân viên đã đăng ký tại MobiGo. Mỗi người có một vai trò. Tải lại trang sau khi được cấp quyền.</p>
+        <p>Dùng email nhân viên đã đăng ký tại MobiGo. Mỗi người có một vai trò. Menu của nhân viên tự cập nhật khi mở lại trang hoặc sau khoảng 10 giây.</p>
         <Field label="Email nhân viên" name="email" type="email" value={email} onChange={e=>address(e.target.value)} maxLength={120}/>
         <select aria-label="Vai trò" value={job} onChange={e=>role(e.target.value)}>
           {Object.entries(jobs).map(([key,text])=><option key={key} value={key}>{text}</option>)}

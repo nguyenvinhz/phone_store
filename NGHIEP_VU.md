@@ -128,6 +128,8 @@ Chủ cửa hàng vào **Quản lý cửa hàng → Nhân viên** để cấp, �
 | Chăm sóc khách hàng | Xử lý hồ sơ bảo hành |
 | Chủ cửa hàng | Toàn quyền, bao gồm phân quyền, xử lý trả hàng và xác nhận hoàn tiền |
 
+Máy chủ kiểm tra quyền khi nhận từng yêu cầu. Trang đang mở tự kiểm tra lại vai trò sau mỗi 10 giây và khi nhân viên quay lại tab. Nếu mất quyền ở màn hình làm việc, nhân viên được đưa về mục đơn mua của mình.
+
 Nhân viên không được duyệt đơn hoặc bảo hành của chính mình. Chỉ chủ cửa hàng được sửa thông tin kinh doanh, điểm nhận, mẫu máy, cấu hình hiển thị và quản lý hóa đơn, trả góp, thu cũ.
 
 1. Chọn **Tải mẫu Excel** tại trang quản lý để lấy toàn bộ phiên bản mới nhất. Mẫu của kho thử không dùng cho kho thật.
@@ -142,7 +144,7 @@ Khi cửa hàng chưa mở và chưa có máy nào được xác nhận, trang h
 - Chủ cửa hàng vào **Quản lý cửa hàng → Tắt dữ liệu mẫu** để ẩn. Mở bán thật tự động tắt chế độ này và tạm ngừng bán sau đó không tự bật lại.
 - Mẫu Excel thêm cột L và M cho số liệu mô phỏng. Chỉ cột F và G mới dùng để nhập giá và số lượng đã kiểm tra. Máy đã xác nhận sẽ không hiển thị số liệu mẫu.
 - Nút **Đặt thử** yêu cầu đăng nhập. Khách chọn một trong 6 điểm nhận mẫu hoặc giao tận nhà. Giỏ chưa gửi lưu trên thiết bị. Sau khi gửi, MySQL lưu đơn, sản phẩm, lịch sử và số lượng còn lại lần lượt trong `sample_orders`, `sample_order_lines`, `sample_order_events` và `sample_order_stock`. Đơn mô phỏng không trừ kho thật, ghi doanh thu, gửi hóa đơn hay tạo thanh toán payOS.
-- Khách theo dõi đơn của mình trong **Đơn hàng → Đơn mẫu** trên mọi thiết bị và có thể hủy khi chờ xác nhận. Các bản ghi cũ lưu riêng trong trình duyệt thiếu mã phiên bản và thông tin xác thực người đặt nên không tự nhập vào hệ thống.
+- Khách theo dõi đơn của mình trong **Đơn hàng → Đơn mẫu** trên mọi thiết bị và có thể hủy khi chờ xác nhận. Với đơn nhận tại quầy, khách cũng có thể hủy khi máy đã sẵn sàng và còn trong thời hạn giữ máy. Các bản ghi cũ lưu riêng trong trình duyệt thiếu mã phiên bản và thông tin xác thực người đặt nên không tự nhập vào hệ thống.
 - Chủ cửa hàng và nhân viên bán hàng vào **Đơn bán → Đơn mẫu** để tìm kiếm, xác nhận và xử lý. Không ai được tự duyệt đơn của mình. Khi mở màn hình, danh sách được cập nhật định kỳ. Giao tận nhà đi qua bước đang giao, nhận tại quầy đi qua bước sẵn sàng nhận. Hệ thống trả số lượng về kho mẫu khi hủy, giao thất bại hoặc hết 24 giờ giữ máy tính từ lúc sẵn sàng.
 - Khi kho mẫu được bật lúc khởi tạo và chưa có đơn mẫu, hệ thống chuẩn bị hai đơn **MAU-GIU-MAY** và **MAU-GIAO-NHANH** nếu đủ máy. Chỉ bộ phận bán hàng thấy các đơn này, với tên **Khách minh họa**. Hệ thống không tạo tài khoản, tự khôi phục đơn đã hủy hoặc đặt lại trạng thái khi triển khai bản mới.
 - Sau khi tắt dữ liệu mẫu, cửa hàng ngừng nhận đơn mẫu mới. Đơn đã gửi vẫn tra cứu và xử lý được ở thẻ riêng bên cạnh **Đơn thật**.
