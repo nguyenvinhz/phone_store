@@ -1,4 +1,4 @@
-import {useState} from 'react'
+import {useRef,useState} from 'react'
 import {SharedOrders} from './samples'
 import {Store,Package,Plus,RefreshCw,Pencil,Star,ShoppingCart,ShieldCheck} from 'lucide-react'
 import {useStore,money,size,go,api,Phone,Modal,Empty,Heading,Fail,Busy,Field,formData,useQuery,normalize,sum} from './ui'
@@ -201,6 +201,19 @@ export function Management(){
   const [inventory,reload,error]=useQuery('inventory',15000)
   const [tab,setTab]=useState('Kho hàng'),[edit,open]=useState(null),[query,search]=useState('')
   const [stockFilter,setStockFilter]=useState('all')
+  const [selectedOffer,selectOffer]=useState(null)
+  const inventoryPanel=useRef(null)
+  function showDemand(offerId){
+    setTab('Kho hàng')
+    setStockFilter('all')
+    search('')
+    selectOffer(offerId)
+    requestAnimationFrame(()=>inventoryPanel.current?.focus())
+  }
+  function filterStock(value){
+    setStockFilter(value)
+    selectOffer(null)
+  }
   function done(){refresh();reload();open(null);notify('Đã lưu thay đổi')}
   if(error)return <Empty title={error} action={()=>location.reload()} label="Tải lại"/>
   if(!inventory)return <Busy/>
@@ -215,7 +228,13 @@ export function Management(){
   }
   const statuses={...(store?.live?{sample:'Mô phỏng',unchecked:'Chưa kiểm kho'}:{}),hidden:'Đã ẩn',out:'Hết hàng',low:'Sắp hết',available:'Đang bán'}
   const out=offers.filter(o=>status(o)==='out').length,low=offers.filter(o=>status(o)==='low').length
-  const matchingOffers=offers.filter(o=>(stockFilter==='all'||status(o)===stockFilter)&&normalize(o.name+o.color+size(o.storage)).includes(normalize(query)))
+  const terms=query.trim().split(/[\s·,]+/).map(normalize).filter(Boolean)
+  const matchingOffers=offers.filter(o=>{
+    if(selectedOffer!=null)return o.id===selectedOffer
+    if(stockFilter!=='all'&&status(o)!==stockFilter)return false
+    const text=normalize(o.name+' '+size(o.storage)+' '+o.color)
+    return terms.every(term=>text.includes(term))
+  })
   const matchingModels=models.filter(m=>normalize(m.name+' '+m.brand).includes(normalize(query)))
   return <><Heading title={owner?'Quản lý cửa hàng':'Quản lý kho'}/>{owner&&<><div className="row wraprow retail-admin-links">
     <a className="primary" href="#sales"><Package size={18}/>Đơn bán</a>
@@ -226,23 +245,27 @@ export function Management(){
     <a className="outline" href="#invoice-desk">Hóa đơn điện tử</a>
     <a className="outline" href="#trade-desk">Thu cũ</a>
   </div>
-    <BusinessDesk reloadInventory={reload} key={inventory.offers.reduce((n,o)=>n+o.version+1,0)} select={name=>{setTab('Kho hàng');setStockFilter('all');search(name)}}/></>}
+    <BusinessDesk reloadInventory={reload} key={inventory.offers.reduce((n,o)=>n+o.version+1,0)} select={showDemand}/></>}
     <StockSheet samples={offers.some(o=>o.sampleStock!=null)} count={offers.length} done={()=>{refresh();reload()}}/>
-    <div className="stack box">
+    <div className="stack box" ref={inventoryPanel} tabIndex={-1} role="region" aria-label="Danh sách trong kho">
       <div className="row wraprow between"><div className="choices">
-        {(owner?['Kho hàng','Mẫu máy']:['Kho hàng']).map(t=><button className={'choice '+(tab===t?'selected':'')} key={t} aria-pressed={tab===t} onClick={()=>{setTab(t);search('')}}>{t}</button>)}</div>
+        {(owner?['Kho hàng','Mẫu máy']:['Kho hàng']).map(t=><button className={'choice '+(tab===t?'selected':'')} key={t} aria-pressed={tab===t} onClick={()=>{setTab(t);selectOffer(null);search('')}}>{t}</button>)}</div>
         {owner&&<button className="outline" onClick={()=>open(tab==='Mẫu máy'?'model':{})}><Plus size={17}/>{tab==='Mẫu máy'?'Thêm mẫu máy':'Đăng bán'}</button>}
         <button className="icon" aria-label="Tải lại kho" onClick={reload}><RefreshCw size={18}/></button>
       </div>
       {tab==='Kho hàng'?<>
         <div className="choices inventory-metrics">
-          {offers.some(o=>o.sampleStock!=null)&&<button className="choice" aria-pressed={stockFilter==='sample'} onClick={()=>setStockFilter('sample')}><b>{offers.filter(o=>o.sampleStock!=null).length}</b> Mô phỏng</button>}
+          {offers.some(o=>o.sampleStock!=null)&&<button className="choice" aria-pressed={stockFilter==='sample'} onClick={()=>filterStock('sample')}><b>{offers.filter(o=>o.sampleStock!=null).length}</b> Mô phỏng</button>}
           {[[offers.length,'Tất cả phiên bản','all'],[low,'Sắp hết','low'],[out,'Hết hàng','out']].map(([count,label,key])=>
-            <button key={key} className="choice" aria-pressed={stockFilter===key} onClick={()=>setStockFilter(key)}><b>{count}</b> {label}</button>)}
+            <button key={key} className="choice" aria-pressed={selectedOffer==null&&stockFilter===key} onClick={()=>filterStock(key)}><b>{count}</b> {label}</button>)}
         </div>
-        <div className="row orderfilter inventory-filter"><input type="search" value={query} aria-label="Tìm trong kho" placeholder="Tìm theo máy, màu, dung lượng…" onChange={e=>search(e.target.value)}/>
-          <select aria-label="Tình trạng kho" value={stockFilter} onChange={e=>setStockFilter(e.target.value)}><option value="all">Tất cả phiên bản</option>
+        <div className="row orderfilter inventory-filter"><input type="search" value={query} aria-label="Tìm trong kho" placeholder="Tìm theo máy, màu, dung lượng…" onChange={e=>{selectOffer(null);search(e.target.value)}}/>
+          <select aria-label="Tình trạng kho" value={stockFilter} onChange={e=>filterStock(e.target.value)}><option value="all">Tất cả trạng thái</option>
             {Object.entries(statuses).map(([k,v])=><option key={k} value={k}>{v}</option>)}</select></div>
+        {selectedOffer!=null&&<div className="row between wraprow hint">
+          <span>Phiên bản khách quan tâm</span>
+          <button className="link" onClick={()=>selectOffer(null)}>Bỏ lọc phiên bản</button>
+        </div>}
         {!matchingOffers.length&&<p>Không tìm thấy phiên bản phù hợp.</p>}
         <div className="table"><table><thead><tr>{['Mẫu máy','Giá bán','Tồn','Trạng thái',...(owner?['Sửa']:[])].map(x=><th key={x}>{x}</th>)}</tr></thead>
           <tbody>{matchingOffers.map(o=>

@@ -51,7 +51,7 @@ function EditBusiness({value,close,done}){
 export function BusinessDesk({select,reloadInventory}){
   const {notify,refresh,models}=useStore()
   const [data,reload,error]=useQuery('store?manage=true')
-  const [requests,,requestError]=useQuery('store/requests?manage=true')
+  const [requests,,requestError]=useQuery('store/requests?manage=true',15000)
   const [edit,setEdit]=useState(false)
   const [switching,wait]=useState(false)
   async function toggleSamples(){
@@ -68,7 +68,7 @@ export function BusinessDesk({select,reloadInventory}){
   return <section className="box stack launch">
     <div className="row wraprow between">
       <div><h2 className="row"><Store size={22}/>{data.open?'Đang nhận đơn':'Chưa nhận đơn mới'}</h2>
-        <p>{data.ready} phiên bản đã xác nhận còn hàng · {requests?.length??0} phiên bản có khách quan tâm</p>
+        <p>{data.ready} phiên bản đã xác nhận còn hàng{requests&&' · '+requests.length+' phiên bản có khách quan tâm'}</p>
       </div>
       <button className="primary" onClick={()=>setEdit(true)}>Thông tin và mở bán</button>
     </div>
@@ -80,7 +80,7 @@ export function BusinessDesk({select,reloadInventory}){
     <p>Dùng mẫu Excel bên dưới để nhập giá và số máy có thể bán. Để nhận khách tại quầy, cập nhật địa chỉ thật trong <a className="link" href="#pickup-desk">Điểm nhận hàng</a>.</p>
     <Fail message={requestError}/>
     {!!requests?.length&&<details><summary>Nhu cầu theo phiên bản</summary>
-      {requests.map(r=><button className="link" key={r.offer} onClick={()=>select(r.name)}>{r.name} · {size(r.storage)} · {r.color} · {r.interested} người</button>)}
+      {requests.map(r=><button className="link" key={r.offer} onClick={()=>select(r.offer)}>{r.name} · {size(r.storage)} · {r.color} · {r.interested} người</button>)}
     </details>}
     {edit&&<EditBusiness value={data.business} close={()=>setEdit(false)} done={()=>{
       setEdit(false);reloadInventory();reload();refresh();notify('Đã cập nhật thông tin kinh doanh')
