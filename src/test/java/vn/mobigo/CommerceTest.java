@@ -177,6 +177,69 @@ class CommerceTest {
     private int sampleStock(){
         return db.queryForObject("SELECT available FROM sample_order_stock WHERE offer=?",Integer.class,first);
     }
+    private InventoryImport.Row trainingRow(int line,long id,String price,String qty){
+        var r=row(line,id,price,qty);
+        int revision=db.queryForObject("SELECT COALESCE(MAX(revision),0) FROM sample_stock_revisions WHERE offer=?",Integer.class,id);
+        return new InventoryImport.Row(line,r.id(),r.name(),r.storage(),r.color(),r.condition(),"sample-"+revision,price,qty);
+    }
+    @Test void staffExcelImportAndCustomerReservationsUseOneIsolatedSampleBalance(){
+        var orders=sharedSamples();
+        var live=new Storefront(db,accounts,true);
+        var excel=new InventoryImport(db,accounts,live);
+        var file=new InventoryImport.Sheet(List.of(trainingRow(2,first,"","8"),trainingRow(3,second,"8900000","0")),true);
+        assertThrows(Problem.class,()->excel.previewSample(file,buyer));
+        accounts.assign(new Accounts.Assignment("other@fixture.test","INVENTORY"),owner);
+        assertEquals(2,excel.previewSample(file,other).changes().size());
+        assertEquals(2,sampleStock());
+        assertThrows(Problem.class,()->excel.applySample(new InventoryImport.Sheet(file.rows(),false),other));
+        var result=excel.applySample(file,other);
+        assertNotNull(result.importId());
+        assertEquals(8,sampleStock());
+        assertEquals(2,db.queryForObject("SELECT COUNT(*) FROM sample_inventory_changes WHERE import_id=?",Integer.class,result.importId()));
+        assertEquals(result.importId(),excel.sampleHistory(owner).getFirst().get("id"));
+        assertEquals(8900000L,db.queryForObject("SELECT price FROM sample_inventory WHERE offer=?",Long.class,second));
+        var catalog=new Catalog(db,accounts,live);
+        assertEquals(0,catalog.availability().get(second));
+        assertEquals(8,catalog.availability().get(first));
+        assertEquals(2,excel.applySample(file,other).errors().size());
+        var stale=new InventoryImport.Sheet(List.of(trainingRow(2,first,"","12"),trainingRow(3,second,"","5")),true);
+        assertEquals(2,excel.previewSample(stale,other).changes().size());
+        var request=new SampleOrders.Request(UUID.randomUUID(),"pickup","sample-0",false,List.of(new Checkout.Item(first,2,10000000)));
+        var code=orders.create(request,buyer).code();
+        assertEquals(code,orders.create(request,buyer).code());
+        assertEquals(6,sampleStock());
+        assertEquals(1,excel.applySample(stale,other).errors().size());
+        assertEquals(6,catalog.availability().get(first));
+        assertEquals(0,catalog.availability().get(second));
+        orders.transition(code,new SampleOrders.Change("CANCELLED"),buyer);
+        assertEquals(8,sampleStock());
+        assertNull(excel.applySample(stale,other).importId());
+        seed.seedSamples();
+        assertEquals(8,sampleStock());
+        assertEquals(2,stock(first));
+        assertEquals(3,stock(second));
+        assertEquals(0,db.queryForObject("SELECT COUNT(*) FROM verified_offers WHERE offer IN (?,?)",Integer.class,first,second));
+    }
+    @Test void sampleSheetsCannotCrossLedgersOrOverrideConfirmedInventory(){
+        sharedSamples();
+        var live=new Storefront(db,accounts,true);
+        var excel=new InventoryImport(db,accounts,live);
+        var original=row(2,first,"12000000","7");
+        var sample=trainingRow(2,first,"12000000","7");
+        var testFile=new InventoryImport.Sheet(List.of(sample),true);
+        var realFile=new InventoryImport.Sheet(List.of(original),true);
+        assertNull(excel.apply(testFile,owner).importId());
+        assertNull(excel.applySample(realFile,owner).importId());
+        assertEquals(2,excel.applySample(new InventoryImport.Sheet(List.of(sample,sample,trainingRow(4,second,"","-1")),true),owner).errors().size());
+        live.setSamples(new Storefront.SampleSettings(false),owner);
+        assertEquals(409,assertThrows(Problem.class,()->excel.applySample(testFile,owner)).status);
+        live.setSamples(new Storefront.SampleSettings(true),owner);
+        assertNotNull(excel.apply(realFile,owner).importId());
+        assertEquals(1,excel.applySample(testFile,owner).errors().size());
+        assertEquals(7,stock(first));
+        assertEquals(2,sampleStock());
+        assertTrue(excel.sampleHistory(owner).isEmpty());
+    }
     private SampleServices sampleServices(SampleOrders orders){
         return new SampleServices(db,accounts,new Storefront(db,accounts,true),orders);
     }

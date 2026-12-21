@@ -183,6 +183,7 @@
 .stock-sheet{border:1px solid #c7e4dc;background:linear-gradient(110deg,#f2fcf8,#fff);border-radius:18px;padding:22px 26px;margin:20px 0}
 .sheet-icon{display:grid;place-items:center;min-width:44px;height:44px;background:#d6f4e5;color:#076349;border-radius:12px}
 .stock-sheet h3{font-size:18px;line-height:1.35}
+.sheet-mode{margin-bottom:16px}
 .stock-sheet p,.stock-sheet small,.stock-report small{line-height:1.55}
 .stock-sheet>p,.stock-sheet details{margin-top:12px;font-size:14px}
 .stock-sheet summary{color:#075943;cursor:pointer;font-weight:600}

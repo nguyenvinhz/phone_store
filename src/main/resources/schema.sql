@@ -357,6 +357,29 @@ CREATE TABLE IF NOT EXISTS sample_order_stock(
  available INT NOT NULL CHECK(available>=0),
  FOREIGN KEY(offer) REFERENCES sample_inventory(offer) ON DELETE CASCADE
 );
+-- Revisions are independent of real stock, including on existing installations.
+CREATE TABLE IF NOT EXISTS sample_stock_revisions(
+ offer BIGINT PRIMARY KEY,
+ revision INT NOT NULL,
+ FOREIGN KEY(offer) REFERENCES sample_order_stock(offer) ON DELETE CASCADE
+);
+CREATE TABLE IF NOT EXISTS sample_inventory_imports(
+ id BIGINT AUTO_INCREMENT PRIMARY KEY,
+ operator_id BIGINT NOT NULL,
+ created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+ FOREIGN KEY(operator_id) REFERENCES accounts(id)
+);
+CREATE TABLE IF NOT EXISTS sample_inventory_changes(
+ import_id BIGINT NOT NULL,
+ offer BIGINT NOT NULL,
+ previous_price BIGINT NOT NULL,
+ previous_stock INT NOT NULL,
+ price BIGINT NOT NULL,
+ stock INT NOT NULL,
+ PRIMARY KEY(import_id,offer),
+ FOREIGN KEY(import_id) REFERENCES sample_inventory_imports(id),
+ FOREIGN KEY(offer) REFERENCES sample_order_stock(offer)
+);
 CREATE TABLE IF NOT EXISTS sample_orders(
  code VARCHAR(24) PRIMARY KEY,
  buyer BIGINT,
