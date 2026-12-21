@@ -56,7 +56,7 @@ class SampleOrders {
                 "SELECT enabled FROM sample_settings WHERE id=1 FOR SHARE",Boolean.class)))
             throw new Problem(409,"Cửa hàng đã ngừng nhận đơn mẫu.");
         String code="MAU-"+UUID.randomUUID().toString().replace("-","").substring(0,16).toUpperCase(Locale.ROOT);
-        save(code,user.id(),request,location,sorted);
+        save(code,user.id(),user.id(),request,location,sorted);
         return new Receipt(code);
     }
 
@@ -77,20 +77,21 @@ class SampleOrders {
             var line=new Checkout.Item(offer,1,price);
             String code=i==0?"MAU-GIU-MAY":"MAU-GIAO-NHANH";
             var request=new Request(UUID.randomUUID(),i==0?"pickup":"fast",i==0?"sample-0":null,price>=10000000,List.of(line));
-            save(code,null,request,i==0?LOCATIONS.get(request.point):null,request.items);
+            save(code,null,null,request,i==0?LOCATIONS.get(request.point):null,request.items);
             if(i==1)apply(code,"CONFIRMED",null);
         }
     }
 
     // Called only in the transaction finalizing an accepted training quote.
-    String fromInstallment(long buyer,long offer,long price) {
+    String fromInstallment(long buyer,long offer,long price,Accounts.User creator) {
+        allow(creator.admin());
         String code="MAU-"+UUID.randomUUID().toString().replace("-","").substring(0,16).toUpperCase(Locale.ROOT);
         var items=List.of(new Checkout.Item(offer,1,price));
-        save(code,buyer,new Request(UUID.randomUUID(),"financed",null,false,items),null,items);
+        save(code,buyer,creator.id(),new Request(UUID.randomUUID(),"financed",null,false,items),null,items);
         return code;
     }
 
-    private void save(String code,Long buyer,Request request,String location,Collection<Checkout.Item> sorted) {
+    private void save(String code,Long buyer,Long actor,Request request,String location,Collection<Checkout.Item> sorted) {
         var lines=new ArrayList<Checkout.Line>();
         for(var item:sorted){
             var rows=db.query("""
@@ -120,7 +121,20 @@ class SampleOrders {
             db.update("INSERT INTO sample_order_lines(code,offer,label,price,qty) VALUES(?,?,?,?,?)",
                 code,l.id(),l.label(),l.price(),l.qty());
         }
-        event(code,"NEW",buyer);
+        event(code,"NEW",actor);
+    }
+
+    // Recover only the initial actor of legacy sample orders from their matching approval event.
+    void restoreInstallmentActors(){
+        db.update("""
+            UPDATE sample_order_events e
+            JOIN sample_orders t ON t.code=e.code AND t.method='financed'
+            JOIN sample_service_cases c ON c.order_code=t.code AND c.buyer=t.buyer
+            JOIN sample_service_events s ON s.case_id=c.id AND s.status='ORDERED'
+            SET e.actor=s.actor
+            WHERE e.status='NEW' AND e.actor=t.buyer AND c.kind='installments'
+              AND c.status='ORDERED' AND s.actor=? AND s.actor<>t.buyer
+            """,Accounts.OWNER);
     }
 
     @GetMapping

@@ -32,6 +32,7 @@ class Seed implements ApplicationRunner {
         importPriceSnapshot();
         if(live){
             seedSamples();
+            sampleOrders.restoreInstallmentActors();
             sampleOrders.seedExamples();
         }
     }
