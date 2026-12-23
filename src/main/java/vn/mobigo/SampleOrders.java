@@ -12,6 +12,8 @@ import static vn.mobigo.Problem.*;
 @RestController
 @RequestMapping("/api/sample-orders")
 class SampleOrders {
+    @ModelAttribute
+    void checkAccess(){shop.requireTraining();}
     private final JdbcTemplate db;
     private final Accounts accounts;
     private final Storefront shop;
@@ -274,6 +276,7 @@ class SampleOrders {
     @Scheduled(initialDelay=60000,fixedDelay=60000)
     @Transactional
     void expire() {
+        if(shop.release())return;
         var codes=db.queryForList("""
             SELECT code FROM sample_orders WHERE status IN ('NEW','CONFIRMED','READY_FOR_PICKUP') AND expires<=NOW()
             ORDER BY expires LIMIT 100 FOR UPDATE SKIP LOCKED

@@ -137,7 +137,15 @@ Nhân viên không được duyệt đơn hoặc bảo hành của chính mình.
 3. Lưu một trang tính .xlsx, tối đa 2 MB và 2.000 dòng, không dùng công thức. Chọn **Nhập Excel** và kiểm tra trước khi xác nhận. Nếu trùng mã, sai thông tin hoặc kho thay đổi, hệ thống không ghi dòng nào. Khi phiên bản kho thay đổi, tải mẫu mới rồi đối chiếu số dư.
 4. Giá bán thay đổi sẽ đặt lại giá niêm yết bằng giá bán, tránh giảm giá ngoài ý muốn. Cập nhật riêng tồn kho vẫn giữ giá niêm yết. File không thay đổi trạng thái ẩn máy hoặc tự mở cửa hàng. Hệ thống lưu người thực hiện, thời gian và dữ liệu trước, sau của từng dòng.
 
-## Chế độ trải nghiệm trước khi mở bán
+## Nhận đặt trước trên cửa hàng chính thức
+
+MobiGo dùng giá khởi điểm từ danh mục hiện có. Mỗi phiên bản chưa kiểm kho nhận yêu cầu đặt trước qua tài khoản khách. Khách chọn giao tận nhà, nhận tại cửa hàng hoặc tư vấn trả góp và theo dõi phản hồi trong **Đơn hàng**. Nhân viên bán hàng và quản trị viên trả lời trong **Đơn bán**. Khách có thể hủy khi chưa có phản hồi.
+
+Đặt trước không thu tiền, giữ máy hoặc ghi doanh thu. Sau khi kiểm kê, quản lý nhập giá bán và tồn qua Excel, điền thông tin kinh doanh, cấu hình điểm nhận thật rồi mở bán. Khách quay lại đúng phiên bản từ yêu cầu để đặt mua theo giá và tồn mới nhất. Các giao dịch thử trước đây được giữ riêng, không chuyển thành đơn mua, đánh giá hay hóa đơn của khách.
+
+## Chế độ trải nghiệm chỉ dành cho kiểm thử cục bộ
+
+Các chức năng bên dưới cần cơ sở dữ liệu riêng và biến môi trường `MOBIGO_RELEASE_CATALOG=false`. Không dùng trên AWS.
 
 Khi cửa hàng chưa mở và chưa có máy nào được xác nhận, trang hiển thị giá và số lượng minh họa cho mỗi phiên bản. Dữ liệu được lưu trong bảng sample_inventory, tách biệt với tồn kho và giá bán thật. Nếu có giá tham khảo thì dùng giá đó, còn lại dùng giá khởi tạo của danh mục. Số lượng và mức giảm giá trong chế độ này đều là mô phỏng.
 

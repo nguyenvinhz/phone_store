@@ -60,7 +60,7 @@ export function TradeIn({targetId}){
       </section>
       <section id="trade-requests" tabIndex={-1} className="trade-requests" aria-label="Yêu cầu thu cũ">
         {user?.role==='ADMIN'?<div className="box stack"><h2>Yêu cầu thu cũ</h2><a className="primary" href="#trade-desk">Mở trang xử lý yêu cầu</a></div>:
-          user?<BuyerRequests target={target} models={models}/>:samples?<SampleRecords kind="trade"/>:store?.open===false?<p className="hint">Chưa tiếp nhận yêu cầu thu cũ mới.</p>:<div className="box stack"><h2>Nhận báo giá máy cũ</h2>
+          user?<BuyerRequests target={target} models={models}/>:samples?<SampleRecords kind="trade"/>:store?.open===false&&!store?.preorders?<p className="hint">Chưa tiếp nhận yêu cầu thu cũ mới.</p>:<div className="box stack"><h2>Nhận báo giá máy cũ</h2>
             {target&&<p>Máy mới bạn đang xem: <b>{target.name}</b></p>}
             <p>Đăng nhập để gửi thông tin thiết bị và xem phản hồi trong tài khoản của bạn.</p>
             <button className="primary" onClick={()=>setAuth(true)}>Đăng nhập để gửi yêu cầu</button></div>}
@@ -105,7 +105,7 @@ function BuyerRequests({target,models}){
   }
 
   return <>
-    {samples?<SampleRecords kind="trade" preferred={target?.best?.id}/>:store?.open===false?<p className="hint">Chưa tiếp nhận yêu cầu thu cũ mới.</p>:<form className="box stack trade-form" onSubmit={submit}>
+    {samples?<SampleRecords kind="trade" preferred={target?.best?.id}/>:store?.open===false&&!store?.preorders?<p className="hint">Chưa tiếp nhận yêu cầu thu cũ mới.</p>:<form className="box stack trade-form" onSubmit={submit}>
       <h2>Nhận báo giá máy cũ</h2>
       <fieldset disabled={pending||receipt?.uncertain} className="stack">
         <Field label="Tên máy cũ" name="device" placeholder="Ví dụ iPhone 13" minLength="2" maxLength="100"/>

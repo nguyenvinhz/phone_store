@@ -101,6 +101,59 @@ class CommerceTest {
     }
     @Autowired InventoryImport imports;
 
+    private Storefront releaseShop(){
+        var store=new Storefront(db,accounts,true);
+        org.springframework.test.util.ReflectionTestUtils.setField(store,"releaseCatalog",true);
+        return store;
+    }
+    @Test void publishOpeningPricesWithoutInventingStockOrReusingTrainingOrders(){
+        var store=releaseShop();
+        seed.seedSamples();
+        db.update("UPDATE sample_inventory SET price=8200000 WHERE offer=?",first);
+        seed.publishCatalog();
+        db.update("UPDATE sample_inventory SET price=7300000 WHERE offer=?",first);
+        seed.publishCatalog();
+        assertFalse(store.samples(false));
+        assertEquals(404,assertThrows(Problem.class,()->store.setSamples(new Storefront.SampleSettings(true),owner)).status);
+        assertThrows(Problem.class,()->new InventoryImport(db,accounts,store).sampleHistory(owner));
+        var publicCatalog=new Catalog(db,accounts,store);
+        var offer=publicCatalog.catalog().get("offers").stream().filter(o->o.get("id").equals(first)).findFirst().orElseThrow();
+        assertEquals(8200000L,((Number)offer.get("price")).longValue());
+        assertNull(offer.get("sampleStock"));
+        assertEquals(0,publicCatalog.availability().get(first));
+        assertEquals(0,db.queryForObject("SELECT COUNT(*) FROM verified_offers WHERE offer=?",Integer.class,first));
+        assertFalse(new Preorders(db,accounts,store).list(true,owner).stream().findAny().isPresent());
+    }
+    @Test void preordersUseLiveAccountsPricesAndSalesPermissionsWithoutCharging(){
+        var store=releaseShop();
+        seed.publishCatalog();
+        var desk=new Preorders(db,accounts,store);
+        var items=List.of(new Checkout.Item(first,2,10000000),new Checkout.Item(second,1,9000000));
+        var req=new Preorders.Request(UUID.randomUUID(),"DELIVERY",items);
+        assertThrows(Problem.class,()->desk.submit(req,owner));
+        assertThrows(Problem.class,()->desk.submit(new Preorders.Request(UUID.randomUUID(),"PICKUP",List.of(new Checkout.Item(first,1,10))),buyer));
+        var receipt=desk.submit(req,buyer);
+        assertEquals(receipt,desk.submit(req,buyer));
+        assertThrows(Problem.class,()->desk.submit(new Preorders.Request(req.token(),"PICKUP",items),buyer));
+        assertEquals(2,stock(first));
+        assertEquals(3,stock(second));
+        assertTrue(desk.list(false,other).isEmpty());
+        assertThrows(Problem.class,()->desk.list(true,other));
+        var cancel=new Preorders.Decision("CANCELLED","");
+        assertThrows(Problem.class,()->desk.decide(receipt.code(),cancel,other));
+        var answer=new Preorders.Decision("REPLIED","Đã nhận thông tin.");
+        assertThrows(Problem.class,()->desk.decide(receipt.code(),answer,buyer));
+        accounts.assign(new Accounts.Assignment("other@fixture.test","SALES"),owner);
+        assertEquals(2,((List<?>)desk.list(true,other).getFirst().get("items")).size());
+        desk.decide(receipt.code(),answer,other);
+        assertThrows(Problem.class,()->desk.decide(receipt.code(),cancel,buyer));
+        assertEquals(answer.reply(),desk.list(false,buyer).getFirst().get("reply"));
+        var next=desk.submit(new Preorders.Request(UUID.randomUUID(),"INSTALLMENT",items),buyer);
+        desk.decide(next.code(),cancel,buyer);
+        assertThrows(Problem.class,()->desk.decide(next.code(),answer,owner));
+        assertEquals(0,db.queryForObject("SELECT COUNT(*) FROM orders WHERE code=?",Integer.class,receipt.code()));
+    }
+
     InventoryImport.Row row(int line,long id,String price,String stock){
         return db.queryForObject("""
             SELECT m.name,o.color,o.version FROM offers o JOIN models m ON m.id=o.model WHERE o.id=?

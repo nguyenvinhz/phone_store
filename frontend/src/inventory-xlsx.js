@@ -19,7 +19,7 @@ export function workbook(offers,host,training=false){
   const header=columns.map((value,i)=>({value,fontWeight:'bold',color:'#ffffff',backgroundColor:editable(i)?'#047857':'#162447',height:26}))
   const data=offers.slice().sort((a,b)=>a.id-b.id).map((o,index)=>
     [o.id,o.name,o.storage,o.color,+o.preowned?'Máy cũ':'Máy mới',null,null,
-      +o.unverified?null:o.price,+o.unverified?null:o.stock,o.referencePrice,host+'#'+o.version,...(samples?[o.samplePrice,o.sampleStock]:[])].map((value,i)=>({
+      +o.unverified?o.listingPrice??null:o.price,+o.unverified?null:o.stock,o.referencePrice,host+'#'+o.version,...(samples?[o.samplePrice,o.sampleStock]:[])].map((value,i)=>({
         value:value??null,backgroundColor:editable(i)?'#d1fae5':index%2?'#f1f5f9':'#ffffff',
         color:i>=11?'#85530b':i===9?'#64748b':'#172554',format:value!=null&&[7,9,11].includes(i)?'#,##0':undefined
       })))

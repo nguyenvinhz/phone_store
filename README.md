@@ -5,7 +5,7 @@ Cửa hàng điện thoại do chủ cửa hàng trực tiếp quản lý, dùng
 ## Bán hàng trên AWS
 
 - [Mở MobiGo](https://mobigo.duckdns.org) · [Hướng dẫn triển khai và vận hành](infra/README.md)
-- AWS dùng cấu hình bán hàng. Khi chuyển từ dữ liệu mẫu, danh mục giữ nguyên nhưng số lượng cũ không được dùng để nhận đơn. Khách có thể theo dõi phiên bản và xem giá tham khảo có nguồn.
+- AWS dùng danh mục chính thức. Phiên bản chưa kiểm kho nhận đặt trước theo giá khởi điểm. Khách xem hoặc hủy yêu cầu trong **Đơn hàng**. Quản trị và nhân viên bán hàng phản hồi trong **Đơn bán**. Yêu cầu chưa trừ kho, thu tiền hay ghi nhận doanh thu.
 - Vào **Quản lý cửa hàng → Kho hàng**. Lọc **Chưa kiểm kho**, nhập giá bán và số máy sẵn sàng bán của từng màu và dung lượng. Trừ các máy đã giữ cho đơn cũ trước khi xác nhận.
 - Vào **Điểm nhận hàng** để khai báo địa chỉ thực tế và giờ làm việc. Chỉ bật nhận máy tại quầy có thể bàn giao. Có thể bán giao tận nhà khi chưa có quầy nhận.
 - Trong **Thông tin và mở bán**, kiểm tra tên người bán, thông tin liên hệ công khai, bảo hành và điều kiện giao nhận. Bật nhận đơn khi đã kiểm tra xong. Bỏ chọn và lưu để dừng nhận đơn mới. Các giao dịch đang xử lý vẫn cần đối soát.
@@ -77,7 +77,7 @@ Lệnh `test:fulfillment` đăng nhập bằng năm vai trò và mở hai phiên
 
 Bộ thử trình duyệt dùng Chrome và Playwright Core. Máy hiện tại có sẵn gói trong `.local/package`. Trên máy mới, cài bằng `npm.cmd install --no-save playwright-core`. Hai bộ thử sử dụng schema `mobigo_test` riêng. Kịch bản trình duyệt tạo dữ liệu mẫu thực trong schema thử, gồm tài khoản, đơn, đánh giá và phiên bản máy. Không đặt biến môi trường chuyển nguồn dữ liệu thử sang cơ sở dữ liệu đang dùng.
 
-Để thử riêng chế độ trải nghiệm, dùng một schema thử mới với máy chủ cục bộ tại `127.0.0.1:8092`, `MOBIGO_LIVE=true`, `MOBIGO_DELIVERY_DEPOSIT_PERCENT=10`, lưu mã thử tại `.local/mail-capture` và không cấu hình SMTP, payOS hay `MOBIGO_REVISION`. Chạy lần lượt `node scripts/verify-sample-store.cjs` và `node scripts/verify-sample-services.cjs`. Cả hai bài thử đều đặt máy nên chạy đồng thời trên cùng kho có thể làm lệch số lượng dự kiến.
+Để thử giao diện phát hành, dùng một schema riêng với máy chủ cục bộ tại `127.0.0.1:8092`, `MOBIGO_LIVE=true`, `MOBIGO_DELIVERY_DEPOSIT_PERCENT=10`, lưu mã thử tại `.local/mail-capture` và không cấu hình SMTP, payOS hay `MOBIGO_REVISION`. Chạy `node scripts/verify-release.cjs`. Chỉ để kiểm tra các luồng cũ trên một schema trống khác, đặt thêm `MOBIGO_RELEASE_CATALOG=false` rồi chạy lần lượt `node scripts/verify-sample-store.cjs` và `node scripts/verify-sample-services.cjs`.
 
 ## Cấu trúc
 

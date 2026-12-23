@@ -42,6 +42,7 @@ class InventoryImport {
     }
 
     private List<Map<String,Object>> history(HttpSession session,boolean sample){
+        if(sample)store.requireTraining();
         allow(accounts.current(session).inventory());
         String prefix=sample?"sample_":"";
         return db.queryForList("""
@@ -85,6 +86,7 @@ class InventoryImport {
     private static boolean blank(String s){return s==null||s.isBlank();}
 
     private Report process(Sheet sheet,HttpSession session,boolean save,boolean sample){
+        if(sample)store.requireTraining();
         var operator=accounts.current(session);
         allow(operator.inventory());
         if(sample&&(!store.live()||store.open(save)||!Boolean.TRUE.equals(db.queryForObject(

@@ -17,6 +17,7 @@ class Seed implements ApplicationRunner {
     private final JdbcTemplate db;
     private final String password;
     @Value("${mobigo.live:false}") private boolean live;
+    @Value("${mobigo.release-catalog:true}") private boolean releaseCatalog;
     private final SampleOrders sampleOrders;
     Seed(JdbcTemplate db,SampleOrders sampleOrders, @Value("${mobigo.seed-password:}") String password) {
         this.db=db; this.password=password; this.sampleOrders=sampleOrders;
@@ -30,12 +31,27 @@ class Seed implements ApplicationRunner {
         }
         expandDemoCatalog();
         importPriceSnapshot();
-        if(live){
+        if(live&&releaseCatalog){
+            publishCatalog();
+        }else if(live){
             seedSamples();
             sampleOrders.restoreHoldDeadlines();
             sampleOrders.restoreInstallmentActors();
             sampleOrders.seedExamples();
         }
+    }
+
+    // Opening prices are independent of old reservations, simulated discounts and physical stock.
+    void publishCatalog(){
+        db.update("UPDATE sample_settings SET enabled=false WHERE id=1 AND enabled");
+        db.update("""
+            INSERT IGNORE INTO listing_prices(offer,price)
+            SELECT o.id,COALESCE(s.price,r.reference_price,o.price)
+            FROM offers o LEFT JOIN sample_inventory s ON s.offer=o.id
+            LEFT JOIN offer_references r ON r.offer=o.id
+            LEFT JOIN verified_offers v ON v.offer=o.id
+            WHERE o.seller=? AND v.offer IS NULL
+            """,Accounts.OWNER);
     }
 
     void seedSamples(){
