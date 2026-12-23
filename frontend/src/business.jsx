@@ -77,7 +77,7 @@ export function BusinessDesk({select,reloadInventory}){
         <small>Chỉ áp dụng cho máy chưa kiểm kho. Tự tắt khi mở bán thật.</small></div>
       <button className="outline" disabled={switching} onClick={toggleSamples}>{data.samples?'Tắt dữ liệu mẫu':'Bật dữ liệu mẫu'}</button>
     </div>}
-    <p>Dùng mẫu Excel bên dưới để nhập giá và số máy có thể bán. Để nhận khách tại quầy, cập nhật địa chỉ thật trong <a className="link" href="#pickup-desk">Điểm nhận hàng</a>.</p>
+    <p>Tải file Excel bên dưới để nhập giá và số máy có thể bán. Cập nhật địa chỉ và giờ nhận máy trong <a className="link" href="#pickup-desk">Điểm nhận hàng</a>.</p>
     <Fail message={requestError}/>
     {!!requests?.length&&<details><summary>Nhu cầu theo phiên bản</summary>
       {requests.map(r=><button className="link" key={r.offer} onClick={()=>select(r.offer)}>{r.name} · {size(r.storage)} · {r.color} · {r.interested} người</button>)}

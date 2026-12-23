@@ -3,6 +3,7 @@ package vn.mobigo;
 import jakarta.servlet.http.HttpSession;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.transaction.annotation.Transactional;
@@ -20,6 +21,24 @@ class Storefront {
     boolean release(){return live&&releaseCatalog;}
     void requireTraining(){
         if(release())throw new Problem(404,"Không tìm thấy chức năng này.");
+    }
+    // Keep older transactions that still need payment reconciliation or after-sales support.
+    // Callers supply only the fixed SQL alias of their orders table.
+    String orderScope(String alias){
+        if(!release())return "TRUE";
+        if(!Set.of("t","o").contains(alias))throw new IllegalArgumentException("Invalid order alias");
+        return """
+            (EXISTS(SELECT 1 FROM live_orders lo WHERE lo.code=%1$s.code)
+             OR EXISTS(SELECT 1 FROM payos_payments pp WHERE pp.buyer=%1$s.buyer
+                AND pp.token=%1$s.token AND pp.state IN ('PENDING','PAID'))
+             OR EXISTS(SELECT 1 FROM installment_requests ir WHERE ir.order_code=%1$s.code)
+             OR EXISTS(SELECT 1 FROM order_invoices oi WHERE oi.code=%1$s.code AND oi.source IS NOT NULL)
+             OR EXISTS(SELECT 1 FROM warranty_cases wc WHERE wc.code=%1$s.code))
+            """.formatted(alias);
+    }
+    void requireOrder(String code){
+        if(release()&&!Boolean.TRUE.equals(db.queryForObject("SELECT EXISTS(SELECT 1 FROM orders o WHERE o.code=? AND "
+            +orderScope("o")+")",Boolean.class,code)))throw new Problem(404,"Không tìm thấy đơn hàng.");
     }
 
     Storefront(JdbcTemplate db,Accounts accounts,@Value("${mobigo.live:false}") boolean live) {

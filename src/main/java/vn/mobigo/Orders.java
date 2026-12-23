@@ -50,8 +50,8 @@ class Orders {
             LEFT JOIN delivery_deposits d ON d.code=t.code
             LEFT JOIN installment_requests f ON f.order_code=t.code
             LEFT JOIN order_invoices b ON b.code=t.code
-            WHERE (? OR t.buyer=?) ORDER BY t.created DESC,t.code
-            """,shop.live(),sales,sales,user.id());
+            WHERE (? OR t.buyer=?) AND %s ORDER BY t.created DESC,t.code
+            """.formatted(shop.orderScope("t")),shop.live(),sales,sales,user.id());
         if(rows.isEmpty()) return rows;
         var codes=rows.stream().map(row->row.get("code")).toArray();
         String keys=String.join(",",Collections.nCopies(codes.length,"?"));
@@ -95,6 +95,7 @@ class Orders {
     @Transactional
     void transition(@PathVariable String code,@RequestBody Change c,HttpSession session) {
         var u=accounts.current(session);
+        shop.requireOrder(code);
         var t=db.queryForObject("""
             SELECT o.buyer,o.status,o.delivered>=NOW()-INTERVAL 7 DAY,k.code IS NOT NULL,f.id IS NOT NULL,
                 d.code IS NOT NULL,h.expires<=NOW()
@@ -153,8 +154,8 @@ class Orders {
         var codes=db.queryForList("""
             SELECT o.code FROM orders o JOIN pickup_holds h ON h.code=o.code
             WHERE o.status IN ('NEW','CONFIRMED','READY_FOR_PICKUP') AND h.expires<=NOW()
-            ORDER BY h.expires LIMIT 30
-            """,String.class);
+            AND %s ORDER BY h.expires LIMIT 30
+            """.formatted(shop.orderScope("o")),String.class);
         for(String code:codes)tx.executeWithoutResult(ignored->expireHold(code));
     }
 
@@ -173,6 +174,7 @@ class Orders {
     @Transactional
     void review(@PathVariable String code,@RequestBody Review r,HttpSession session) {
         long buyer=accounts.current(session).id();
+        shop.requireOrder(code);
         check(r.rating>=1 && r.rating<=5,"Chọn từ 1 đến 5 sao.");
         int n=db.update("""
             INSERT INTO reviews(code,offer,rating,body)

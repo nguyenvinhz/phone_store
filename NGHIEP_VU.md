@@ -132,7 +132,7 @@ Máy chủ kiểm tra quyền khi nhận từng yêu cầu. Trang đang mở t�
 
 Nhân viên không được duyệt đơn hoặc bảo hành của chính mình. Chỉ chủ cửa hàng được sửa thông tin kinh doanh, điểm nhận, mẫu máy, cấu hình hiển thị và quản lý hóa đơn, trả góp, thu cũ.
 
-1. Chọn **Tải mẫu Excel** tại trang quản lý để lấy toàn bộ phiên bản mới nhất. Mẫu của kho thử không dùng cho kho thật.
+1. Chọn **Tải file Excel** tại trang quản lý để lấy toàn bộ phiên bản mới nhất.
 2. Chỉ nhập số nguyên vào F (giá bán 100.000–500.000.000 đồng) và G (số máy có thể bán 0–100.000, đã trừ lượt giữ máy). Đây là số dư cuối, không phải số cộng thêm. Chưa kiểm kho lần nào thì phải điền cả hai. Ô trống giữ nguyên giá trị đã kiểm. Cột giá tham khảo không tự chuyển thành giá bán.
 3. Lưu một trang tính .xlsx, tối đa 2 MB và 2.000 dòng, không dùng công thức. Chọn **Nhập Excel** và kiểm tra trước khi xác nhận. Nếu trùng mã, sai thông tin hoặc kho thay đổi, hệ thống không ghi dòng nào. Khi phiên bản kho thay đổi, tải mẫu mới rồi đối chiếu số dư.
 4. Giá bán thay đổi sẽ đặt lại giá niêm yết bằng giá bán, tránh giảm giá ngoài ý muốn. Cập nhật riêng tồn kho vẫn giữ giá niêm yết. File không thay đổi trạng thái ẩn máy hoặc tự mở cửa hàng. Hệ thống lưu người thực hiện, thời gian và dữ liệu trước, sau của từng dòng.

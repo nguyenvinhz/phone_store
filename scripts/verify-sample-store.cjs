@@ -265,7 +265,7 @@ async function run(){
     assert.equal(await admin.locator('.inventory-sample').count(),476)
     await admin.screenshot({path:'.local/sample-inventory.png'})
     const download=admin.waitForEvent('download')
-    await button(admin,'Tải mẫu Excel').click()
+    await button(admin,'Tải file Excel').click()
     await (await download).saveAs('.local/sample-export.xlsx')
     await button(admin,'Kho thật').click()
     await admin.locator('input[type=file][aria-label="Chọn file Excel"]').setInputFiles('.local/sample-export.xlsx')

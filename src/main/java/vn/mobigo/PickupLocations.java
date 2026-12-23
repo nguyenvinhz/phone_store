@@ -32,7 +32,8 @@ class PickupLocations {
             FROM pickup_locations k LEFT JOIN verified_locations v ON k.id=v.location_id
             WHERE (? OR (active AND (? OR v.location_id IS NOT NULL))) ORDER BY published DESC,name,id
             """,(r,i)->new Location(r.getLong(1),r.getString(2),r.getString(3),r.getString(4),
-                r.getBoolean(5),r.getInt(6)),!shop.live(),manage,!shop.live());
+                r.getBoolean(5),r.getInt(6)),!shop.live(),manage,!shop.live()).stream()
+            .filter(point->!shop.release()||!Storefront.fictional(point.name+" "+point.address)).toList();
     }
 
     @Transactional
@@ -61,7 +62,7 @@ class PickupLocations {
 
     private Settings validate(Settings input) {
         check(input.active!=null,"Chọn trạng thái nhận đơn của cửa hàng.");
-        if(shop.live()&&input.active)check(!Storefront.fictional(input.name+" "+input.address),
+        if(shop.live()&&(input.active||shop.release()))check(!Storefront.fictional(input.name+" "+input.address),
             "Hãy nhập tên và địa chỉ nhận máy thực tế trước khi mở điểm.");
         return new Settings(clean(input.name,2,90,"Tên điểm nhận"),
             clean(input.address,12,250,"Địa chỉ điểm nhận"),clean(input.hours,2,120,"Giờ mở cửa"),

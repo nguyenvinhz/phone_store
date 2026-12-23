@@ -67,9 +67,9 @@ function ImportForm({count,done,samples,training}){
   return <>
     <div className="row between wraprow">
       <div className="row"><span className="sheet-icon"><FileSpreadsheet/></span>
-        <div><h3>{training?'Nhập kho mô phỏng bằng Excel':'Nhập giá và tồn kho bằng Excel'}</h3><small>Mẫu gồm {count} phiên bản · .xlsx, tối đa 2 MB</small></div></div>
+        <div><h3>{training?'Nhập kho mô phỏng bằng Excel':'Nhập giá và tồn kho bằng Excel'}</h3><small>{count} phiên bản · .xlsx, tối đa 2 MB</small></div></div>
       <div className="row wraprow sheet-actions">
-        <button className="outline" disabled={!!busy} onClick={download}><Download size={17}/>Tải mẫu Excel</button>
+        <button className="outline" disabled={!!busy} onClick={download}><Download size={17}/>Tải file Excel</button>
         <button className="primary" disabled={!!busy} onClick={()=>picker.current.click()}><Upload size={17}/>Nhập Excel</button>
         <input type="file" hidden ref={picker} accept=".xlsx" aria-label="Chọn file Excel" onChange={upload}/>
       </div>
