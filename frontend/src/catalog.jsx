@@ -152,7 +152,7 @@ function Grid({items}){
         <h3>{m.name}</h3>
         <div className="specs"><span>{size(o.storage)}</span><span>{m.screen.split(' ')[0]}</span>{m.reviews.length>0&&<span><Star size={13} fill="#ffac18" stroke="none"/>{(sum(m.reviews,r=>r.rating)/m.reviews.length).toFixed(1)}</span>}</div>
         <Price offer={o}/>
-        <div className="muted variant">{o.online?o.color+(o.stock?' · Đặt online':' · Tạm hết lượt'):o.sample?o.color+' · Kho mẫu '+o.stock+' máy':o.stock?o.color+' · Còn hàng':o.unverified?'Chưa mở bán':o.paused?'Tạm ngừng nhận đơn':'Tạm hết hàng'}</div>
+        <div className="muted variant">{o.online?o.color+(o.stock?' · Đặt online':' · Tạm hết lượt'):o.sample?o.color+' · Kho mẫu '+o.stock+' máy':o.stock?o.color+(o.openingStock?' · Có thể giữ máy':' · Còn hàng'):o.unverified?'Chưa mở bán':o.paused?'Tạm ngừng nhận đơn':'Tạm hết hàng'}</div>
       </a>
       <div className="row between cardfoot"><CompareButton id={m.id}/><div className="row card-actions">
         <button className="quick quick-view" aria-label={'Xem nhanh '+m.name} onClick={()=>setPreview(m)}><Eye size={17}/></button>
@@ -272,12 +272,13 @@ export function Favorites(){
   const items=models.filter(m=>likes.includes(m.id))
   return <><Heading title="Yêu thích"/>
     {!!watched.length&&<div className="stack stock-list"><h2>Theo dõi hàng</h2>
-      {watched.map(o=><a className="box" key={o.id} href={'#phone/'+o.model+'/'+o.id}><Phone image={o.image}/><span><b>{o.name}</b><small>{o.color} · {size(o.storage)} · {offerLabel(o)}</small></span><strong>{o.online?o.stock?'Đặt online':'Tạm hết lượt':o.sample?'Kho mẫu':o.stock?'Còn hàng':'Chưa mở bán'}</strong></a>)}
+      {watched.map(o=><a className="box" key={o.id} href={'#phone/'+o.model+'/'+o.id}><Phone image={o.image}/><span><b>{o.name}</b><small>{o.color} · {size(o.storage)} · {offerLabel(o)}</small></span><strong>{o.online?o.stock?'Đặt online':'Tạm hết lượt':o.sample?'Kho mẫu':o.stock?o.openingStock?'Có thể giữ máy':'Còn hàng':'Chưa mở bán'}</strong></a>)}
     </div>}
     {items.length?<Grid items={items}/>:watched.length?null:samples?<><p className="hint">Gợi ý để trải nghiệm. Nhấn trái tim trên máy bạn thích để lưu vào danh sách.</p><Grid items={models.filter(m=>m.best.sample).slice(0,4)}/></>:<Empty title="Chưa có điện thoại yêu thích" text="Nhấn vào biểu tượng trái tim để lưu máy bạn quan tâm."/>}<CompareBar/></>
 }
 
 function availability(o){
+  if(o.openingStock&&o.stock)return 'Tồn bán '+o.stock+' máy'+(o.stock>10?' · Tối đa 10 máy mỗi đơn':'')
   if(o.online)return o.stock?'Tối đa '+orderLimit(o.stock)+' máy mỗi đơn':'Tạm hết lượt'
   if(o.sample)return 'Kho mẫu '+o.stock+' máy'
   return o.stock?'Còn '+o.stock+' máy':o.unverified?'Chưa mở bán':'Tạm hết hàng'
@@ -325,6 +326,7 @@ export function Product({model:m,offerId}){
       {!!o.stock&&<><div className="row"><Quantity value={qty} onChange={setQty} max={o.stock}/><small>{availability(o)}</small></div>
       <div className="row actions"><button className="outline" disabled={!o.stock} onClick={()=>add(o,qty)}><ShoppingCart size={18}/>Thêm vào giỏ</button>
         <button className="primary" disabled={!o.stock} onClick={()=>add(o,qty,true)}>{o.sample?'Đặt thử':'Mua ngay'}</button></div></>}
+      {!!o.openingStock&&!!o.stock&&<p className="hint">Giữ máy miễn phí tại cửa hàng. Nếu chọn giao tận nhà, cửa hàng sẽ kiểm tra máy trước khi bạn đặt cọc.</p>}
       {o.online&&!!o.stock&&<p className="hint">Giao tận nhà hoặc hẹn nhận máy. MobiGo xác nhận hàng và thời gian nhận trước khi bạn thanh toán.</p>}
       {(o.sample||(!o.stock)||watching.some(r=>r.offer===o.id))&&<Interest offer={o}/>}
       {o.sample&&!o.stock&&<p>Phiên bản này đã hết máy mẫu.</p>}

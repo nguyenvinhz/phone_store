@@ -5,8 +5,8 @@ Cửa hàng điện thoại do chủ cửa hàng trực tiếp quản lý, dùng
 ## Bán hàng trên AWS
 
 - [Mở MobiGo](https://mobigo.duckdns.org) · [Hướng dẫn triển khai và vận hành](infra/README.md)
-- AWS dùng danh mục chính thức. Mỗi phiên bản chưa kiểm kho có hạn mức đơn online riêng. Đơn giữ lượt trong tối đa 48 giờ, giao tận nhà hoặc hẹn nhận tại khu vực khách chọn. Khách xem hoặc hủy yêu cầu trong **Đơn hàng**. Quản trị và nhân viên bán hàng phản hồi trong **Đơn bán**. Hệ thống tách lượt đặt khỏi máy đã kiểm, không thu cọc và không ghi doanh thu khi chờ xác nhận.
-- Vào **Quản lý cửa hàng → Kho hàng**. Lọc **Chưa kiểm kho**, nhập giá bán và số máy sẵn sàng bán của từng màu và dung lượng. Trừ các máy đã giữ cho đơn cũ trước khi xác nhận.
+- AWS dùng một kho bán hàng cho nhận tại quầy và giao tận nơi. Số dư mở bán được ghi một lần vào `offers.stock`. Trong **Đơn bán**, bốn đơn nội bộ giữ mỗi đơn một máy để kiểm tra. Chúng có giá trị bằng 0 và không được tính vào doanh thu.
+- Vào **Quản lý cửa hàng → Kho hàng** để đối chiếu giá và tồn đầu kỳ. Số lượng khởi tạo chưa được kiểm đếm. Đơn giao có máy thuộc nhóm này chỉ mở cọc sau khi nhân viên xác nhận đủ máy. Nhập cả giá và tồn thực qua Excel hoặc xác nhận từng phiên bản để đơn mới có thể cọc ngay. Hãy trừ các máy đang được giữ khi nhập tồn.
 - Vào **Điểm nhận hàng** để khai báo địa chỉ thực tế và giờ làm việc. Chỉ bật nhận máy tại quầy có thể bàn giao. Có thể bán giao tận nhà khi chưa có quầy nhận.
 - Trong **Thông tin và mở bán**, kiểm tra tên người bán, thông tin liên hệ công khai, bảo hành và điều kiện giao nhận. Bật nhận đơn khi đã kiểm tra xong. Bỏ chọn và lưu để dừng nhận đơn mới. Các giao dịch đang xử lý vẫn cần đối soát.
 - payOS có thể nhận tiền thật. Chủ cửa hàng chịu trách nhiệm điều phối giao nhận, thực hiện hoàn tiền và phát hành hóa đơn qua nhà cung cấp. Không đánh dấu hoàn tiền trước khi đã thực hiện giao dịch.

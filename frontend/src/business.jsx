@@ -54,6 +54,15 @@ export function BusinessDesk({select,reloadInventory}){
   const [requests,,requestError]=useQuery('store/requests?manage=true',15000)
   const [edit,setEdit]=useState(false)
   const [switching,wait]=useState(false)
+  const [confirmSwitch,setConfirmSwitch]=useState(false)
+  async function toggleSales(){
+    wait(true)
+    try{
+      await api('store/sales',{version:data.business.version,enabled:!data.open})
+      await refresh()
+      notify(data.open?'Đã tạm ngừng nhận đơn':'Đã mở lại cửa hàng')
+    }catch(e){notify(e.message)}finally{setConfirmSwitch(false);wait(false);reload()}
+  }
   async function toggleSamples(){
     wait(true)
     try{
@@ -67,17 +76,27 @@ export function BusinessDesk({select,reloadInventory}){
   if(!data.live)return null
   return <section className="box stack launch">
     <div className="row wraprow between">
-      <div><h2 className="row"><Store size={22}/>{data.open?'Đang nhận đơn':data.preorders?'Đang nhận đơn online':'Chưa nhận đơn mới'}</h2>
-        <p>{data.preorders&&models.flatMap(m=>m.offers).filter(o=>o.online&&o.stock>0).length+' phiên bản nhận đơn online · '}{data.ready} phiên bản đã kiểm kho còn hàng{requests&&' · '+requests.length+' phiên bản có khách quan tâm'}</p>
+      <div><h2 className="row"><Store size={22}/>{data.open?'Đang nhận đơn':data.preorders&&!data.stockSales?'Đang nhận đơn online':'Chưa nhận đơn mới'}</h2>
+        <p>{data.preorders&&!data.stockSales&&models.flatMap(m=>m.offers).filter(o=>o.online&&o.stock>0).length+' phiên bản nhận đơn online · '}{data.ready} phiên bản còn tồn bán{requests&&' · '+requests.length+' phiên bản có khách quan tâm'}</p>
       </div>
-      <button className="primary" onClick={()=>setEdit(true)}>Thông tin và mở bán</button>
+      <div className="row wraprow">
+        {data.stockSales&&<button className="outline" onClick={()=>setConfirmSwitch(true)}>{data.open?'Tạm ngừng nhận đơn':'Mở lại cửa hàng'}</button>}
+        <button className="primary" onClick={()=>setEdit(true)}>Thông tin và mở bán</button>
+      </div>
     </div>
-    {!data.open&&!data.preorders&&<div className="row between wraprow sample-control">
+    {confirmSwitch&&<Modal title={data.open?'Tạm ngừng nhận đơn':'Mở lại cửa hàng'} close={()=>{if(!switching)setConfirmSwitch(false)}}>
+      <div className="stack">
+        <p>{data.open?'Khách sẽ không thể đặt thêm đơn. Hãy tiếp tục xử lý các đơn đã nhận.':'Khách sẽ có thể giữ máy và đặt giao tận nhà theo số tồn hiện tại.'}</p>
+        <button className="primary" disabled={switching} onClick={toggleSales}>Xác nhận</button>
+      </div>
+    </Modal>}
+    {!data.open&&!data.preorders&&!data.stockSales&&<div className="row between wraprow sample-control">
       <div><b>{data.samples?'Đang mô phỏng '+models.flatMap(m=>m.offers).filter(o=>o.sample).length+' phiên bản':'Dữ liệu mẫu đang ẩn'}</b>
         <small>Chỉ áp dụng cho máy chưa kiểm kho. Tự tắt khi mở bán thật.</small></div>
       <button className="outline" disabled={switching} onClick={toggleSamples}>{data.samples?'Tắt dữ liệu mẫu':'Bật dữ liệu mẫu'}</button>
     </div>}
-    {data.preorders&&<p>Kho online là hạn mức nhận đơn chờ xác nhận trong 48 giờ. Đơn này không thu tiền. Nhập số máy đã kiểm để chuyển từng phiên bản sang bán trực tiếp.</p>}
+    {data.stockSales&&<p>Tồn đầu kỳ đã được nhập vào kho bán hàng. Đơn giữ máy và giao tận nhà trừ chung số tồn. Kiểm tra đủ hàng trước khi mở cọc từng đơn, hoặc xác nhận số lượng thực tế qua Excel để mở cọc ngay cho các đơn mới.</p>}
+    {data.preorders&&!data.stockSales&&<p>Kho online là hạn mức nhận đơn chờ xác nhận trong 48 giờ. Đơn này không thu tiền. Nhập số máy đã kiểm để chuyển từng phiên bản sang bán trực tiếp.</p>}
     <p>Tải file Excel bên dưới để nhập giá và số máy có thể bán. Cập nhật địa chỉ và giờ nhận máy trong <a className="link" href="#pickup-desk">Điểm nhận hàng</a>.</p>
     <Fail message={requestError}/>
     {!!requests?.length&&<details><summary>Nhu cầu theo phiên bản</summary>

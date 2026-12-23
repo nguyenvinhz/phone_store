@@ -524,3 +524,19 @@ CREATE TABLE IF NOT EXISTS online_holds(
  FOREIGN KEY(code) REFERENCES online_orders(code),
  FOREIGN KEY(offer) REFERENCES online_inventory(offer)
 );
+CREATE TABLE IF NOT EXISTS opening_stock(
+ offer BIGINT PRIMARY KEY,
+ units INT NOT NULL CHECK(units>=0),
+ opened DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+ FOREIGN KEY(offer) REFERENCES offers(id)
+);
+CREATE TABLE IF NOT EXISTS deposit_holds(
+ code CHAR(15) PRIMARY KEY,
+ expires DATETIME NOT NULL,
+ INDEX(expires),
+ FOREIGN KEY(code) REFERENCES orders(code)
+);
+CREATE TABLE IF NOT EXISTS internal_orders(
+ code CHAR(15) PRIMARY KEY,
+ FOREIGN KEY(code) REFERENCES orders(code)
+);

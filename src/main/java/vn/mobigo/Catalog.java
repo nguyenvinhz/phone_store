@@ -27,11 +27,11 @@ class Catalog {
             """),
             "offers",db.queryForList("""
             SELECT o.id,o.model,color,storage,
-                IF(? OR v.offer IS NOT NULL,o.price,COALESCE(p.price,r.reference_price)) AS price,
-                IF(? OR v.offer IS NOT NULL,o.original,COALESCE(p.price,r.reference_price)) AS original,
-                IF(v.offer IS NULL AND p.price IS NOT NULL,i.available,NULL) AS onlineStock,
-                IF(? AND (? OR v.offer IS NOT NULL),o.stock,0) AS stock,
-                (? AND v.offer IS NULL) AS unverified,? AS paused,r.source_url AS sourceUrl,
+                IF(? OR v.offer IS NOT NULL OR s0.offer IS NOT NULL,o.price,COALESCE(p.price,r.reference_price)) AS price,
+                IF(? OR v.offer IS NOT NULL OR s0.offer IS NOT NULL,o.original,COALESCE(p.price,r.reference_price)) AS original,
+                IF(v.offer IS NULL AND s0.offer IS NULL AND p.price IS NOT NULL,i.available,NULL) AS onlineStock,
+                IF(? AND (? OR v.offer IS NOT NULL OR s0.offer IS NOT NULL),o.stock,0) AS stock,
+                (? AND v.offer IS NULL AND s0.offer IS NULL) AS unverified,(s0.offer IS NOT NULL AND v.offer IS NULL) AS openingStock,? AS paused,r.source_url AS sourceUrl,
                 r.reference_price AS referencePrice,DATE_FORMAT(r.observed_on,'%Y-%m-%d') AS observedOn,
                 r.source_available AS sourceAvailable,
                 IF(? AND v.offer IS NULL,s.price,NULL) AS samplePrice,
@@ -40,7 +40,7 @@ class Catalog {
             FROM offers o LEFT JOIN sample_inventory s ON s.offer=o.id LEFT JOIN sample_order_stock b ON b.offer=s.offer
             LEFT JOIN listing_prices p ON p.offer=o.id AND ? LEFT JOIN online_inventory i ON i.offer=p.offer
             JOIN models m ON m.id=o.model LEFT JOIN offer_references r ON r.offer=o.id
-            LEFT JOIN verified_offers v ON v.offer=o.id
+            LEFT JOIN verified_offers v ON v.offer=o.id LEFT JOIN opening_stock s0 ON s0.offer=o.id
             WHERE o.seller=? AND o.active AND m.active ORDER BY price,o.id
             """,!shop.live(),!shop.live(),open,!shop.live(),shop.live(),!open,samples,samples,samples,shop.release(),Accounts.OWNER),
             "reviews",db.queryForList("""
@@ -58,10 +58,10 @@ class Catalog {
         boolean open=shop.open(false),samples=shop.samples(open);
         var stock=new LinkedHashMap<Long,Object>();
         db.query("""
-            SELECT o.id,IF(? AND v.offer IS NULL,i.available,NULL) AS online_stock,
+            SELECT o.id,IF(? AND v.offer IS NULL AND s0.offer IS NULL,i.available,NULL) AS online_stock,
                 CASE WHEN ? AND v.offer IS NULL THEN COALESCE(b.available,0)
-                WHEN ? AND (? OR v.offer IS NOT NULL) THEN o.stock ELSE 0 END
-            FROM offers o JOIN models m ON m.id=o.model LEFT JOIN verified_offers v ON v.offer=o.id
+                WHEN ? AND (? OR v.offer IS NOT NULL OR s0.offer IS NOT NULL) THEN o.stock ELSE 0 END
+            FROM offers o JOIN models m ON m.id=o.model LEFT JOIN verified_offers v ON v.offer=o.id LEFT JOIN opening_stock s0 ON s0.offer=o.id
             LEFT JOIN sample_order_stock b ON b.offer=o.id LEFT JOIN online_inventory i ON i.offer=o.id
             WHERE o.seller=? AND o.active AND m.active ORDER BY o.id
             """,rs->{stock.put(rs.getLong(1),rs.getObject(2)==null?rs.getInt(3):"online:"+rs.getInt(2));},online&&shop.release(),samples,open,!shop.live(),Accounts.OWNER);
@@ -76,16 +76,16 @@ class Catalog {
                 """),
             "offers",db.queryForList("""
                 SELECT o.id,o.model,o.color,o.storage,o.price,o.original,o.stock,o.active,o.version,m.name,
-                    (? AND v.offer IS NULL) AS unverified,r.reference_price AS referencePrice,e.preowned,
-                    IF(v.offer IS NULL,p.price,NULL) AS listingPrice,
-                    IF(v.offer IS NULL,i.available,NULL) AS onlineStock,IF(v.offer IS NULL,i.capacity,NULL) AS onlineCapacity,
+                    (? AND v.offer IS NULL AND s0.offer IS NULL) AS unverified,(s0.offer IS NOT NULL AND v.offer IS NULL) AS openingStock,r.reference_price AS referencePrice,e.preowned,
+                    IF(v.offer IS NULL AND s0.offer IS NULL,p.price,NULL) AS listingPrice,
+                    IF(v.offer IS NULL AND s0.offer IS NULL,i.available,NULL) AS onlineStock,IF(v.offer IS NULL AND s0.offer IS NULL,i.capacity,NULL) AS onlineCapacity,
                     IF(? AND v.offer IS NULL,s.price,NULL) AS samplePrice,
                     IF(? AND v.offer IS NULL,b.available,NULL) AS sampleStock,
                     COALESCE(rev.revision,0) AS sampleVersion
                 FROM offers o LEFT JOIN sample_inventory s ON s.offer=o.id LEFT JOIN sample_order_stock b ON b.offer=s.offer JOIN models m ON m.id=o.model
                 LEFT JOIN sample_stock_revisions rev ON rev.offer=b.offer
                 LEFT JOIN listing_prices p ON p.offer=o.id AND ? LEFT JOIN online_inventory i ON i.offer=p.offer
-                LEFT JOIN verified_offers v ON v.offer=o.id LEFT JOIN offer_references r ON r.offer=o.id
+                LEFT JOIN verified_offers v ON v.offer=o.id LEFT JOIN opening_stock s0 ON s0.offer=o.id LEFT JOIN offer_references r ON r.offer=o.id
                 LEFT JOIN model_editions e ON e.model=m.id WHERE o.seller=? ORDER BY o.id DESC
                 """,shop.live(),samples,samples,shop.release(),Accounts.OWNER));
     }
@@ -99,8 +99,8 @@ class Catalog {
         var rows=db.queryForList("""
             SELECT i.capacity-i.available AS reserved
             FROM offers o JOIN online_inventory i ON i.offer=o.id
-            JOIN listing_prices p ON p.offer=o.id LEFT JOIN verified_offers v ON v.offer=o.id
-            WHERE o.id=? AND o.seller=? AND o.version=? AND v.offer IS NULL FOR UPDATE
+            JOIN listing_prices p ON p.offer=o.id LEFT JOIN verified_offers v ON v.offer=o.id LEFT JOIN opening_stock s0 ON s0.offer=o.id
+            WHERE o.id=? AND o.seller=? AND o.version=? AND v.offer IS NULL AND s0.offer IS NULL FOR UPDATE
             """,offer,Accounts.OWNER,input.version);
         if(rows.isEmpty())throw new Problem(409,"Kho vừa thay đổi. Vui lòng tải lại phiên bản.");
         int reserved=((Number)rows.getFirst().get("reserved")).intValue();

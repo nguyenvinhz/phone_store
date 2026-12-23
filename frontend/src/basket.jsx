@@ -73,7 +73,7 @@ export function Checkout({direct}){
   const product=lines[0]?.offer
   const back=direct?(product?'phone/'+product.model+'/'+direct.id:'home'):'cart'
   const [coupon,apply]=useState(''),[code,type]=useState(''),[express,toggle]=useState(false)
-  const [pickupMode,choosePickupMode]=useState(!!preferredStore&&!preferredStore.appointment),[selection,selectPickup]=useState(preferredStore)
+  const [pickupMode,choosePickupMode]=useState(!!preferredStore),[selection,selectPickup]=useState(preferredStore)
   const pickup=pickupMode&&pickupAvailable?locations.find(p=>p.id===selection?.id&&p.version===selection.version):null
   const depositRequired=(policy?.depositPercent||0)>0
   const payOnline=depositRequired?!pickupMode:online
@@ -120,6 +120,7 @@ export function Checkout({direct}){
     return ()=>{active=false}
   },[fingerprint,pending,quoteVersion,pickupMode,pickup?.id])
   const parcels=(!pickupMode||pickup)&&quote?.fingerprint===fingerprint&&quote.quoteVersion===quoteVersion?quote.result:null
+  const checkStock=payOnline&&parcels?.some(p=>p.deposit>0&&p.lines.some(l=>l.openingStock))
   async function refreshQuote(){
     setRequoting(true)
     if(pickupMode)reloadLocations()
@@ -142,6 +143,12 @@ export function Checkout({direct}){
       sessionStorage.removeItem(pendingKey)
       clearPurchasedCart(attempt.cart)
       preferStore(null)
+      if(checkStock){
+        refresh()
+        location.replace('#orders')
+        notify('Đã giữ máy. Bạn có thể đặt cọc trong Đơn hàng sau khi cửa hàng xác nhận.')
+        return
+      }
       if(payOnline){
         try{
           const {url}=await api('payos/'+result[0]+'/link',{})
@@ -199,7 +206,7 @@ export function Checkout({direct}){
                 <span><b>{point.name}</b><small>{point.address}</small><small><Clock3 size={14}/> {point.hours}</small></span>
               </label>)}
             </div>
-            {pickup&&<p>Đến nhận sau khi đơn chuyển sang “Sẵn sàng nhận tại cửa hàng”.</p>}
+            {pickup&&<p>{pickup.appointment?'Nhân viên sẽ gửi địa chỉ quầy cụ thể trong Đơn hàng. ':''}Đến nhận sau khi đơn chuyển sang “Sẵn sàng nhận tại cửa hàng”.</p>}
           </>:<>
             <label className="row"><input type="radio" name="shipping" value="standard" checked={!express} disabled={busy} onChange={()=>toggle(false)}/>Tiêu chuẩn · 3–5 ngày · Miễn phí</label>
             <label className="row"><input type="radio" name="shipping" value="express" checked={express} disabled={busy} onChange={()=>toggle(true)}/>Giao nhanh · 1–2 ngày · 50.000₫ cho cả đơn</label>
@@ -214,6 +221,7 @@ export function Checkout({direct}){
             <b>Thanh toán tại cửa hàng khi nhận máy</b><p>Cửa hàng giữ máy trong {policy.pickupHoursAfterReady} giờ sau khi báo sẵn sàng.</p>
           </>:<>
             <b>Đặt cọc {policy.depositPercent}% qua payOS</b>
+            {checkStock&&<p className="hint">Đơn trừ kho ngay và được giữ tối đa 48 giờ để kiểm hàng. Sau khi nhân viên xác nhận đủ máy, mở Đơn hàng trong 24 giờ để đặt cọc. Bạn có thể hủy miễn phí trước khi mở payOS.</p>}
             <p>Phiên đặt cọc có hiệu lực {policy.depositMinutes} phút. Đơn chuyển sang chờ xác nhận sau khi hệ thống nhận tiền cọc. Bạn thanh toán phần còn lại khi nhận máy.</p>
             {options&&!options.payos&&<Fail message="Kênh đặt cọc đang gián đoạn. Vui lòng thử lại sau."/>}
           </>:<>
@@ -236,7 +244,7 @@ export function Checkout({direct}){
           <div className="row between"><span>{pickupMode?'Nhận tại '+pickup.name:'Phí giao'}</span>{money(p.shipping)}</div>
           {p.discount>0&&<div className="row between accent"><span>Giảm giá</span>−{money(p.discount)}</div>}
           {!!p.deposit&&<>
-            <div className="row between"><span>Đặt cọc ngay</span><b>{money(p.deposit)}</b></div>
+            <div className="row between"><span>{checkStock?'Cọc sau khi xác nhận':'Đặt cọc ngay'}</span><b>{money(p.deposit)}</b></div>
             <div className="row between"><span>Trả khi nhận máy</span><b>{money(p.balance)}</b></div>
           </>}
           {!p.deposit&&<div className="row between"><b>{payOnline?'Giá trị đơn':'Trả khi nhận'}</b><b>{money(p.total)}</b></div>}</div>)}
@@ -244,7 +252,7 @@ export function Checkout({direct}){
         <Fail message={error||policyError}/>
         {refreshable&&<button type="button" className="outline" disabled={requoting} onClick={refreshQuote}><RefreshCw size={17}/>{requoting?'Đang cập nhật…':'Cập nhật giá và tồn kho'}</button>}
         <button className="primary" disabled={busy||!parcels||!policy||payOnline&&!options?.payos||(!saved&&!addressError)}>
-          {busy?'Đang xử lý…':depositRequired?(pickupMode?'Gửi yêu cầu giữ máy':'Tiếp tục đặt cọc'):online?'Tiếp tục đến payOS':'Xác nhận đặt hàng'}
+          {busy?'Đang xử lý…':depositRequired?(pickupMode?'Giữ máy tại cửa hàng':checkStock?'Đặt giao và chờ xác nhận cọc':'Tiếp tục đặt cọc'):online?'Tiếp tục đến payOS':'Xác nhận đặt hàng'}
         </button>
         <a href={'#'+back} className="link">{direct?'Quay lại sản phẩm':'Quay lại giỏ hàng'}</a>
       </div>

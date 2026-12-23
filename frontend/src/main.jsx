@@ -211,7 +211,8 @@ function Profile(){
 function InfoDialog({close}){
   const {business,store}=useStore()
   return <Modal title="Hướng dẫn mua hàng" close={close}><div className="stack">
-    {store?.preorders&&<><b>Đặt hàng online</b><p>Chọn khu vực nhận máy hoặc giao tận nhà. Đơn chờ xác nhận tối đa 48 giờ, không thu tiền. Kiểm tra phản hồi tại mục Đơn hàng trước khi đến nhận.</p></>}
+    {store?.stockSales&&<><b>Giữ hàng trong kho</b><p>Mỗi đơn trừ tồn ngay khi được tạo. Nếu cần kiểm hàng, nhân viên xác nhận trong 48 giờ. Khi đủ máy, bạn có 24 giờ để mở phiên đặt cọc tại mục Đơn hàng. Hết hạn, đơn tự hủy và máy trở lại kho.</p></>}
+    {store?.preorders&&!store.stockSales&&<><b>Đặt hàng online</b><p>Chọn khu vực nhận máy hoặc giao tận nhà. Đơn chờ xác nhận tối đa 48 giờ, không thu tiền. Kiểm tra phản hồi tại mục Đơn hàng trước khi đến nhận.</p></>}
     <b>Giữ máy đã kiểm kho và đặt cọc</b><p>Chọn điểm nhận để giữ máy và thanh toán tại cửa hàng. Đơn giao tận nhà được xác nhận sau khi đặt cọc qua payOS. Phần còn lại trả khi nhận máy.</p>
     <a className="link" href="#stores" onClick={close}>Xem khu vực và điểm nhận máy</a>
     <b>Vận chuyển</b><p>Tính từ khi cửa hàng xác nhận đơn, giao tiêu chuẩn miễn phí trong khoảng 3–5 ngày, giao nhanh 50.000₫ trong khoảng 1–2 ngày.</p>

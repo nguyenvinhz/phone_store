@@ -24,7 +24,7 @@ function PickupEditor({location,toggle,close,done,refresh}){
   return <Modal title={toggle?action:location.id?'Sửa điểm nhận hàng':'Thêm điểm nhận hàng'} close={()=>{if(!busy)close()}}>
     <form className="stack" onSubmit={submit}>
       {toggle?<><b>{location.name}</b><p>{location.address}</p>
-        <p>{location.active?'Cửa hàng sẽ ngừng nhận yêu cầu mới. Các đơn đã đặt vẫn giữ nguyên địa chỉ và giờ nhận máy.':location.appointment?'Khách đặt online có thể hẹn nhận tại khu vực này.':'Khách có thể chọn cửa hàng này khi đặt giữ máy hoặc đăng ký trả góp.'}</p>
+        <p>{location.active?'Cửa hàng sẽ ngừng nhận yêu cầu mới. Các đơn đã đặt vẫn giữ nguyên địa chỉ và giờ nhận máy.':location.appointment?'Khách giữ máy có thể hẹn nhận tại khu vực này.':'Khách có thể chọn cửa hàng này khi đặt giữ máy hoặc đăng ký trả góp.'}</p>
       </>:<>
         <Field name="name" label="Tên điểm nhận" defaultValue={location.name} minLength={2} maxLength={90}/>
         <Field name="address" label="Địa chỉ điểm nhận" defaultValue={location.address} minLength={12} maxLength={250}/>
@@ -69,10 +69,10 @@ export function PickupDesk({manage=false}){
         <a className="primary" href="#home">Chọn điện thoại</a>}
     </Heading>
     <div className="stack">
-      {manage&&store?.live&&<p className="hint">Khu vực hẹn nhận dành cho đơn online. Xác nhận địa chỉ cụ thể với khách trước khi hẹn. Dùng “Thêm điểm nhận” để mở quầy có địa chỉ cố định.</p>}
+      {manage&&store?.live&&<p className="hint">Khách giữ máy có thể chọn khu vực hẹn nhận. Xác nhận địa chỉ cụ thể với khách trước khi hẹn. Dùng “Thêm điểm nhận” để mở quầy có địa chỉ cố định.</p>}
       {samples&&<p className="hint">Các quầy ghi “Mô phỏng” chỉ để thử giữ máy. Vui lòng không đến nhận hàng tại những địa chỉ này.</p>}
       {!manage&&!samples&&<div className="pickup-guide">
-        <Store size={28}/>{hasAreas?<div><h3>Chọn khu vực hẹn nhận máy</h3><p>Chọn khu vực thuận tiện khi đặt online. Nhân viên sẽ xác nhận máy, địa điểm và giờ hẹn trong Đơn hàng.</p><small>Chỉ đến sau khi hai bên đã thống nhất địa chỉ cụ thể.</small></div>:<div><h3>Giữ máy trước, thanh toán tại quầy</h3>
+        <Store size={28}/>{hasAreas?<div><h3>Chọn khu vực hẹn nhận máy</h3><p>Chọn khu vực thuận tiện khi giữ máy. Nhân viên sẽ xác nhận máy, địa điểm và giờ hẹn trong Đơn hàng.</p><small>Chỉ đến sau khi hai bên đã thống nhất địa chỉ cụ thể.</small></div>:<div><h3>Giữ máy trước, thanh toán tại quầy</h3>
           <p>Chọn “Nhận tại cửa hàng” khi thanh toán. Bạn có 24 giờ để nhận máy từ khi cửa hàng báo sẵn sàng.</p>
           <small>Chỉ đến cửa hàng sau khi nhận được thông báo máy đã sẵn sàng trong Đơn hàng.</small>
         </div>}

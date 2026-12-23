@@ -142,6 +142,8 @@ class Invoices {
 
     private Order allowOrder(String code,Accounts.User user,boolean lock) {
         shop.requireOrder(code);
+        if(db.queryForObject("SELECT COUNT(*) FROM internal_orders WHERE code=?",Integer.class,code)>0)
+            throw new Problem(404,"Đơn nội bộ không có hóa đơn.");
         check(code.matches("MG[A-F0-9]{13}"),"Mã đơn chưa hợp lệ.");
         var order=db.queryForObject("SELECT buyer,status,delivered IS NOT NULL FROM orders WHERE code=?"+(lock?" FOR UPDATE":""),
             (r,i)->new Order(r.getLong(1),r.getString(2),r.getBoolean(3)),code);
