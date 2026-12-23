@@ -31,7 +31,8 @@ class Payments {
     @GetMapping("/api/health")
     Object health() {
         db.queryForObject("SELECT 1",Integer.class);
-        return Map.of("revision",revision,"payos",gateway.enabled(),"webhook",gateway.webhookReady(),"mail",emailCodes.enabled());
+        return Map.of("revision",revision,"payos",gateway.enabled(),"webhook",gateway.webhookReady(),
+            "mail",emailCodes.enabled(),"orderDeskReady",shop.release()&&PracticeOrders.ready(db));
     }
 
     // Redirect query parameters are untrusted. Only a signed notification or API response can settle a payment.

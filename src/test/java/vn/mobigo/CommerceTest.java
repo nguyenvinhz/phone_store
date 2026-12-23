@@ -101,6 +101,60 @@ class CommerceTest {
     }
     @Autowired InventoryImport imports;
 
+    @Test void practiceReceiptsCoverEveryCustomerStateWithoutChangingLiveSales(){
+        var desk=new PracticeOrders(db,accounts,10);
+        var stock=db.queryForList("SELECT id,stock,version FROM offers ORDER BY id");
+        var live=orders.list(true,owner);
+        int charges=db.queryForObject("SELECT COUNT(*) FROM payos_payments",Integer.class);
+        desk.seed();
+        desk.seed();
+        assertTrue(PracticeOrders.ready(db));
+        var all=desk.list(owner);
+        assertEquals(48,all.size());
+        assertEquals(24,all.stream().filter(o->o.pickupName()!=null).count());
+        assertEquals(14,all.stream().map(o->o.events().getLast().status()).distinct().count());
+        assertEquals(3,all.stream().map(PracticeOrders.Ticket::pickupName).filter(Objects::nonNull).distinct().count());
+        assertTrue(all.stream().anyMatch(o->o.items().size()>1));
+        for(var o:all){
+            boolean pickup=o.pickupName()!=null;
+            assertEquals(o.items().stream().mapToLong(l->l.price()*l.qty()).sum()-o.discount()+o.shipping(),o.total());
+            assertEquals(pickup?0:(o.total()+9)/10,o.deposit());
+            assertEquals(pickup?"NEW":"AWAITING_STOCK",o.events().getFirst().status());
+            assertEquals(o.createdMs(),o.events().getFirst().createdMs());
+            for(int i=1;i<o.events().size();i++)assertTrue(o.events().get(i-1).createdMs()<o.events().get(i).createdMs());
+            assertTrue(o.events().getLast().createdMs()<=System.currentTimeMillis()+1000);
+        }
+        assertEquals(403,assertThrows(Problem.class,()->desk.list(buyer)).status);
+        assertEquals(live,orders.list(true,owner));
+        assertEquals(charges,db.queryForObject("SELECT COUNT(*) FROM payos_payments",Integer.class));
+        assertEquals(stock,db.queryForList("SELECT id,stock,version FROM offers ORDER BY id"));
+    }
+    @Test void practiceTransitionsRespectRolesAndStaleViews(){
+        var desk=new PracticeOrders(db,accounts,10);
+        desk.seed();
+        accounts.assign(new Accounts.Assignment("other@fixture.test","SALES"),owner);
+        var pickup=desk.list(other).stream().filter(o->o.pickupName()!=null&&o.events().size()==1).findFirst().orElseThrow();
+        var confirm=new PracticeOrders.Change(1,"CONFIRMED","");
+        assertEquals(403,assertThrows(Problem.class,()->desk.change(pickup.code(),confirm,buyer)).status);
+        desk.change(pickup.code(),confirm,other);
+        assertEquals(409,assertThrows(Problem.class,()->desk.change(pickup.code(),confirm,owner)).status);
+        assertEquals(403,assertThrows(Problem.class,()->desk.change(pickup.code(),new PracticeOrders.Change(2,"SHIPPING",""),owner)).status);
+        desk.change(pickup.code(),new PracticeOrders.Change(2,"READY_FOR_PICKUP",""),owner);
+        var delivery=desk.list(other).stream().filter(o->o.pickupName()==null&&o.events().size()==1).findFirst().orElseThrow();
+        int charges=db.queryForObject("SELECT COUNT(*) FROM payos_payments",Integer.class);
+        int step=1;
+        for(String status:List.of("DEPOSIT_READY","AWAITING_PAYMENT","NEW","CONFIRMED","SHIPPING","DELIVERED","RETURN_REQUESTED")){
+            desk.change(delivery.code(),new PracticeOrders.Change(step++,status,"Tiếp nhận yêu cầu"),other);
+        }
+        var refund=new PracticeOrders.Change(step,"REFUNDED","Đã nhận lại máy");
+        assertEquals(403,assertThrows(Problem.class,()->desk.change(delivery.code(),refund,other)).status);
+        desk.change(delivery.code(),refund,owner);
+        desk.seed();
+        assertTrue(PracticeOrders.ready(db));
+        assertEquals("REFUNDED",desk.list(other).stream().filter(o->o.code().equals(delivery.code())).findFirst().orElseThrow().events().getLast().status());
+        assertEquals(charges,db.queryForObject("SELECT COUNT(*) FROM payos_payments",Integer.class));
+    }
+
     private Storefront releaseShop(){
         var store=new Storefront(db,accounts,true);
         org.springframework.test.util.ReflectionTestUtils.setField(store,"releaseCatalog",true);

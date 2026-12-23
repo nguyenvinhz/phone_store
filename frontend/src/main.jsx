@@ -413,7 +413,7 @@ function App(){
     case 'buy':content=onlineId(+id)?<Preorder key={url} id={+id} qty={+offerId}/>:samples?<Empty title="Cửa hàng chưa nhận đơn thật"/>:<Checkout key={url} direct={{id:+id,qty:+offerId}}/>;break
     case 'success':content=<Success codes={id}/>;break
     case 'orders':content=<Orders key={key+"-orders"}/>;break
-    case 'sales':content=(staff||user?.role==='SALES')&&<Orders key={key+"-sales"} sales/>;break
+    case 'sales':content=(staff||user?.role==='SALES')&&<Orders key={key+"-sales-"+id} sales practice={id==='practice'&&store?.stockSales}/>;break
     case 'management':content=(staff||user?.role==='INVENTORY')&&<Management/>;break
     case 'trade-in':content=<TradeIn key={url} targetId={+id}/>;break
     case 'trade-desk':content=staff&&<TradeDesk/>;break
