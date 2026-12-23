@@ -52,6 +52,10 @@ class Storefront {
             "SELECT taking_orders FROM store_profile WHERE id=1"+(lock?" FOR SHARE":""),Boolean.class));
     }
 
+    boolean hasOpeningStock(){
+        return release()&&Boolean.TRUE.equals(db.queryForObject("SELECT EXISTS(SELECT 1 FROM opening_stock)",Boolean.class));
+    }
+
     boolean samples(boolean open){
         return live&&!release()&&!open&&Boolean.TRUE.equals(db.queryForObject(
             "SELECT enabled FROM sample_settings WHERE id=1",Boolean.class));
@@ -84,12 +88,14 @@ class Storefront {
                 r.getString(5),r.getString(6),r.getBoolean(7),r.getInt(8)));
         var result=new java.util.HashMap<String,Object>();
         result.put("live",live);
-        result.put("preorders",release());
+        boolean stockSales=hasOpeningStock();
+        result.put("preorders",release()&&!stockSales);
+        result.put("stockSales",stockSales);
         result.put("open",!live||info.takingOrders);
         result.put("samples",samples(info.takingOrders));
         if(manage||!info.name.isBlank())result.put("business",info);
         if(manage)result.put("ready",db.queryForObject("""
-            SELECT COUNT(*) FROM verified_offers v JOIN offers o ON o.id=v.offer
+            SELECT COUNT(*) FROM offers o JOIN (SELECT offer FROM verified_offers UNION SELECT offer FROM opening_stock) v ON o.id=v.offer
             JOIN models m ON m.id=o.model WHERE o.active AND m.active AND o.stock>0 AND o.seller=?
             """,Integer.class,Accounts.OWNER));
         return result;
@@ -99,6 +105,16 @@ class Storefront {
         String plain=java.text.Normalizer.normalize(value,java.text.Normalizer.Form.NFD)
             .replaceAll("\\p{M}","").toLowerCase(java.util.Locale.ROOT);
         return plain.matches("(?s).*\\b(mo\\s*phong|kiem thu|thu nghiem|demo|test)\\b.*");
+    }
+    record SalesSwitch(int version,boolean enabled){}
+    @PostMapping("/sales")
+    @Transactional
+    void toggle(@RequestBody SalesSwitch change,HttpSession session){
+        allow(accounts.current(session).admin()&&hasOpeningStock());
+        if(db.update("""
+            UPDATE store_profile SET taking_orders=?,version=version+1 WHERE id=1 AND version=?
+            """,change.enabled,change.version)!=1)
+            throw new Problem(409,"Thông tin vừa thay đổi. Vui lòng tải lại.");
     }
 
     @PostMapping

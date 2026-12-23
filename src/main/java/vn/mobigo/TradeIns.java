@@ -66,7 +66,7 @@ class TradeIns {
             return Map.of("id",previous.id);
         }
         // A valuation request is independent of the payment and delivery channels.
-        if(!shop.release())shop.requireOpen(true);
+        if(!shop.release()||shop.hasOpeningStock())shop.requireOpen(true);
         if(request.targetModel!=null)
             check(db.queryForObject("SELECT COUNT(*) FROM models WHERE id=? AND active",Integer.class,request.targetModel)==1,
                 "Mẫu máy mới không còn trong danh mục.");

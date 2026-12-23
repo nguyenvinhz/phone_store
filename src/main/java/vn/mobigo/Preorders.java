@@ -78,7 +78,8 @@ class Preorders {
                 FROM offers o JOIN models m ON m.id=o.model LEFT JOIN model_editions e ON e.model=m.id
                 LEFT JOIN listing_prices p ON p.offer=o.id LEFT JOIN verified_offers v ON v.offer=o.id
                 LEFT JOIN online_inventory i ON i.offer=p.offer
-                WHERE o.id=? AND o.seller=? AND o.active AND m.active FOR UPDATE
+                WHERE o.id=? AND o.seller=? AND o.active AND m.active
+                  AND NOT EXISTS(SELECT 1 FROM opening_stock s WHERE s.offer=o.id) FOR UPDATE
                 """,item.offer(),Accounts.OWNER);
             if(offers.isEmpty())throw new Problem(409,"Máy đã ngừng kinh doanh. Hãy chọn lại sản phẩm.");
             var row=offers.getFirst();

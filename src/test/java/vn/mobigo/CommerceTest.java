@@ -749,6 +749,104 @@ class CommerceTest {
         String pending=checkout.online(online,buyer).getFirst();
         assertTrue(sales.list(true,owner).stream().anyMatch(r->pending.equals(r.get("code"))));
     }
+    @Test void stockLaunchPreservesBalancesAndInternalWorkNeverBecomesASale(){
+        var store=releaseShop();
+        seed.publishCatalog();
+        seed.openStock();
+        assertTrue(store.open(false));
+        var sales=new Orders(db,accounts,warranties,tx,store);
+        var catalog=new Catalog(db,accounts,store);
+        assertTrue(catalog.catalog().get("offers").stream().allMatch(r->r.get("onlineStock")==null));
+        var work=sales.list(true,owner).stream().filter(o->"INTERNAL".equals(o.get("payment"))).toList();
+        assertEquals(4,work.size());
+        var version=db.queryForObject("SELECT version FROM store_profile WHERE id=1",Integer.class);
+        var pause=new Storefront.SalesSwitch(version,false);
+        assertThrows(Problem.class,()->store.toggle(pause,buyer));
+        store.toggle(pause,owner);
+        seed.openStock();
+        assertFalse(store.open(false));
+        assertTrue(new PickupLocations(db,accounts,store).list(false,true,buyer).isEmpty());
+        assertThrows(Problem.class,()->store.toggle(pause,owner));
+        store.toggle(new Storefront.SalesSwitch(version+1,true),owner);
+        assertTrue(store.open(false));
+        assertTrue(sales.list(false,owner).stream().noneMatch(o->"INTERNAL".equals(o.get("payment"))));
+        String code=(String)work.getFirst().get("code");
+        long device=db.queryForObject("SELECT offer FROM order_lines WHERE code=?",Long.class,code);
+        int held=stock(device);
+        seed.publishCatalog();seed.openStock();
+        assertEquals(held,stock(device));
+        assertEquals(4,db.queryForObject("SELECT COUNT(*) FROM internal_orders",Integer.class));
+        assertThrows(Problem.class,()->sales.transition(code,new Orders.Change("DELIVERED",""),owner));
+        assertThrows(Problem.class,()->sales.transition(code,new Orders.Change("INTERNAL_CHECK",""),buyer));
+        sales.transition(code,new Orders.Change("INTERNAL_CHECK",""),owner);
+        sales.transition(code,new Orders.Change("INTERNAL_DONE",""),owner);
+        assertEquals(held+1,stock(device));
+        assertThrows(Problem.class,()->sales.transition(code,new Orders.Change("INTERNAL_DONE",""),owner));
+        assertEquals(held+1,stock(device));
+        assertEquals(0,db.queryForObject("SELECT SUM(subtotal) FROM orders JOIN internal_orders USING(code)",Long.class));
+    }
+
+    @Test void liveStockReservationAtAppointmentRequiresFinalAddress() throws Exception {
+        var store=releaseShop();
+        seed.publishCatalog();seed.openStock();
+        var sales=new Orders(db,accounts,warranties,tx,store);
+        var point=new PickupLocations(db,accounts,store).list(false,buyer).stream()
+            .filter(PickupLocations.Location::appointment).findFirst().orElseThrow();
+        var production=new Checkout(db,accounts,gateway,invoices,store,10);
+        var request=new Checkout.Request(UUID.randomUUID(),"Khách hàng","0912345678","","","",false,
+            List.of(new Checkout.Item(first,1,10000000)),point.id(),point.version());
+        int before=stock(first);
+        var code=production.checkout(request,buyer).getFirst();
+        assertEquals(code,production.checkout(request,buyer).getFirst());
+        assertEquals(before-1,stock(first));
+        assertEquals(before-1,new Catalog(db,accounts,store).availability(true).get(first));
+        sales.transition(code,new Orders.Change("CONFIRMED",""),owner);
+        assertThrows(Problem.class,()->sales.transition(code,new Orders.Change("READY_FOR_PICKUP",""),owner));
+        sales.transition(code,new Orders.Change("READY_FOR_PICKUP","12 đường vào trung tâm"),owner);
+        assertEquals("12 đường vào trung tâm",sales.list(false,buyer).stream().filter(r->code.equals(r.get("code"))).findFirst().orElseThrow().get("address"));
+        sales.transition(code,new Orders.Change("CANCELLED","Đổi máy"),buyer);
+        assertEquals(before,stock(first));
+    }
+
+    @Test void deliveryLocksStockThenSalesReleasesDepositOnlyForTheBuyer() throws Exception {
+        var store=releaseShop();
+        seed.publishCatalog();seed.openStock();
+        var sales=new Orders(db,accounts,warranties,tx,store);
+        var production=new Checkout(db,accounts,gateway,invoices,store,10);
+        var pay=new Payments(db,accounts,gateway,tx,null,store);
+        var request=new Checkout.Request(UUID.randomUUID(),"Khách hàng","0912345678","12 đường vào trung tâm",
+            "","MOBI200",false,List.of(new Checkout.Item(first,1,10000000)));
+        int before=stock(first);
+        String code=production.online(request,buyer).getFirst();
+        assertEquals(before-1,stock(first));
+        assertEquals("AWAITING_STOCK",db.queryForObject("SELECT status FROM orders WHERE code=?",String.class,code));
+        assertThrows(Problem.class,()->pay.link(code,buyer));
+        assertThrows(Problem.class,()->sales.transition(code,new Orders.Change("DEPOSIT_READY",""),buyer));
+        sales.transition(code,new Orders.Change("DEPOSIT_READY",""),owner);
+        assertEquals(0,db.queryForObject("SELECT COUNT(*) FROM payos_payments WHERE token=?",Integer.class,request.token().toString()));
+        doReturn(new PayGateway.Link("stock-link","https://pay.payos.vn/web/stock-link")).when(gateway).create(anyLong(),eq(980000L),anyLong());
+        assertEquals(pay.link(code,buyer),pay.link(code,buyer));
+        assertEquals(1,db.queryForObject("SELECT COUNT(*) FROM payos_payments WHERE token=? AND amount=980000",Integer.class,request.token().toString()));
+        assertEquals(0,db.queryForObject("SELECT COUNT(*) FROM deposit_holds WHERE code=?",Integer.class,code));
+        assertThrows(Problem.class,()->sales.transition(code,new Orders.Change("CANCELLED","Đổi máy"),buyer));
+        assertEquals(before-1,stock(first));
+    }
+
+    @Test void openingBalanceDeliveryCanBeCancelledOnlyOnce() throws Exception {
+        var store=releaseShop();
+        seed.publishCatalog();seed.openStock();
+        var sales=new Orders(db,accounts,warranties,tx,store);
+        var production=new Checkout(db,accounts,gateway,invoices,store,10);
+        var request=new Checkout.Request(UUID.randomUUID(),"Khách hàng","0912345678","12 đường vào trung tâm",
+            "","",false,List.of(new Checkout.Item(first,1,10000000)));
+        int before=stock(first);
+        String code=production.online(request,buyer).getFirst();
+        assertEquals(before-1,stock(first));
+        sales.transition(code,new Orders.Change("CANCELLED","Đổi máy"),buyer);
+        assertThrows(Problem.class,()->sales.transition(code,new Orders.Change("CANCELLED","Đổi máy"),owner));
+        assertEquals(before,stock(first));
+    }
+
     @Test void liveSalesNeedSellerAndPhysicalInventoryAndIgnoreOldRestocks() throws Exception {
         var live=new Storefront(db,accounts,true);
         var shopCatalog=new Catalog(db,accounts,live);

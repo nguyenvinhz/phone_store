@@ -2,7 +2,7 @@
 
 ## Mở bán và kiểm kho
 
-Trên AWS, chủ cửa hàng công bố thông tin kinh doanh và bật nhận đơn trong trang quản lý. Mỗi phiên bản phải được xác nhận giá và số máy sẵn sàng bán. Khi chưa mở bán, chỉ hiện giá tham khảo có nguồn và ngày tra cứu. Khách đăng nhập có thể theo dõi phiên bản trong Yêu thích. Quản trị viên xem số người quan tâm theo từng phiên bản.
+MobiGo trừ chung một kho bán khi giữ máy tại quầy hoặc đặt giao tại nhà. Chủ cửa hàng có thể tạm ngừng nhận đơn từ trang quản lý. Giá và tồn đầu kỳ được khởi tạo một lần. Các lần triển khai tiếp theo giữ nguyên số dư và trạng thái cửa hàng. Đơn đã nhận vẫn cần được xử lý và đối soát khi ngừng nhận đơn mới.
 
 Khi tạm ngừng nhận đơn, hệ thống vẫn xử lý đơn đã tạo và đối soát các khoản thanh toán đang chờ. Không tạo liên kết thanh toán cho đơn từ giai đoạn thử nghiệm. Hủy đơn cũ không làm tăng kho đã kiểm. Không xóa lịch sử giao dịch. Chủ cửa hàng đối chiếu thủ công mọi khoản đã nhận trước thời điểm chuyển đổi.
 
@@ -137,11 +137,15 @@ Nhân viên không được duyệt đơn hoặc bảo hành của chính mình.
 3. Lưu một trang tính .xlsx, tối đa 2 MB và 2.000 dòng, không dùng công thức. Chọn **Nhập Excel** và kiểm tra trước khi xác nhận. Nếu trùng mã, sai thông tin hoặc kho thay đổi, hệ thống không ghi dòng nào. Khi phiên bản kho thay đổi, tải mẫu mới rồi đối chiếu số dư.
 4. Giá bán thay đổi sẽ đặt lại giá niêm yết bằng giá bán, tránh giảm giá ngoài ý muốn. Cập nhật riêng tồn kho vẫn giữ giá niêm yết. File không thay đổi trạng thái ẩn máy hoặc tự mở cửa hàng. Hệ thống lưu người thực hiện, thời gian và dữ liệu trước, sau của từng dòng.
 
-## Đơn online chờ xác nhận
+## Tồn đầu kỳ và kiểm hàng
 
-MobiGo dùng giá khởi điểm từ danh mục hiện có. Mỗi phiên bản chưa kiểm kho có hạn mức nhận đơn online. Ban đầu máy cũ có 2–4 lượt, máy mới từ 2025 có 6–15 lượt và các máy khác có 3–7 lượt. Quản trị viên đổi hạn mức và giá tại **Kho hàng → Sửa → Kho online**. Khi nhận đơn, hệ thống trừ lượt theo số máy. Hủy, nhân viên phản hồi hoặc hết 48 giờ thì trả lượt một lần. Khách chọn giao tận nhà, hẹn nhận theo khu vực hoặc tư vấn trả góp và theo dõi phản hồi trong **Đơn hàng**. Nhân viên bán hàng và quản trị viên trả lời trong **Đơn bán**. Khách có thể hủy khi chưa có phản hồi.
+Mỗi phiên bản có một số tồn bán trong `offers.stock`. Khi chuyển từ danh mục nhận đơn online, hệ thống chép số lượng mở bán và giá đã cấu hình cho từng phiên bản chưa kiểm kho. Phiên bản đã kiểm được giữ nguyên. Giỏ hàng chưa trừ kho. Khi đặt thành công, máy được trừ trong cùng giao dịch với đơn. Đơn bị hủy hoặc hết hạn hoàn kho đúng một lần. Yêu cầu cũ vẫn có thể được trả lời, không thay đổi số tồn mới.
 
-Đơn online chưa thu tiền, giữ máy vật lý hay ghi doanh thu. Ba khu vực Bến Thành, Hoàn Kiếm và Hải Châu chỉ nhận theo lịch hẹn. Nhân viên thống nhất địa chỉ cụ thể với khách. Quản trị có thể đổi tên, địa chỉ, giờ hoặc đóng từng khu vực. Muốn mở quầy cố định, dùng **Thêm điểm nhận**. Sau khi kiểm kê, quản lý nhập giá bán và tồn qua Excel, điền thông tin kinh doanh, cấu hình điểm nhận thật rồi mở bán. Khách quay lại đúng phiên bản từ yêu cầu để đặt mua theo giá và tồn mới nhất. Các giao dịch thử trước đây được giữ riêng, không chuyển thành đơn mua, đánh giá hay hóa đơn của khách.
+Bốn đơn nội bộ đầu kỳ dành cho kiểm tra máy. Mỗi đơn giữ một máy, không có khách mua, tiền thu, hóa đơn hoặc đánh giá. Trong **Đơn bán**, chọn **Nhận kiểm hàng** rồi **Hoàn tất và trả về kho**, hoặc hủy đơn để hoàn máy. Hoàn tất một đơn kiểm hàng không xác nhận cả lô.
+
+Với giao tận nhà có máy chưa kiểm đếm, cửa hàng có 48 giờ xác nhận đủ máy. Khách có 24 giờ mở cọc từ **Đơn hàng**. Cửa sổ payOS 15 phút chỉ bắt đầu khi khách bấm đặt cọc. Nếu không đủ hàng, hủy trước khi mở cọc. Với máy đã kiểm và cập nhật trong kho, khách có thể cọc ngay khi đặt giao. Chỉ xác nhận thanh toán theo kết quả đối soát payOS.
+
+Bến Thành, Hoàn Kiếm và Hải Châu nhận giữ máy theo lịch hẹn. Nhân viên phải nhập địa chỉ quầy đã thống nhất với khách trước khi báo sẵn sàng. Quản trị viên có thể mở thêm quầy có địa chỉ cố định trong **Điểm nhận hàng**.
 
 ## Chế độ trải nghiệm chỉ dành cho kiểm thử cục bộ
 

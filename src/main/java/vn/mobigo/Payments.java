@@ -51,13 +51,39 @@ class Payments {
     }
     private static long now(){return Instant.now().getEpochSecond();}
 
-    @Transactional
     @PostMapping("/api/payos/{order}/link")
     Object link(@PathVariable String order,HttpSession session) {
         if(!gateway.enabled()) throw new Problem(503,"Thanh toán payOS chưa được bật.");
-        long buyer=accounts.current(session).id();
+        long buyer=tx.execute(ignored->{
+            long id=accounts.current(session).id();
+            startDeposit(order,id);
+            return id;
+        });
+        // Commit the payment number before contacting payOS so retries always use the same number.
+        return tx.execute(ignored->openLink(order,buyer));
+    }
+
+    private void startDeposit(String order,long buyer){
         if(shop.live()&&db.queryForObject("SELECT COUNT(*) FROM live_orders WHERE code=?",Integer.class,order)==0)
             throw new Problem(409,"Phiên này đã đóng. Vui lòng kiểm tra đơn hàng trước khi đặt lại.");
+        // Do not start the 15-minute payOS window until the buyer opens a confirmed deposit.
+        var waiting=db.queryForList("""
+            SELECT o.status,o.token,d.amount,IF(h.expires<=NOW(),1,0) AS expired
+            FROM orders o JOIN delivery_deposits d ON d.code=o.code JOIN deposit_holds h ON h.code=o.code
+            WHERE o.code=? AND o.buyer=? AND o.status IN ('AWAITING_STOCK','DEPOSIT_READY') FOR UPDATE
+            """,order,buyer);
+        if(!waiting.isEmpty()){
+            var row=waiting.getFirst();
+            if(!"DEPOSIT_READY".equals(row.get("status"))||((Number)row.get("expired")).intValue()!=0)
+                throw new Problem(409,"Chưa có xác nhận hàng hoặc đã hết hạn giữ máy.");
+            shop.requireOpen(true);
+            Checkout.createPayment(db,buyer,(String)row.get("token"),((Number)row.get("amount")).longValue());
+            db.update("DELETE FROM deposit_holds WHERE code=?",order);
+            db.update("UPDATE orders SET status='AWAITING_PAYMENT' WHERE code=?",order);
+            db.update("INSERT INTO order_events(code,status,actor,reason) VALUES(?,'AWAITING_PAYMENT',?,'Mở phiên đặt cọc 15 phút')",order,buyer);
+        }
+    }
+    private Object openLink(String order,long buyer){
         long code=db.queryForObject("""
             SELECT p.order_code FROM orders o JOIN payos_payments p ON p.buyer=o.buyer AND p.token=o.token
             WHERE o.code=? AND o.buyer=?

@@ -77,7 +77,7 @@ function ImportForm({count,done,samples,training}){
     {training?<><p>Điền <b>F · Giá mẫu mới</b> hoặc <b>G · Tồn mẫu mới</b>. Nhập tổng số máy mẫu còn có thể đặt, trừ máy đã giữ. Ô trống giữ nguyên giá trị cũ.</p>
       <small>Chỉ áp dụng cho đơn mẫu. Kho thật và trạng thái mở bán không thay đổi.</small></>:<>
     <p>Điền <b>F · Giá bán mới</b> và <b>G · Tồn kho mới</b> bằng số nguyên. Nhập số máy còn có thể bán, trừ máy đã giữ. Điền 0 nếu hết hàng.</p>
-    <small>Lần đầu cần cả hai cột. Với máy đã kiểm kho, ô trống giữ nguyên giá trị cũ. Giữ nguyên các cột còn lại.</small>
+    <small>Với tồn đầu kỳ, nhập cả hai cột để xác nhận số máy đã kiểm. Với máy đã kiểm kho, ô trống giữ nguyên giá trị cũ. Giữ nguyên các cột còn lại.</small>
     {samples&&<p className="sample-explanation">Cột L và M chứa giá và tồn kho mô phỏng. Hai cột này chỉ dùng để tham khảo, không tự ghi vào kho thật.</p>}
     </>}
     {busy&&!preview&&<p role="status">{busy}</p>}

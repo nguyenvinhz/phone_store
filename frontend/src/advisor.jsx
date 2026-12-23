@@ -89,7 +89,7 @@ export function Advisor(){
         append({text:paused?'Chưa có giá tham khảo phù hợp. Bạn thử đổi mức giá hoặc hãng nhé.':'Hiện chưa có phiên bản còn hàng theo tiêu chí này. Bạn muốn đổi ngân sách, bỏ lọc hãng hay tìm mẫu khác?'})
       }else{
         const count=products.length
-        const text=products.some(p=>p.offer.sample)?'Đây là các máy phù hợp theo giá và số lượng mô phỏng. Bạn có thể đặt thử mà không cần chuyển tiền.':products.some(p=>p.offer.online)?'Bạn có thể đặt online các phiên bản này. MobiGo sẽ xác nhận hàng và lịch nhận trong mục Đơn hàng.':paused?'Cửa hàng chưa nhận đơn mới. Đây là các mẫu để so sánh theo giá tham khảo, chưa xác nhận còn hàng.':count===1?'Hiện có 1 máy còn hàng phù hợp.':`Mình tìm thấy ${count} máy còn hàng phù hợp.`
+        const text=products.some(p=>p.offer.sample)?'Đây là các máy phù hợp theo giá và số lượng mô phỏng. Bạn có thể đặt thử mà không cần chuyển tiền.':products.some(p=>p.offer.openingStock)?'Các phiên bản này đang nhận giữ máy. Nếu giao tận nhà, MobiGo xác nhận hàng trước khi mở cọc.':products.some(p=>p.offer.online)?'Bạn có thể đặt online các phiên bản này. MobiGo sẽ xác nhận hàng và lịch nhận trong mục Đơn hàng.':paused?'Cửa hàng chưa nhận đơn mới. Đây là các mẫu để so sánh theo giá tham khảo, chưa xác nhận còn hàng.':count===1?'Hiện có 1 máy còn hàng phù hợp.':`Mình tìm thấy ${count} máy còn hàng phù hợp.`
         append({text:reason?`${text} ${reason}`:text,products,comparison:comparePhones(products,query.prefs.use)})
       }
     }catch{

@@ -48,7 +48,9 @@ class Checkout {
             return pickupLocation==null?delivery:"Pickup %d v%d: %s".formatted(pickupLocation,pickupVersion,delivery);
         }
     }
-    record Line(long id,String label,int stock,long price,int qty) {}
+    record Line(long id,String label,int stock,long price,int qty,boolean openingStock) {
+        Line(long id,String label,int stock,long price,int qty){this(id,label,stock,price,qty,false);}
+    }
     record Parcel(long subtotal,long discount,long shipping,long total,long deposit,long balance,List<Line> lines) {}
     private record Pickup(long id,String name,String address,String hours) {}
 
@@ -73,9 +75,10 @@ class Checkout {
         check(request.pickupVersion!=null&&request.pickupVersion>=0,"Thiếu thông tin điểm nhận. Vui lòng chọn lại.");
         var options=db.query("""
             SELECT id,name,address,hours FROM pickup_locations WHERE id=? AND version=? AND active
-            AND (? OR EXISTS(SELECT 1 FROM verified_locations v WHERE v.location_id=pickup_locations.id))
+            AND (? OR EXISTS(SELECT 1 FROM verified_locations v WHERE v.location_id=pickup_locations.id)
+                   OR (? AND EXISTS(SELECT 1 FROM appointment_areas a WHERE a.location_id=pickup_locations.id)))
             """+(lock?" FOR SHARE":""),(r,i)->new Pickup(r.getLong(1),r.getString(2),r.getString(3),r.getString(4)),
-            request.pickupLocation,request.pickupVersion,!shop.live());
+            request.pickupLocation,request.pickupVersion,!shop.live(),shop.hasOpeningStock());
         if(options.isEmpty())throw new Problem(409,"Điểm nhận đã thay đổi. Vui lòng cập nhật thông tin hoặc chọn giao tận nơi.");
         return options.getFirst();
     }
@@ -95,13 +98,15 @@ class Checkout {
         // Lock offers in a stable order, including when two carts have a different display order.
         for(Item item:sortedItems(r.items)) {
             var rows=db.query("""
-                SELECT o.id,CONCAT(m.name,IF(e.preowned,' · Cũ',''),' · ',o.storage,' GB · ',o.color),o.stock,o.price
+                SELECT o.id,CONCAT(m.name,IF(e.preowned,' · Cũ',''),' · ',o.storage,' GB · ',o.color),o.stock,o.price,
+                    s.offer IS NOT NULL AND v.offer IS NULL
                 FROM offers o JOIN models m ON m.id=o.model
                 LEFT JOIN model_editions e ON e.model=m.id
+                LEFT JOIN opening_stock s ON s.offer=o.id LEFT JOIN verified_offers v ON v.offer=o.id
                 WHERE o.id=? AND o.seller=? AND o.active AND m.active
-                AND (? OR EXISTS(SELECT 1 FROM verified_offers v WHERE v.offer=o.id))
+                AND (? OR v.offer IS NOT NULL OR s.offer IS NOT NULL)
                 """+(lock?" FOR UPDATE":""),
-                (rs,n)->new Line(rs.getLong(1),rs.getString(2),rs.getInt(3),rs.getLong(4),item.qty),
+                (rs,n)->new Line(rs.getLong(1),rs.getString(2),rs.getInt(3),rs.getLong(4),item.qty,rs.getBoolean(5)),
                 item.offer,Accounts.OWNER,!shop.live());
             if(rows.isEmpty()) throw new Problem(409,"Sản phẩm đã ngừng bán. Vui lòng cập nhật giỏ hàng.");
             var line=rows.getFirst();
@@ -176,14 +181,9 @@ class Checkout {
         var delivery=Accounts.validateDelivery(r.recipient,r.phone,pickup==null?r.address:pickup.address);
         var p=calculate(r,buyer,true).getFirst();
         db.update("INSERT INTO checkouts VALUES(?,?,?)",buyer,token,hash);
-        String status=payment==Payment.PAYOS?"AWAITING_PAYMENT":"NEW";
-        if(payment==Payment.PAYOS) {
-            long amount=p.deposit>0?p.deposit:p.total;
-            db.update("""
-                INSERT INTO payos_payments(order_code,buyer,token,amount,expires)
-                VALUES(?,?,?,?,UNIX_TIMESTAMP()+900)
-                """,random.nextLong(1_000_000_000_000L,9_000_000_000_000L),buyer,token,amount);
-        }
+        boolean checkStock=payment==Payment.PAYOS&&p.deposit>0&&p.lines.stream().anyMatch(Line::openingStock);
+        String status=checkStock?"AWAITING_STOCK":payment==Payment.PAYOS?"AWAITING_PAYMENT":"NEW";
+        if(payment==Payment.PAYOS&&!checkStock)createPayment(db,buyer,token,p.deposit>0?p.deposit:p.total);
         String code="MG"+UUID.randomUUID().toString().replace("-","").substring(0,13).toUpperCase(Locale.ROOT);
         db.update("""
             INSERT INTO orders(code,buyer,seller,token,recipient,phone,address,note,subtotal,discount,shipping,status)
@@ -192,6 +192,7 @@ class Checkout {
         if(shop.live())db.update("INSERT INTO live_orders(code) VALUES(?)",code);
         if(pickup!=null) db.update("INSERT INTO order_pickups(code,location_id,location_name,hours) VALUES(?,?,?,?)",
             code,pickup.id,pickup.name,pickup.hours);
+        if(checkStock)db.update("INSERT INTO deposit_holds(code,expires) VALUES(?,NOW()+INTERVAL 48 HOUR)",code);
         if(pickup!=null&&payment==Payment.COD&&depositPercent>0)
             db.update("INSERT INTO pickup_holds(code,expires) VALUES(?,NOW()+INTERVAL 48 HOUR)",code);
         if(payment==Payment.PAYOS&&p.deposit>0)
@@ -204,5 +205,12 @@ class Checkout {
         }
         db.update("INSERT INTO order_events(code,status,actor,reason) VALUES(?,?,?,'')",code,status,buyer);
         return List.of(code);
+    }
+
+    static void createPayment(JdbcTemplate db,long buyer,String token,long amount){
+        db.update("""
+            INSERT INTO payos_payments(order_code,buyer,token,amount,expires)
+            VALUES(?,?,?,?,UNIX_TIMESTAMP()+900)
+            """,random.nextLong(1_000_000_000_000L,9_000_000_000_000L),buyer,token,amount);
     }
 }

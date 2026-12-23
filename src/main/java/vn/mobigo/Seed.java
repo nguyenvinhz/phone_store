@@ -33,6 +33,7 @@ class Seed implements ApplicationRunner {
         importPriceSnapshot();
         if(live&&releaseCatalog){
             publishCatalog();
+            openStock();
         }else if(live){
             seedSamples();
             sampleOrders.restoreHoldDeadlines();
@@ -84,6 +85,47 @@ class Seed implements ApplicationRunner {
             INSERT IGNORE INTO pickup_locations(name,address,hours,active) VALUES(?,?,?,true)
             """,name,address,"Theo lịch hẹn với nhân viên")==1)
             db.update("INSERT INTO appointment_areas VALUES(LAST_INSERT_ID())");
+    }
+
+    // A one-time opening balance for the original online store. Never refill stock on restart.
+    void openStock(){
+        if(db.update("INSERT IGNORE INTO catalog_imports(name) VALUES('opening-stock-v1')")==0)return;
+        if(db.update("""
+            UPDATE store_profile SET taking_orders=true,version=version+1
+            WHERE id=1 AND business_name='MobiGo Online' AND version=1 AND NOT taking_orders
+            """)!=1)return;
+        db.update("""
+            INSERT INTO opening_stock(offer,units)
+            SELECT o.id,i.capacity FROM offers o JOIN online_inventory i ON i.offer=o.id
+            JOIN models m ON m.id=o.model JOIN listing_prices p ON p.offer=o.id
+            LEFT JOIN verified_offers v ON v.offer=o.id
+            WHERE o.seller=? AND o.active AND m.active AND v.offer IS NULL
+            """,Accounts.OWNER);
+        db.update("""
+            UPDATE offers o JOIN opening_stock s ON s.offer=o.id JOIN listing_prices p ON p.offer=o.id
+            SET o.stock=s.units,o.price=p.price,o.original=p.price,o.version=o.version+1
+            """);
+        // Internal inspection orders reserve a device, never represent a customer or a sale.
+        for(String model:List.of("iPhone 17 Pro Max","Samsung Galaxy S25 Ultra","Xiaomi 15 Ultra","OPPO Reno14 5G")){
+            var rows=db.queryForList("""
+                SELECT o.id,CONCAT(m.name,' · ',o.storage,' GB · ',o.color) AS label
+                FROM offers o JOIN models m ON m.id=o.model JOIN opening_stock s ON s.offer=o.id
+                WHERE m.name=? AND o.stock>=2 ORDER BY o.stock DESC,o.id LIMIT 1 FOR UPDATE
+                """,model);
+            if(rows.isEmpty())continue;
+            var item=rows.getFirst();
+            String token=java.util.UUID.randomUUID().toString(),code="NB"+token.replace("-","").substring(0,13).toUpperCase(java.util.Locale.ROOT);
+            db.update("INSERT INTO checkouts VALUES(?,?,?)",Accounts.OWNER,token,"INTERNAL");
+            db.update("""
+                INSERT INTO orders(code,buyer,seller,token,recipient,phone,address,note,subtotal,discount,shipping,status)
+                VALUES(?,?,?,?,'Bộ phận kiểm kho','','Kho MobiGo','Đối chiếu phiên bản, phụ kiện và tình trạng máy trước khi mở bán.',0,0,0,'INTERNAL_NEW')
+                """,code,Accounts.OWNER,Accounts.OWNER,token);
+            db.update("INSERT INTO internal_orders VALUES(?)",code);
+            db.update("INSERT INTO live_orders VALUES(?)",code);
+            db.update("INSERT INTO order_lines VALUES(?,?,?,0,1)",code,item.get("id"),item.get("label"));
+            db.update("UPDATE offers SET stock=stock-1,version=version+1 WHERE id=?",item.get("id"));
+            db.update("INSERT INTO order_events(code,status,actor,reason) VALUES(?,'INTERNAL_NEW',?,'Giữ 1 máy để kiểm hàng')",code,Accounts.OWNER);
+        }
     }
 
     void seedSamples(){

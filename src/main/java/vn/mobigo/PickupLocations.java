@@ -28,7 +28,7 @@ class PickupLocations {
                         @RequestParam(defaultValue="false") boolean appointments,HttpSession session) {
         if(manage) allow(accounts.current(session).admin());
         boolean counters=manage||shop.open(false);
-        boolean areas=shop.release()&&(manage||appointments);
+        boolean areas=shop.release()&&(manage||(shop.hasOpeningStock()?counters:appointments));
         if(!counters&&!areas)return List.of();
         return db.query("""
             SELECT id,name,address,hours,(active AND (? OR v.location_id IS NOT NULL OR a.location_id IS NOT NULL)) AS published,
