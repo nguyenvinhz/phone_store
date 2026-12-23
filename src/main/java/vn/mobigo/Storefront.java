@@ -136,8 +136,16 @@ class Storefront {
         if(live&&input.takingOrders)db.update("UPDATE sample_settings SET enabled=false WHERE id=1");
     }
 
+    boolean isTrial(String code){
+        return Boolean.TRUE.equals(db.queryForObject("SELECT EXISTS(SELECT 1 FROM trial_orders WHERE code=?)",Boolean.class,code));
+    }
+    void requireCommercialOrder(String code){
+        if(isTrial(code))throw new Problem(409,"Chức năng này không áp dụng cho đơn thử nghiệm.");
+    }
+
     // Never let a cancellation from before the production cutover create physical stock.
     void restock(String code) {
+        if(isTrial(code)&&db.update("UPDATE trial_orders SET allocated=false WHERE code=? AND allocated",code)==0)return;
         db.update("""
             UPDATE offers o JOIN order_lines l ON o.id=l.offer
             SET o.stock=o.stock+l.qty,o.version=o.version+1 WHERE l.code=?

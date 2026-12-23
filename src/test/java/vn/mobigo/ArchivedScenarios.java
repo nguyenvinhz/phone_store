@@ -1,92 +1,16 @@
 package vn.mobigo;
 
-import jakarta.servlet.http.HttpSession;
 import java.sql.Timestamp;
 import java.time.Instant;
 import java.util.*;
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.jdbc.core.JdbcTemplate;
-import org.springframework.transaction.annotation.Transactional;
-import org.springframework.web.bind.annotation.*;
-import static vn.mobigo.Problem.*;
 
-// Staff-only customer scenarios. No live buyer, checkout, payment, stock or fulfilment records.
-@RestController
-@RequestMapping("/api/practice-orders")
-class PracticeOrders {
+// Recreate the archived v31 dataset only on the disposable test database.
+class ArchivedScenarios {
     private final JdbcTemplate db;
-    private final Accounts accounts;
-    private final int percent;
-    PracticeOrders(JdbcTemplate db,Accounts accounts,@Value("${mobigo.delivery-deposit-percent:10}") int percent){
-        this.db=db; this.accounts=accounts; this.percent=percent;
-    }
+    private final int percent=10;
+    ArchivedScenarios(JdbcTemplate db){this.db=db;}
     record Line(long offer,String label,String image,long price,int qty) {}
-    record Event(String status,String reason,long createdMs) {}
-    record Ticket(String code,String recipient,String phone,String address,String pickupName,
-                  long shipping,long discount,long total,long deposit,long createdMs,
-                  List<Line> items,List<Event> events,List<String> actions) {}
-    record Change(int step,String status,String reason) {}
-
-    private static List<String> actions(String status,boolean pickup,boolean admin){
-        return switch(status){
-            case "AWAITING_STOCK" -> List.of("DEPOSIT_READY","CANCELLED");
-            case "DEPOSIT_READY" -> List.of("AWAITING_PAYMENT","CANCELLED");
-            case "AWAITING_PAYMENT" -> List.of("NEW","CANCELLED");
-            case "NEW" -> List.of("CONFIRMED",pickup?"CANCELLED":"CANCEL_REQUESTED");
-            case "CONFIRMED" -> pickup?List.of("READY_FOR_PICKUP","CANCELLED"):List.of("SHIPPING","CANCEL_REQUESTED");
-            case "READY_FOR_PICKUP" -> List.of("DELIVERED","UNDELIVERED","CANCELLED");
-            case "SHIPPING" -> List.of("DELIVERED","UNDELIVERED");
-            case "DELIVERED" -> List.of("RETURN_REQUESTED");
-            case "RETURN_REQUESTED" -> admin?List.of("REFUNDED","REJECTED"):List.of();
-            case "UNDELIVERED","CANCEL_REQUESTED" -> admin&&!pickup?List.of("REFUNDED"):List.of();
-            default -> List.of();
-        };
-    }
-
-    @GetMapping
-    @Transactional(readOnly=true)
-    List<Ticket> list(HttpSession session){
-        var user=accounts.current(session);
-        allow(user.sales());
-        Map<String,List<Line>> lines=new HashMap<>();
-        Map<String,List<Event>> events=new HashMap<>();
-        db.query("SELECT * FROM practice_lines ORDER BY code,offer",r->{
-            lines.computeIfAbsent(r.getString("code"),k->new ArrayList<>()).add(new Line(r.getLong("offer"),
-                r.getString("label"),r.getString("image"),r.getLong("price"),r.getInt("qty")));
-        });
-        db.query("SELECT * FROM practice_events ORDER BY code,step_no",r->{
-            events.computeIfAbsent(r.getString("code"),k->new ArrayList<>()).add(new Event(r.getString("status"),
-                r.getString("reason"),r.getTimestamp("created").getTime()));
-        });
-        return db.query("SELECT * FROM practice_orders ORDER BY created DESC,code",(r,i)->{
-            String code=r.getString("code"),point=r.getString("pickup_name");
-            var items=lines.get(code);
-            var history=events.get(code);
-            long shipping=r.getLong("shipping"),discount=r.getLong("discount");
-            long total=items.stream().mapToLong(l->l.price*l.qty).sum()+shipping-discount;
-            return new Ticket(code,r.getString("recipient"),r.getString("phone"),r.getString("address"),point,
-                shipping,discount,total,r.getLong("deposit"),r.getTimestamp("created").getTime(),items,history,
-                actions(history.getLast().status,point!=null,user.admin()));
-        });
-    }
-
-    @PostMapping("/{code}")
-    @Transactional
-    void change(@PathVariable String code,@RequestBody Change change,HttpSession session){
-        var user=accounts.current(session);
-        allow(user.sales());
-        var points=db.query("SELECT pickup_name IS NOT NULL FROM practice_orders WHERE code=? FOR UPDATE",
-            (r,i)->r.getBoolean(1),code);
-        if(points.isEmpty())throw new Problem(404,"Không tìm thấy đơn giả lập.");
-        var current=db.queryForMap("SELECT step_no,status FROM practice_events WHERE code=? ORDER BY step_no DESC LIMIT 1 FOR UPDATE",code);
-        if(((Number)current.get("step_no")).intValue()!=change.step)
-            throw new Problem(409,"Đơn vừa thay đổi. Hãy đóng và mở lại chi tiết đơn.");
-        String next=clean(change.status,2,30,"Trạng thái");
-        allow(actions((String)current.get("status"),points.getFirst(),user.admin()).contains(next));
-        boolean required=Set.of("CANCELLED","CANCEL_REQUESTED","UNDELIVERED","RETURN_REQUESTED","REFUNDED","REJECTED").contains(next);
-        String note=clean(change.reason,required?3:0,300,"Ghi chú");
-        db.update("INSERT INTO practice_events VALUES(?,?,?,?,NOW(3),?)",code,change.step+1,next,note,user.id());
-    }
 
     private static final List<String> PICKUP=List.of(
         "NEW","CONFIRMED","READY_FOR_PICKUP","NEW","READY_FOR_PICKUP","CONFIRMED",
@@ -121,19 +45,6 @@ class PracticeOrders {
         return result;
     }
 
-    // Health check reports only the immutable scenario set, never live sales or staff activity.
-    static boolean ready(JdbcTemplate db){
-        return Boolean.TRUE.equals(db.queryForObject("""
-            SELECT COUNT(*)=48 AND COUNT(p.pickup_name)=24 AND COUNT(DISTINCT e.status)=14
-            FROM practice_orders p JOIN (
-                SELECT code,MAX(step_no) AS last_step FROM practice_events WHERE actor IS NULL GROUP BY code
-            ) s ON s.code=p.code
-            JOIN practice_events e ON e.code=p.code AND e.step_no=s.last_step
-            WHERE EXISTS(SELECT 1 FROM practice_lines l WHERE l.code=p.code)
-            """,Boolean.class));
-    }
-
-    // Run inside the startup transaction. Subsequent deploys preserve work by staff.
     void seed(){
         if(db.update("INSERT IGNORE INTO catalog_imports(name) VALUES('practice-orders-v1')")==0)return;
         var variants=db.query("""

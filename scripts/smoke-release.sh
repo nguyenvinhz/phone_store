@@ -32,7 +32,7 @@ for attempt in {1..45}; do
   if curl -fsS --max-time 3 http://127.0.0.1:8080/api/health 2>/dev/null | jq -e '.revision=="smoke" and .payos==true and .webhook==false and .orderDeskReady==true'; then
     shop / | grep -q 'MobiGo'
     shop /inventory-xlsx.js >/dev/null
-    for path in /api/inventory/imports /api/inventory /api/staff /api/practice-orders; do
+    for path in /api/inventory/imports /api/inventory /api/staff '/api/orders?sales=true'; do
       test "$(curl -sS -H 'Host: example.test' -o /dev/null -w '%{http_code}' "http://127.0.0.1:8080$path")" = 401
     done
     node frontend/test-inventory.mjs
