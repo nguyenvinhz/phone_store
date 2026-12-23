@@ -101,60 +101,143 @@ class CommerceTest {
     }
     @Autowired InventoryImport imports;
 
-    @Test void practiceReceiptsCoverEveryCustomerStateWithoutChangingLiveSales(){
-        var desk=new PracticeOrders(db,accounts,10);
-        var stock=db.queryForList("SELECT id,stock,version FROM offers ORDER BY id");
-        var live=orders.list(true,owner);
-        int charges=db.queryForObject("SELECT COUNT(*) FROM payos_payments",Integer.class);
-        desk.seed();
-        desk.seed();
-        assertTrue(PracticeOrders.ready(db));
-        var all=desk.list(owner);
-        assertEquals(48,all.size());
-        assertEquals(24,all.stream().filter(o->o.pickupName()!=null).count());
-        assertEquals(14,all.stream().map(o->o.events().getLast().status()).distinct().count());
-        assertEquals(3,all.stream().map(PracticeOrders.Ticket::pickupName).filter(Objects::nonNull).distinct().count());
-        assertTrue(all.stream().anyMatch(o->o.items().size()>1));
-        for(var o:all){
-            boolean pickup=o.pickupName()!=null;
-            assertEquals(o.items().stream().mapToLong(l->l.price()*l.qty()).sum()-o.discount()+o.shipping(),o.total());
-            assertEquals(pickup?0:(o.total()+9)/10,o.deposit());
-            assertEquals(pickup?"NEW":"AWAITING_STOCK",o.events().getFirst().status());
-            assertEquals(o.createdMs(),o.events().getFirst().createdMs());
-            for(int i=1;i<o.events().size();i++)assertTrue(o.events().get(i-1).createdMs()<o.events().get(i).createdMs());
-            assertTrue(o.events().getLast().createdMs()<=System.currentTimeMillis()+1000);
-        }
-        assertEquals(403,assertThrows(Problem.class,()->desk.list(buyer)).status);
-        assertEquals(live,orders.list(true,owner));
-        assertEquals(charges,db.queryForObject("SELECT COUNT(*) FROM payos_payments",Integer.class));
-        assertEquals(stock,db.queryForList("SELECT id,stock,version FROM offers ORDER BY id"));
+    private CustomerOrderImport prepareImport(){
+        db.update("UPDATE store_profile SET taking_orders=true WHERE id=1");
+        db.update("UPDATE offers SET stock=GREATEST(stock,5)");
+        for(String area:List.of("Bến Thành","Hoàn Kiếm","Hải Châu"))
+            db.update("INSERT IGNORE INTO pickup_locations(name,address,hours,active) VALUES(?,?,'Theo lịch hẹn',true)",
+                "Quầy "+area,"Khu vực "+area);
+        new ArchivedScenarios(db).seed();
+        String key=db.queryForObject("SELECT SHA2(CONCAT('mobigo/qa-purchases/',LOWER(email)),256) FROM accounts WHERE id=4",String.class);
+        return new CustomerOrderImport(db,key);
     }
-    @Test void practiceTransitionsRespectRolesAndStaleViews(){
-        var desk=new PracticeOrders(db,accounts,10);
-        desk.seed();
-        accounts.assign(new Accounts.Assignment("other@fixture.test","SALES"),owner);
-        var pickup=desk.list(other).stream().filter(o->o.pickupName()!=null&&o.events().size()==1).findFirst().orElseThrow();
-        var confirm=new PracticeOrders.Change(1,"CONFIRMED","");
-        assertEquals(403,assertThrows(Problem.class,()->desk.change(pickup.code(),confirm,buyer)).status);
-        desk.change(pickup.code(),confirm,other);
-        assertEquals(409,assertThrows(Problem.class,()->desk.change(pickup.code(),confirm,owner)).status);
-        assertEquals(403,assertThrows(Problem.class,()->desk.change(pickup.code(),new PracticeOrders.Change(2,"SHIPPING",""),owner)).status);
-        desk.change(pickup.code(),new PracticeOrders.Change(2,"READY_FOR_PICKUP",""),owner);
-        var delivery=desk.list(other).stream().filter(o->o.pickupName()==null&&o.events().size()==1).findFirst().orElseThrow();
-        int charges=db.queryForObject("SELECT COUNT(*) FROM payos_payments",Integer.class);
-        int step=1;
-        for(String status:List.of("DEPOSIT_READY","AWAITING_PAYMENT","NEW","CONFIRMED","SHIPPING","DELIVERED","RETURN_REQUESTED")){
-            desk.change(delivery.code(),new PracticeOrders.Change(step++,status,"Tiếp nhận yêu cầu"),other);
-        }
-        var refund=new PracticeOrders.Change(step,"REFUNDED","Đã nhận lại máy");
-        assertEquals(403,assertThrows(Problem.class,()->desk.change(delivery.code(),refund,other)).status);
-        desk.change(delivery.code(),refund,owner);
-        desk.seed();
-        assertTrue(PracticeOrders.ready(db));
-        assertEquals("REFUNDED",desk.list(other).stream().filter(o->o.code().equals(delivery.code())).findFirst().orElseThrow().events().getLast().status());
-        assertEquals(charges,db.queryForObject("SELECT COUNT(*) FROM payos_payments",Integer.class));
+    private CustomerOrderImport linkPurchases(){
+        var upgrade=prepareImport();
+        upgrade.run();
+        return upgrade;
     }
 
+    private Map<String,Object> ticket(Orders desk,MockHttpSession who,boolean staff,String code){
+        return desk.list(staff,who).stream().filter(o->o.get("code").equals(code)).findFirst().orElseThrow();
+    }
+    private String trial(String status,boolean pickup){
+        return db.queryForObject("""
+            SELECT o.code FROM orders o JOIN trial_orders t ON t.code=o.code
+            LEFT JOIN order_pickups k ON k.code=o.code
+            WHERE o.status=? AND (k.code IS NOT NULL)=? ORDER BY o.code LIMIT 1
+            """,String.class,status,pickup);
+    }
+    private int trialBalance(String code){
+        return db.queryForObject("SELECT SUM(o.stock) FROM offers o JOIN order_lines l ON o.id=l.offer WHERE l.code=?",Integer.class,code);
+    }
+    private int units(String code){
+        return db.queryForObject("SELECT SUM(qty) FROM order_lines WHERE code=?",Integer.class,code);
+    }
+    @Test void importDoesNotReservePartialOrdersOrRefillOnRestart(){
+        var upgrade=prepareImport();
+        String code=db.queryForObject("""
+            SELECT l.code FROM practice_lines l JOIN practice_events e ON e.code=l.code
+            WHERE e.step_no=(SELECT MAX(x.step_no) FROM practice_events x WHERE x.code=l.code)
+            AND e.status IN ('NEW','CONFIRMED','SHIPPING','READY_FOR_PICKUP')
+            GROUP BY l.code HAVING COUNT(*)>1 LIMIT 1
+            """,String.class);
+        long unavailable=db.queryForObject("SELECT MAX(offer) FROM practice_lines WHERE code=?",Long.class,code);
+        db.update("UPDATE offers SET stock=0 WHERE id=?",unavailable);
+        int before=db.queryForObject("SELECT SUM(stock) FROM offers",Integer.class);
+        upgrade.run();
+        assertEquals("CANCELLED",db.queryForObject("SELECT status FROM orders WHERE code=?",String.class,code));
+        assertEquals(0,db.queryForObject("SELECT COUNT(*) FROM trial_orders WHERE code=? AND allocated",Integer.class,code));
+        int held=db.queryForObject("SELECT SUM(qty) FROM order_lines l JOIN trial_orders t ON t.code=l.code WHERE allocated",Integer.class);
+        assertEquals(before-held,db.queryForObject("SELECT SUM(stock) FROM offers",Integer.class));
+        db.update("UPDATE offers SET stock=10 WHERE id=?",unavailable);
+        upgrade.run();
+        assertEquals(10,db.queryForObject("SELECT stock FROM offers WHERE id=?",Integer.class,unavailable));
+        assertEquals("CANCELLED",db.queryForObject("SELECT status FROM orders WHERE code=?",String.class,code));
+    }
+    @Test void archivedOrdersBecomeSharedPurchasesExactlyOnce(){
+        var live=releaseShop();
+        var desk=new Orders(db,accounts,warranties,tx,live);
+        var starting=desk.list(false,other);
+        db.update("UPDATE offers SET stock=GREATEST(stock,5)");
+        int stock=db.queryForObject("SELECT SUM(stock) FROM offers",Integer.class);
+        new ArchivedScenarios(db).seed();
+        new CustomerOrderImport(db,"unknown").run();
+        assertFalse(CustomerOrderImport.ready(db));
+        assertEquals(stock,db.queryForObject("SELECT SUM(stock) FROM offers",Integer.class));
+        var upgrade=linkPurchases();
+        upgrade.run();
+        assertTrue(CustomerOrderImport.ready(db));
+        var visible=desk.list(false,buyer).stream().filter(o->o.get("code").toString().startsWith("GL-")).toList();
+        assertEquals(48,visible.size());
+        assertEquals(24,visible.stream().filter(o->o.get("pickupName")!=null).count());
+        assertEquals(14,visible.stream().map(o->o.get("status")).distinct().count());
+        assertEquals(48,desk.list(true,owner).stream().filter(o->o.get("code").toString().startsWith("GL-")).count());
+        assertEquals(24,db.queryForObject("SELECT SUM(qty) FROM order_lines l JOIN trial_orders t ON l.code=t.code WHERE allocated",Integer.class));
+        assertEquals(stock-24,db.queryForObject("SELECT SUM(stock) FROM offers",Integer.class));
+        assertEquals(starting,desk.list(false,other));
+        assertEquals(403,assertThrows(Problem.class,()->desk.list(true,other)).status);
+        for(var o:visible){
+            var events=(List<?>)o.get("events");
+            assertFalse(events.isEmpty());
+            assertEquals(o.get("status"),((Map<?,?>)events.getLast()).get("status"));
+        }
+        assertEquals(0,db.queryForObject("""
+            SELECT COUNT(*) FROM orders o JOIN trial_orders x ON x.code=o.code
+            JOIN payos_payments p ON o.buyer=p.buyer AND o.token=p.token
+            """,Integer.class));
+    }
+    @Test void staffAndCustomerShareEventsAndReversals(){
+        linkPurchases();
+        var desk=new Orders(db,accounts,warranties,tx,releaseShop());
+        String code=trial("NEW",true);
+        var confirm=new Orders.Change("CONFIRMED","");
+        assertEquals(403,assertThrows(Problem.class,()->desk.transition(code,confirm,other)).status);
+        accounts.assign(new Accounts.Assignment("other@fixture.test","SALES"),owner);
+        int afterHold=trialBalance(code);
+        desk.transition(code,confirm,other);
+        assertEquals("CONFIRMED",ticket(desk,buyer,false,code).get("status"));
+        desk.transition(code,new Orders.Change("READY_FOR_PICKUP","Quầy nhận máy số 1, tầng trệt"),owner);
+        assertEquals("READY_FOR_PICKUP",ticket(desk,buyer,false,code).get("status"));
+        assertEquals(afterHold,trialBalance(code));
+        var cancel=new Orders.Change("CANCELLED","Đổi thời gian nhận");
+        desk.transition(code,cancel,buyer);
+        assertEquals("CANCELLED",ticket(desk,other,true,code).get("status"));
+        assertEquals(409,assertThrows(Problem.class,()->desk.transition(code,cancel,owner)).status);
+        assertEquals(afterHold+units(code),trialBalance(code));
+        String shipping=trial("SHIPPING",false);
+        int prior=trialBalance(shipping);
+        desk.transition(shipping,new Orders.Change("UNDELIVERED","Không liên hệ được"),other);
+        assertEquals(prior+units(shipping),trialBalance(shipping));
+        assertEquals(true,ticket(desk,buyer,false,shipping).get("refundDue"));
+        desk.transition(shipping,new Orders.Change("REFUNDED","Hoàn cọc thử"),owner);
+        assertEquals(prior+units(shipping),trialBalance(shipping));
+        String historical=trial("RETURN_REQUESTED",true);
+        int opening=trialBalance(historical);
+        desk.transition(historical,new Orders.Change("REFUNDED","Nhận máy cũ"),owner);
+        assertEquals(opening,trialBalance(historical));
+    }
+    @Test void testBuyerCanExerciseDepositsButCannotUseRealPaymentOrPublishReviews(){
+        linkPurchases();
+        var live=releaseShop();
+        var desk=new Orders(db,accounts,warranties,tx,live);
+        String code=trial("AWAITING_STOCK",false);
+        int held=trialBalance(code);
+        desk.transition(code,new Orders.Change("DEPOSIT_READY",""),owner);
+        assertEquals(409,assertThrows(Problem.class,()->payments.link(code,buyer)).status);
+        assertEquals("RESERVED",ticket(desk,buyer,false,code).get("payment"));
+        var begin=new Orders.Change("AWAITING_PAYMENT","");
+        assertThrows(Problem.class,()->desk.transition(code,begin,owner));
+        desk.transition(code,begin,buyer);
+        assertEquals("PENDING",ticket(desk,owner,true,code).get("payment"));
+        desk.transition(code,new Orders.Change("NEW",""),buyer);
+        assertEquals("DEPOSIT_PAID",ticket(desk,owner,true,code).get("payment"));
+        assertThrows(Problem.class,()->desk.transition(code,new Orders.Change("CANCELLED","Không nhận"),owner));
+        desk.transition(code,new Orders.Change("CANCEL_REQUESTED","Đổi máy"),buyer);
+        desk.transition(code,new Orders.Change("REFUNDED","Hoàn cọc thử"),owner);
+        assertEquals(held+units(code),trialBalance(code));
+        String delivered=trial("DELIVERED",true);
+        assertEquals(409,assertThrows(Problem.class,()->desk.review(delivered,new Orders.Review(first,5,"Rất tốt"),buyer)).status);
+    }
     private Storefront releaseShop(){
         var store=new Storefront(db,accounts,true);
         org.springframework.test.util.ReflectionTestUtils.setField(store,"releaseCatalog",true);

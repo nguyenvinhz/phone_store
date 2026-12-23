@@ -19,9 +19,9 @@ class Seed implements ApplicationRunner {
     @Value("${mobigo.live:false}") private boolean live;
     @Value("${mobigo.release-catalog:true}") private boolean releaseCatalog;
     private final SampleOrders sampleOrders;
-    private final PracticeOrders practice;
-    Seed(JdbcTemplate db,SampleOrders sampleOrders,PracticeOrders practice, @Value("${mobigo.seed-password:}") String password) {
-        this.db=db; this.password=password; this.sampleOrders=sampleOrders; this.practice=practice;
+    private final CustomerOrderImport imported;
+    Seed(JdbcTemplate db,SampleOrders sampleOrders,CustomerOrderImport imported, @Value("${mobigo.seed-password:}") String password) {
+        this.db=db; this.password=password; this.sampleOrders=sampleOrders; this.imported=imported;
     }
     @Override @Transactional(rollbackFor=IOException.class)
     public void run(ApplicationArguments args) throws IOException {
@@ -35,7 +35,7 @@ class Seed implements ApplicationRunner {
         if(live&&releaseCatalog){
             publishCatalog();
             openStock();
-            practice.seed();
+            imported.run();
         }else if(live){
             seedSamples();
             sampleOrders.restoreHoldDeadlines();

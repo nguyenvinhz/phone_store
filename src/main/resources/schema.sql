@@ -571,3 +571,9 @@ CREATE TABLE IF NOT EXISTS practice_events(
  PRIMARY KEY(code,step_no),
  FOREIGN KEY(code) REFERENCES practice_orders(code)
 );
+CREATE TABLE IF NOT EXISTS trial_orders(
+ code CHAR(15) PRIMARY KEY,
+ allocated BOOLEAN NOT NULL,
+ deposit_confirmed BOOLEAN NOT NULL,
+ FOREIGN KEY(code) REFERENCES orders(code)
+);

@@ -142,6 +142,7 @@ class Invoices {
 
     private Order allowOrder(String code,Accounts.User user,boolean lock) {
         shop.requireOrder(code);
+        shop.requireCommercialOrder(code);
         if(db.queryForObject("SELECT COUNT(*) FROM internal_orders WHERE code=?",Integer.class,code)>0)
             throw new Problem(404,"Đơn nội bộ không có hóa đơn.");
         check(code.matches("MG[A-F0-9]{13}"),"Mã đơn chưa hợp lệ.");

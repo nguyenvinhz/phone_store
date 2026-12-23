@@ -35,8 +35,12 @@ class Orders {
                 t.subtotal+t.shipping-t.discount AS total,t.status,t.created,UNIX_TIMESTAMP(t.created)*1000 AS createdMs,
                 IFNULL(t.delivered>=NOW()-INTERVAL 7 DAY,0) AS returnable,t.delivered IS NOT NULL AS received,
                 w.code IS NOT NULL AS isInternal,a.location_id IS NOT NULL AS appointment,
+                x.code IS NOT NULL AS isTrial,IFNULL(x.allocated,0) AS allocated,
                 CASE WHEN w.code IS NOT NULL THEN 'INTERNAL'
                      WHEN t.status IN ('AWAITING_STOCK','DEPOSIT_READY') THEN 'RESERVED'
+                     WHEN x.deposit_confirmed THEN 'DEPOSIT_PAID'
+                     WHEN x.code IS NOT NULL AND t.status='AWAITING_PAYMENT' THEN 'PENDING'
+                     WHEN x.code IS NOT NULL AND d.code IS NOT NULL THEN 'CANCELLED'
                      WHEN f.id IS NOT NULL THEN 'INSTALLMENT'
                      WHEN d.code IS NOT NULL AND p.state='PAID' THEN 'DEPOSIT_PAID'
                      ELSE COALESCE(p.state,'COD') END AS payment,
@@ -44,13 +48,14 @@ class Orders {
                 IF(?,NULL,p.amount) AS paymentTotal,t.buyer AS buyerId,
                 k.location_name AS pickupName,k.hours AS pickupHours,
                 UNIX_TIMESTAMP(COALESCE(h.expires,dh.expires))*1000 AS pickupExpires,
-                COALESCE(d.amount,0) AS deposit,IF(p.state='PAID',COALESCE(d.amount,0),0) AS depositPaid,
+                COALESCE(d.amount,0) AS deposit,IF(p.state='PAID' OR x.deposit_confirmed,COALESCE(d.amount,0),0) AS depositPaid,
                 b.code IS NOT NULL AS invoiceRequested,b.source IS NOT NULL AS invoiceIssued
             FROM orders t
             LEFT JOIN payos_payments p ON p.buyer=t.buyer AND p.token=t.token
             LEFT JOIN order_pickups k ON k.code=t.code
             LEFT JOIN appointment_areas a ON a.location_id=k.location_id
             LEFT JOIN internal_orders w ON w.code=t.code
+            LEFT JOIN trial_orders x ON x.code=t.code
             LEFT JOIN pickup_holds h ON h.code=t.code LEFT JOIN deposit_holds dh ON dh.code=t.code
             LEFT JOIN delivery_deposits d ON d.code=t.code
             LEFT JOIN installment_requests f ON f.order_code=t.code
@@ -99,7 +104,7 @@ class Orders {
         "SHIPPING",Set.of("DELIVERED","UNDELIVERED"),
         "RETURN_REQUESTED",Set.of("REFUNDED","REJECTED"));
     record Change(String status,String reason) {}
-    record State(long buyer,String status,boolean withinWeek,boolean pickup,boolean installment,boolean deposit,boolean expiredHold) {}
+    record State(long buyer,String status,boolean withinWeek,boolean pickup,boolean installment,boolean deposit,boolean expiredHold,boolean trial,boolean confirmedDeposit) {}
     @PostMapping("/{code}")
     @Transactional
     void transition(@PathVariable String code,@RequestBody Change c,HttpSession session) {
@@ -107,12 +112,13 @@ class Orders {
         shop.requireOrder(code);
         var t=db.queryForObject("""
             SELECT o.buyer,o.status,o.delivered>=NOW()-INTERVAL 7 DAY,k.code IS NOT NULL,f.id IS NOT NULL,
-                d.code IS NOT NULL,COALESCE(h.expires,dh.expires)<=NOW()
+                d.code IS NOT NULL,COALESCE(h.expires,dh.expires)<=NOW(),x.code IS NOT NULL,x.deposit_confirmed
             FROM orders o LEFT JOIN order_pickups k ON k.code=o.code LEFT JOIN pickup_holds h ON h.code=o.code LEFT JOIN deposit_holds dh ON dh.code=o.code
             LEFT JOIN delivery_deposits d ON d.code=o.code
+            LEFT JOIN trial_orders x ON x.code=o.code
             LEFT JOIN installment_requests f ON f.order_code=o.code WHERE o.code=? FOR UPDATE
             """,(rs,i)->new State(rs.getLong(1),rs.getString(2),rs.getBoolean(3),rs.getBoolean(4),rs.getBoolean(5),
-                rs.getBoolean(6),rs.getBoolean(7)),code);
+                rs.getBoolean(6),rs.getBoolean(7),rs.getBoolean(8),rs.getBoolean(9)),code);
         boolean buyer=t.buyer==u.id(), staff=u.sales();
         allow(buyer||staff);
         String next=clean(c.status,2,30,"Trạng thái");
@@ -129,12 +135,17 @@ class Orders {
                 SELECT COUNT(*) FROM orders o JOIN payos_payments p ON p.buyer=o.buyer AND p.token=o.token
                 WHERE o.code=? AND p.state='PAID'
                 """,Integer.class,code);
-            if(paid!=1&&!t.installment)throw new Problem(409,"Đơn này chưa ghi nhận thanh toán trước.");
+            if(paid!=1&&!t.installment&&!t.confirmedDeposit)throw new Problem(409,"Đơn này chưa ghi nhận thanh toán trước.");
         }
-        if(next.equals("CANCELLED") && (t.installment||db.queryForObject("""
+        if(next.equals("CANCELLED") && (t.installment||t.confirmedDeposit||db.queryForObject("""
             SELECT COUNT(*) FROM orders o JOIN payos_payments p ON p.buyer=o.buyer AND p.token=o.token
             WHERE o.code=?
             """,Integer.class,code)>0)) throw new Problem(409,"Đơn đã có phương thức thanh toán trước cần đối soát trước khi hủy.");
+        // Only the linked test buyer can simulate a deposit. No payment row or external call.
+        boolean trialPayment=t.trial&&t.deposit&&buyer&&(
+            t.status.equals("DEPOSIT_READY")&&next.equals("AWAITING_PAYMENT")||
+            t.status.equals("AWAITING_PAYMENT")&&next.equals("NEW"));
+        boolean trialCancel=t.trial&&t.status.equals("AWAITING_PAYMENT")&&next.equals("CANCELLED");
         boolean canReturn=buyer && next.equals("RETURN_REQUESTED") && t.status.equals("DELIVERED") && t.withinWeek;
         boolean canCancel=buyer && next.equals("CANCELLED") &&
             (Set.of("NEW","AWAITING_STOCK","DEPOSIT_READY").contains(t.status) || t.pickup && t.status.equals("READY_FOR_PICKUP"));
@@ -143,14 +154,25 @@ class Orders {
         if(t.pickup && t.status.equals("CONFIRMED"))steps=Set.of("READY_FOR_PICKUP","CANCELLED");
         if(t.pickup && t.status.equals("READY_FOR_PICKUP"))steps=Set.of("DELIVERED","UNDELIVERED","CANCELLED");
         boolean canProcess=staff && (!buyer||internal) && steps.contains(next) && (u.admin()||!t.status.equals("RETURN_REQUESTED"));
-        if(!canCancel&&!canReturn&&!canProcess&&!paymentRefund&&!requestCancellation)
+        if(!canCancel&&!canReturn&&!canProcess&&!paymentRefund&&!requestCancellation&&!trialPayment&&!trialCancel)
             throw new Problem(409,"Không thể chuyển trạng thái này. Hãy tải lại đơn hàng.");
-        if(t.expiredHold&&Set.of("CONFIRMED","READY_FOR_PICKUP","DELIVERED","DEPOSIT_READY").contains(next))
+        if(t.expiredHold&&(trialPayment||Set.of("CONFIRMED","READY_FOR_PICKUP","DELIVERED","DEPOSIT_READY").contains(next)))
             throw new Problem(409,"Lượt giữ máy đã hết hạn.");
         if(canReturn && warranties.hasOpenCases(code))
             throw new Problem(409,"Đơn đang có hồ sơ bảo hành. Vui lòng đóng hồ sơ trước khi yêu cầu trả hàng.");
         boolean required=Set.of("CANCELLED","CANCEL_REQUESTED","RETURN_REQUESTED","REJECTED","UNDELIVERED","REFUNDED").contains(next);
         String reason=clean(c.reason,required?3:0,300,"Lý do hoặc mã đối soát");
+        if(trialPayment){
+            shop.requireOpen(true);
+            if(next.equals("AWAITING_PAYMENT")){
+                db.update("UPDATE deposit_holds SET expires=NOW()+INTERVAL 15 MINUTE WHERE code=?",code);
+                reason="Mở phiên đặt cọc thử trong 15 phút";
+            }else{
+                db.update("UPDATE trial_orders SET deposit_confirmed=true WHERE code=?",code);
+                db.update("DELETE FROM deposit_holds WHERE code=?",code);
+                reason="Đã xác nhận cọc thử, không chuyển tiền";
+            }
+        }
         if(next.equals("READY_FOR_PICKUP")&&db.queryForObject("""
             SELECT COUNT(*) FROM order_pickups k JOIN appointment_areas a ON k.location_id=a.location_id
             WHERE k.code=?
@@ -164,14 +186,15 @@ class Orders {
             check(t.deposit&&!t.pickup,"Đơn không hỗ trợ đặt cọc.");
             check(db.update("UPDATE deposit_holds SET expires=NOW()+INTERVAL 24 HOUR WHERE code=? AND expires>NOW()",code)==1,
                 "Đã hết hạn giữ hàng.");
-            reason="Đã kiểm tra đủ máy, mời khách đặt cọc trong 24 giờ.";
+            reason=t.trial?"Đã kiểm tra đủ máy. Khách có thể thử đặt cọc trong 24 giờ.":"Đã kiểm tra đủ máy, mời khách đặt cọc trong 24 giờ.";
         }
-        if(paymentRefund)check(reason.matches("[a-zA-Z0-9][a-zA-Z0-9_./-]{2,63}"),
+        if(paymentRefund&&!t.trial)check(reason.matches("[a-zA-Z0-9][a-zA-Z0-9_./-]{2,63}"),
             "Nhập mã đối soát nội bộ từ 3 đến 64 ký tự, không chứa khoảng trắng.");
         db.update("UPDATE orders SET status=?,delivered=IF(?='DELIVERED',NOW(),delivered) WHERE code=?",next,next,code);
         if(next.equals("READY_FOR_PICKUP"))db.update("UPDATE pickup_holds SET expires=NOW()+INTERVAL 24 HOUR WHERE code=?",code);
         // Customer returns require a quality inspection before manual resale.
-        if(next.equals("CANCELLED")||next.equals("UNDELIVERED")||next.equals("INTERNAL_DONE")||cancelRefund)shop.restock(code);
+        if(next.equals("CANCELLED")||next.equals("UNDELIVERED")||next.equals("INTERNAL_DONE")||cancelRefund||
+            t.trial&&next.equals("REFUNDED"))shop.restock(code);
         db.update("INSERT INTO order_events(code,status,actor,reason) VALUES(?,?,?,?)",code,next,u.id(),reason);
     }
 
@@ -179,7 +202,7 @@ class Orders {
     void expirePickupHolds() {
         var codes=db.queryForList("""
             SELECT o.code FROM orders o LEFT JOIN pickup_holds h ON h.code=o.code LEFT JOIN deposit_holds dh ON dh.code=o.code
-            WHERE o.status IN ('NEW','CONFIRMED','READY_FOR_PICKUP','AWAITING_STOCK','DEPOSIT_READY') AND COALESCE(h.expires,dh.expires)<=NOW()
+            WHERE o.status IN ('NEW','CONFIRMED','READY_FOR_PICKUP','AWAITING_STOCK','DEPOSIT_READY','AWAITING_PAYMENT') AND COALESCE(h.expires,dh.expires)<=NOW()
             AND %s ORDER BY COALESCE(h.expires,dh.expires) LIMIT 30
             """.formatted(shop.orderScope("o")),String.class);
         for(String code:codes)tx.executeWithoutResult(ignored->expireHold(code));
@@ -188,7 +211,7 @@ class Orders {
     private void expireHold(String code) {
         if(db.update("""
             UPDATE orders o LEFT JOIN pickup_holds h ON h.code=o.code LEFT JOIN deposit_holds dh ON dh.code=o.code SET o.status='CANCELLED'
-            WHERE o.code=? AND o.status IN ('NEW','CONFIRMED','READY_FOR_PICKUP','AWAITING_STOCK','DEPOSIT_READY') AND COALESCE(h.expires,dh.expires)<=NOW()
+            WHERE o.code=? AND o.status IN ('NEW','CONFIRMED','READY_FOR_PICKUP','AWAITING_STOCK','DEPOSIT_READY','AWAITING_PAYMENT') AND COALESCE(h.expires,dh.expires)<=NOW()
             """,code)!=1)return;
         shop.restock(code);
         db.update("INSERT INTO order_events(code,status,actor,reason) VALUES(?,'CANCELLED',?,'Lượt giữ máy đã hết hạn')",
@@ -201,6 +224,7 @@ class Orders {
     void review(@PathVariable String code,@RequestBody Review r,HttpSession session) {
         long buyer=accounts.current(session).id();
         shop.requireOrder(code);
+        shop.requireCommercialOrder(code);
         check(r.rating>=1 && r.rating<=5,"Chọn từ 1 đến 5 sao.");
         int n=db.update("""
             INSERT INTO reviews(code,offer,rating,body)

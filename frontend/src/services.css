@@ -263,3 +263,12 @@ a.sample-line:hover b{color:#274bcd}
  .shared-orders .orderfilter input,.shared-orders .orderfilter select{width:100%}
  .shared-orders .choices>button{flex:1 1 auto}
 }
+
+.order-methods.stack{gap:10px}
+.order-methods .row{gap:8px}
+.order-methods .choice{font-size:14px}
+.trial-tag{border-radius:8px;padding:5px 9px;font-size:12px;font-weight:650;color:#774209;background:#fff1d8}
+@media(max-width:560px){
+  .order-methods .row{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
+  .order-methods .choice{font-size:12px;padding:10px 4px;white-space:normal}
+}

@@ -32,7 +32,7 @@ class Payments {
     Object health() {
         db.queryForObject("SELECT 1",Integer.class);
         return Map.of("revision",revision,"payos",gateway.enabled(),"webhook",gateway.webhookReady(),
-            "mail",emailCodes.enabled(),"orderDeskReady",shop.release()&&PracticeOrders.ready(db));
+            "mail",emailCodes.enabled(),"orderDeskReady",shop.release()&&CustomerOrderImport.ready(db));
     }
 
     // Redirect query parameters are untrusted. Only a signed notification or API response can settle a payment.
@@ -65,6 +65,7 @@ class Payments {
     }
 
     private void startDeposit(String order,long buyer){
+        shop.requireCommercialOrder(order);
         if(shop.live()&&db.queryForObject("SELECT COUNT(*) FROM live_orders WHERE code=?",Integer.class,order)==0)
             throw new Problem(409,"Phiên này đã đóng. Vui lòng kiểm tra đơn hàng trước khi đặt lại.");
         // Do not start the 15-minute payOS window until the buyer opens a confirmed deposit.
