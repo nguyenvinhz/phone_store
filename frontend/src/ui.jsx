@@ -3,6 +3,7 @@ import {ArrowLeft, X, Heart, Check, PackageOpen} from 'lucide-react'
 
 export const Store=createContext(null)
 export const useStore=()=>useContext(Store)
+export const orderLimit=stock=>Math.min(10,stock)
 export const money=n=>new Intl.NumberFormat('vi-VN').format(n)+'₫'
 export const storeTime=value=>new Date(value).toLocaleString('vi-VN',{timeZone:'Asia/Ho_Chi_Minh'})
 export const size=n=>n>=1024?(n/1024)+' TB':n+' GB'

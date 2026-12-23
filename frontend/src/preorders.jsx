@@ -1,13 +1,13 @@
 import {useState} from 'react'
 import {ChevronRight,Clock3,RefreshCw} from 'lucide-react'
-import {api,CheckOption,DeliveryFields,Empty,Fail,go,Heading,Modal,money,Phone,size,storeTime,sum,useQuery,useStore} from './ui'
+import {api,CheckOption,DeliveryFields,Empty,Fail,go,Heading,Modal,money,orderLimit,Phone,size,storeTime,sum,useQuery,useStore} from './ui'
 
 const choices={DELIVERY:'Giao tận nhà',PICKUP:'Hẹn nhận máy',INSTALLMENT:'Tư vấn trả góp'}
 const states={EXPIRED:'Đã hết hạn',REQUESTED:'Chờ xác nhận',REPLIED:'Đã phản hồi',UNAVAILABLE:'Chưa có hàng',CANCELLED:'Đã hủy'}
 
-export function Preorder({id,qty}){
+export function Preorder({id,qty,consult=false}){
   const {user,cart,models,changeCart,notify,refresh,preferredStore}=useStore()
-  const [preference,choose]=useState(preferredStore?'PICKUP':'DELIVERY')
+  const [preference,choose]=useState(consult?'INSTALLMENT':preferredStore?'PICKUP':'DELIVERY')
   const [area,select]=useState(preferredStore)
   const [locations,reload,errorArea]=useQuery('pickup-locations?appointments=true')
   const [saved]=useQuery('address')
@@ -17,7 +17,7 @@ export function Preorder({id,qty}){
   const offers=models.flatMap(m=>m.offers)
   const lines=(id?[{id,qty}]:cart).map(l=>({...l,o:offers.find(o=>o.id===l.id)}))
   if(user.role==='ADMIN')return <Empty title="Dùng tài khoản khách hàng để đặt hàng"/>
-  if(!lines.some(l=>l.o?.online)||lines.some(l=>!l.o||!Number.isInteger(l.qty)||l.qty<1||l.qty>Math.min(10,l.o.stock)))
+  if(!lines.some(l=>l.o?.online)||lines.some(l=>!l.o||!Number.isInteger(l.qty)||l.qty<1||l.qty>orderLimit(l.o.stock)))
     return <Empty title="Vui lòng kiểm tra lại phiên bản và số lượng" label="Xem giỏ hàng" action={()=>go('cart')}/>
   const price=sum(lines,l=>l.o.price*l.qty)
   const coupon=useCoupon&&price>=10000000?'MOBI200':''
