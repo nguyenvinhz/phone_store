@@ -1,6 +1,6 @@
 import {useState,useEffect,useRef} from 'react'
 import {Store,Trash2,ArrowRight,Truck,CheckCircle2,TicketPercent,Banknote,RefreshCw,Clock3} from 'lucide-react'
-import {useStore,api,money,offerLabel,go,sum,size,Phone,Heading,Empty,Field,Fail,Busy,formData,useQuery,DeliveryFields,getLocal} from './ui'
+import {useStore,api,orderLimit,money,offerLabel,go,sum,size,Phone,Heading,Empty,Field,Fail,Busy,formData,useQuery,DeliveryFields,getLocal} from './ui'
 import {Quantity} from './catalog'
 import {CheckoutInvoice,readInvoice} from './invoice'
 
@@ -14,7 +14,7 @@ export function Cart(){
   const lines=useLines()
   const orderOnline=lines.some(l=>l.offer?.online)
   useEffect(()=>{refresh()},[])
-  const invalid=lines.some(l=>!l.offer||l.offer.stock<l.qty)||lines.length>40
+  const invalid=lines.some(l=>!l.offer||orderLimit(l.offer.stock)<l.qty)||lines.length>40
   const total=sum(lines,l=>(l.offer?.price||0)*l.qty)
   function update(l,qty){
     changeCart(qty?cart.map(x=>x.id===l.id?{...x,qty}:x):cart.filter(x=>x.id!==l.id))
@@ -35,8 +35,8 @@ export function Cart(){
           return <div className="cartline" key={l.id}>
             {o?<><Phone image={o.image}/><div className="lineinfo"><a href={'#phone/'+o.model+'/'+o.id}><b>{o.name}</b></a>
               <small>{size(o.storage)} · {o.color}{o.preowned?' · Máy cũ':''}</small>
-              <strong>{offerLabel(o)}</strong>{o.online&&<small>Đặt online</small>}{l.qty>o.stock&&<Fail message={o.stock?'Chỉ còn '+o.stock+' máy':'Phiên bản đã hết hàng'}/>}</div>
-              {o.stock>0&&(l.qty>o.stock?<button className="outline" onClick={()=>update(l,o.stock)}>Giảm còn {o.stock}</button>:
+              <strong>{offerLabel(o)}</strong>{o.online&&<small>Đặt online</small>}{l.qty>orderLimit(o.stock)&&<Fail message={o.stock?'Tối đa '+orderLimit(o.stock)+' máy mỗi đơn':o.online?'Tạm hết lượt đặt':'Phiên bản đã hết hàng'}/>}</div>
+              {o.stock>0&&(l.qty>orderLimit(o.stock)?<button className="outline" onClick={()=>update(l,orderLimit(o.stock))}>Giảm còn {orderLimit(o.stock)}</button>:
                 <Quantity value={l.qty} max={o.stock} onChange={n=>update(l,n)}/>)}</>:<div className="lineinfo"><b>{l.label}</b><Fail message="Phiên bản đã ngừng bán"/></div>}
             <button className="icon" aria-label="Xóa sản phẩm" onClick={()=>update(l,0)}><Trash2 size={19}/></button>
           </div>

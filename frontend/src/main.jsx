@@ -1,7 +1,7 @@
 import {useEffect,useMemo,useRef,useState} from 'react'
 import {createRoot} from 'react-dom/client'
 import {Heart,Search,UserRound,ShoppingCart,Package,LogOut,Store as Shop,ChevronDown,ShieldCheck,X,Info,CheckCircle2,ArrowUpRight,Repeat2,FileText,CreditCard} from 'lucide-react'
-import {Store,useStore,Mark,api,go,sum,unique,Busy,Modal,Field,Fail,formData,getLocal,saveLocal,Empty,Heading,DeliveryFields,useQuery,Phone,money,offerLabel,matchCatalog,catalogModels} from './ui'
+import {Store,useStore,Mark,api,go,sum,unique,Busy,Modal,Field,Fail,formData,getLocal,saveLocal,Empty,Heading,DeliveryFields,useQuery,Phone,money,orderLimit,offerLabel,matchCatalog,catalogModels} from './ui'
 import {Home,Product,Favorites,Compare} from './catalog'
 import {Cart,Checkout,Success} from './basket'
 import {Orders,Management} from './work'
@@ -386,7 +386,7 @@ function App(){
     if(user?.role==='ADMIN')return notify('Vui lòng dùng tài khoản khách hàng để mua sản phẩm.')
     if(buy){go((o.online?'order/':samples?'try/':'buy/')+o.id+'/'+qty);return}
     let current=cart.find(x=>x.id===o.id),next=(current?.qty||0)+qty
-    if(next>Math.min(o.stock,10))return notify('Vượt số lượng có thể mua. Vui lòng kiểm tra giỏ hàng.')
+    if(next>orderLimit(o.stock))return notify('Tối đa '+orderLimit(o.stock)+' máy mỗi đơn. Trong giỏ đã có '+(current?.qty||0)+' máy.')
     if(!current&&cart.length>=40)return notify('Giỏ đã có 40 phiên bản. Hãy đặt đơn hoặc xóa bớt sản phẩm.')
     const line={id:o.id,qty:next,label:o.name+(o.preowned?' · Cũ':'')+' · '+o.color+' · '+o.storage+' GB'}
     changeCart(current?cart.map(x=>x.id===o.id?line:x):[...cart,line])
@@ -396,6 +396,7 @@ function App(){
   if(!catalog)return <Busy/>
   const required=!user&&['profile','order','preorder','checkout','try','buy','orders','management','sales','success','trade-desk','warranty','warranty-desk','pickup-desk','installments','installment-desk','invoices','invoice-desk'].includes(route)
   const staff=user?.role==='ADMIN'
+  const onlineId=oid=>models.some(m=>m.offers.some(o=>o.id===oid&&o.online))
   let content
   switch(route){
     case 'home': content=<Home key={reset}/>;break
@@ -408,7 +409,7 @@ function App(){
     case 'try':content=samples?<SampleCheckout key={url} id={+id} qty={+offerId}/>:<Home key={reset}/>;break
     case 'sample-orders':content=samples?<SampleOrders initial={id} preferred={offerId} key={key+url}/>:user?<Orders key={key+"-orders"}/>:<Home key={reset}/>;break
     case 'checkout':content=samples?<Empty title="Hãy mở giỏ hàng mẫu để đặt thử"/>:<Checkout key="basket"/>;break
-    case 'buy':content=samples?<Empty title="Cửa hàng chưa nhận đơn thật"/>:<Checkout key={url} direct={{id:+id,qty:+offerId}}/>;break
+    case 'buy':content=onlineId(+id)?<Preorder key={url} id={+id} qty={+offerId}/>:samples?<Empty title="Cửa hàng chưa nhận đơn thật"/>:<Checkout key={url} direct={{id:+id,qty:+offerId}}/>;break
     case 'success':content=<Success codes={id}/>;break
     case 'orders':content=<Orders key={key+"-orders"}/>;break
     case 'sales':content=(staff||user?.role==='SALES')&&<Orders key={key+"-sales"} sales/>;break
@@ -419,7 +420,7 @@ function App(){
     case 'pickup-desk':content=staff&&<PickupDesk key="pickup-desk" manage/>;break
     case 'warranty':content=<WarrantyDesk key="warranty"/>;break
     case 'warranty-desk':content=(staff||user?.role==='SUPPORT')&&<WarrantyDesk key="warranty-desk" manage/>;break
-    case 'installments':content=!staff&&(id&&!samples?<InstallmentRequest key={url} offerId={+id}/>:<InstallmentDesk key="installments"/>);break
+    case 'installments':content=!staff&&(id&&onlineId(+id)?<Preorder key={url} id={+id} qty={1} consult/>:id&&!samples?<InstallmentRequest key={url} offerId={+id}/>:<InstallmentDesk key="installments"/>);break
     case 'installment-desk':content=staff&&<InstallmentDesk key="installment-desk" manage/>;break
     case 'invoices':content=!staff&&(id?<InvoiceOrder key={url} code={id}/>:<InvoiceDesk key="invoices"/>);break
     case 'invoice-desk':content=staff&&<InvoiceDesk key="invoice-desk" manage/>;break

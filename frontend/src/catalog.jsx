@@ -2,7 +2,7 @@ import {useEffect,useRef,useState} from 'react'
 import {ArrowRight,ArrowUpRight,ArrowUpDown,ChevronDown,ChevronLeft,ChevronRight,LayoutGrid,SlidersHorizontal,ShoppingCart,ArrowLeftRight,Truck,ShieldCheck,Star,Check,X,Plus,Minus,Eye,RotateCcw,CreditCard,TicketPercent,Smartphone,Tag,Clock3,Pause,Play,Repeat2} from 'lucide-react'
 import {useStore,money,size,unique,matchCatalog,go,sum,Price,Phone,Like,CheckOption,Modal,Empty,Heading,Discount} from './ui'
 import {Interest} from './business'
-import {offerLabel} from './ui'
+import {offerLabel,orderLimit} from './ui'
 import {TradeInBanner} from './trade-in'
 
 function Apple(){
@@ -176,7 +176,7 @@ function QuickView({model:m,close}){
   const {add}=useStore(),o=m.best
   return <Modal title={m.name} close={close} wide><div className="preview">
     <Phone image={m.image} label={m.name}/>
-    <div className="stack"><Price offer={o}/><PriceSource model={m} offer={o}/><p>{size(o.storage)} · {o.color} · {o.online?o.stock?'Có thể đặt '+o.stock+' máy':'Tạm hết lượt':o.sample?'Kho mẫu '+o.stock+' máy':o.stock?'Còn '+o.stock+' máy':o.unverified?'Chưa mở bán':'Tạm hết hàng'}</p>
+    <div className="stack"><Price offer={o}/><PriceSource model={m} offer={o}/><p>{size(o.storage)} · {o.color} · {availability(o)}</p>
       <div className="choices"><span className="badge">{m.screen}</span><span className="badge">{m.cpu}</span></div>
       <button className="primary" disabled={!o.stock} onClick={()=>{add(o);close()}}><ShoppingCart size={17}/>Thêm vào giỏ</button>
       <a className="outline" href={'#phone/'+m.id+'/'+o.id} onClick={close}>Chọn màu và dung lượng <ArrowRight size={16}/></a>
@@ -277,9 +277,14 @@ export function Favorites(){
     {items.length?<Grid items={items}/>:watched.length?null:samples?<><p className="hint">Gợi ý để trải nghiệm. Nhấn trái tim trên máy bạn thích để lưu vào danh sách.</p><Grid items={models.filter(m=>m.best.sample).slice(0,4)}/></>:<Empty title="Chưa có điện thoại yêu thích" text="Nhấn vào biểu tượng trái tim để lưu máy bạn quan tâm."/>}<CompareBar/></>
 }
 
+function availability(o){
+  if(o.online)return o.stock?'Tối đa '+orderLimit(o.stock)+' máy mỗi đơn':'Tạm hết lượt'
+  if(o.sample)return 'Kho mẫu '+o.stock+' máy'
+  return o.stock?'Còn '+o.stock+' máy':o.unverified?'Chưa mở bán':'Tạm hết hàng'
+}
 export function Quantity({value,onChange,max}) {
   return <div className="qty"><button aria-label="Giảm số lượng" disabled={value<=1} onClick={()=>onChange(value-1)}><Minus/></button>
-    <b>{value}</b><button aria-label="Tăng số lượng" disabled={value>=Math.min(max,10)} onClick={()=>onChange(value+1)}><Plus/></button></div>
+    <b>{value}</b><button aria-label="Tăng số lượng" disabled={value>=orderLimit(max)} onClick={()=>onChange(value+1)}><Plus/></button></div>
 }
 function Specs({m}){
   return <dl>{[['Tình trạng',condition(m)],['Năm ra mắt',m.releaseYear||'Chưa cập nhật'],['Màn hình',m.screen],['Vi xử lý',m.cpu],['Camera sau',m.camera],['Hệ điều hành',m.os],['Bộ nhớ',unique(m.offers.map(o=>o.storage)).sort((a,b)=>a-b).map(size).join(', ')]].map(([k,v])=><div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}</dl>
@@ -299,7 +304,7 @@ export function Product({model:m,offerId}){
   const {add,models,user,watching}=useStore()
   const [id,set]=useState(offerId||m.best.id),[qty,setQty]=useState(1)
   const o=m.offers.find(x=>x.id===id)||m.best
-  useEffect(()=>setQty(n=>Math.max(1,Math.min(n,o.stock))),[o.stock])
+  useEffect(()=>setQty(n=>Math.max(1,Math.min(n,orderLimit(o.stock)))),[o.stock])
   const similar=models.filter(x=>x.id!==m.id&&x.best.stock).sort((a,b)=>Number(b.brand===m.brand)-Number(a.brand===m.brand)||Math.abs(a.best.price-o.price)-Math.abs(b.best.price-o.price)).slice(0,4)
   function select(key,value){
     let choices=m.offers.filter(x=>x[key]===value)
@@ -317,14 +322,14 @@ export function Product({model:m,offerId}){
       <div><h3>Dung lượng</h3><div className="choices">{unique(m.offers.map(x=>x.storage)).sort((a,b)=>a-b).map(s=><CheckOption key={s} active={s===o.storage} onClick={()=>select('storage',s)}>{size(s)}</CheckOption>)}</div></div>
       <div><h3>Màu sắc</h3><div className="choices">{unique(m.offers.filter(x=>x.storage===o.storage).map(x=>x.color)).map(c=>
         <CheckOption key={c} active={c===o.color} onClick={()=>select('color',c)}>{c}</CheckOption>)}</div></div>
-      {!!o.stock&&<><div className="row"><Quantity value={qty} onChange={setQty} max={o.stock}/><small>{o.online?o.stock?'Có thể đặt '+o.stock+' máy':'Tạm hết lượt':o.sample?'Kho mẫu '+o.stock+' máy':o.stock?'Còn '+o.stock+' máy':'Tạm hết hàng'}</small></div>
+      {!!o.stock&&<><div className="row"><Quantity value={qty} onChange={setQty} max={o.stock}/><small>{availability(o)}</small></div>
       <div className="row actions"><button className="outline" disabled={!o.stock} onClick={()=>add(o,qty)}><ShoppingCart size={18}/>Thêm vào giỏ</button>
         <button className="primary" disabled={!o.stock} onClick={()=>add(o,qty,true)}>{o.sample?'Đặt thử':'Mua ngay'}</button></div></>}
       {o.online&&!!o.stock&&<p className="hint">Giao tận nhà hoặc hẹn nhận máy. MobiGo xác nhận hàng và thời gian nhận trước khi bạn thanh toán.</p>}
       {(o.sample||(!o.stock)||watching.some(r=>r.offer===o.id))&&<Interest offer={o}/>}
       {o.sample&&!o.stock&&<p>Phiên bản này đã hết máy mẫu.</p>}
       {o.sample&&!!o.stock&&<a className="outline" href={'#sample-orders/installments/'+o.id}><CreditCard size={18}/>{user?'Trả góp mô phỏng':'Xem ví dụ trả góp'}</a>}
-      {!!o.stock&&!o.sample&&!o.online&&user?.role!=='ADMIN'&&<a className="outline" href={'#installments/'+o.id}><CreditCard size={18}/>Tư vấn trả góp</a>}
+      {!!o.stock&&!o.sample&&user?.role!=='ADMIN'&&<a className="outline" href={'#installments/'+o.id}><CreditCard size={18}/>Tư vấn trả góp</a>}
       <div className="row terms"><Truck/> Miễn phí giao tiêu chuẩn <ShieldCheck/> Bảo hành theo máy</div>
       <a className="trade-product-link" href={'#trade-in/'+m.id}><Repeat2 size={19}/><span><b>Thu cũ đổi lên {m.name}</b><small>Gửi tình trạng máy cũ để nhận báo giá dự kiến</small></span><ArrowRight size={18}/></a>
     </div>
