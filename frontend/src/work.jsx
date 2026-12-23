@@ -6,6 +6,7 @@ import {useStore,money,size,go,api,Phone,Modal,Empty,Heading,Fail,Busy,Field,for
 import {StockSheet,StaffButton} from './operations'
 import {BusinessDesk} from './business'
 import {WarrantyRequest} from './retail'
+import {PracticeDesk,SalesTabs} from './practice'
 
 const names={AWAITING_STOCK:'Chờ kiểm hàng',DEPOSIT_READY:'Sẵn sàng đặt cọc',INTERNAL_NEW:'Chờ kiểm tra',INTERNAL_CHECK:'Đang kiểm tra',INTERNAL_DONE:'Đã trả về kho',AWAITING_PAYMENT:'Chờ thanh toán',NEW:'Chờ xác nhận',CONFIRMED:'Đã xác nhận',SHIPPING:'Đang giao',READY_FOR_PICKUP:'Sẵn sàng nhận tại cửa hàng',DELIVERED:'Đã giao',CANCEL_REQUESTED:'Chờ hoàn cọc',CANCELLED:'Đã hủy',UNDELIVERED:'Giao thất bại',RETURN_REQUESTED:'Yêu cầu trả hàng',REFUNDED:'Đã hoàn tiền',REJECTED:'Từ chối trả hàng'}
 const pickupNames={DELIVERED:'Đã nhận tại cửa hàng',UNDELIVERED:'Khách không đến nhận'}
@@ -51,7 +52,10 @@ function OrderDialog({data,close,done}){
       <Fail message={error}/><button className="primary" disabled={busy}>Xác nhận</button>
     </form></Modal>
 }
-export function Orders({sales=false}){
+export function Orders({sales=false,practice=false}){
+  return practice?<PracticeDesk stateTitle={stateTitle}/>:<LiveOrders sales={sales}/>
+}
+function LiveOrders({sales}){
   const {refresh,notify,cart,changeCart,user,store}=useStore()
   const [orders,reload,error]=useQuery('orders?sales='+sales,8000)
   const [filter,set]=useState(''),[modal,open]=useState(null),[query,search]=useState('')
@@ -91,6 +95,7 @@ export function Orders({sales=false}){
   return <><Heading title={sales?'Đơn bán':'Đơn hàng của tôi'} back={sales&&user.role==='ADMIN'?'management':'home'}>
       {!sales&&<a className="outline order-warranty" href="#warranty" aria-label="Hồ sơ bảo hành"><ShieldCheck size={18}/><span>Hồ sơ bảo hành</span></a>}
     </Heading>
+    {sales&&store?.stockSales&&<SalesTabs/>}
     {(store?.preorders||store?.stockSales)&&<PreorderDesk sales={sales}/>}
     <SharedOrders sales={sales} realCount={orders.length} realOrders={<div className="stack">
       <div className="row between order-list-heading"><b>{orders.filter(o=>o.payment!=='INTERNAL').length} đơn hàng{sales&&orders.some(o=>o.payment==='INTERNAL')&&' · '+orders.filter(o=>o.payment==='INTERNAL').length+' đơn nội bộ'}</b>

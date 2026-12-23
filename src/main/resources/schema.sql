@@ -540,3 +540,34 @@ CREATE TABLE IF NOT EXISTS internal_orders(
  code CHAR(15) PRIMARY KEY,
  FOREIGN KEY(code) REFERENCES orders(code)
 );
+CREATE TABLE IF NOT EXISTS practice_orders(
+ code VARCHAR(18) PRIMARY KEY,
+ recipient VARCHAR(80) NOT NULL,
+ phone VARCHAR(24) NOT NULL,
+ address VARCHAR(200) NOT NULL,
+ pickup_name VARCHAR(100),
+ shipping INT NOT NULL,
+ discount INT NOT NULL,
+ deposit BIGINT NOT NULL,
+ created DATETIME(3) NOT NULL
+);
+CREATE TABLE IF NOT EXISTS practice_lines(
+ code VARCHAR(18) NOT NULL,
+ offer BIGINT NOT NULL,
+ label VARCHAR(200) NOT NULL,
+ image VARCHAR(500) NOT NULL,
+ price BIGINT NOT NULL,
+ qty INT NOT NULL,
+ PRIMARY KEY(code,offer),
+ FOREIGN KEY(code) REFERENCES practice_orders(code)
+);
+CREATE TABLE IF NOT EXISTS practice_events(
+ code VARCHAR(18) NOT NULL,
+ step_no INT NOT NULL,
+ status VARCHAR(30) NOT NULL,
+ reason VARCHAR(300) NOT NULL,
+ created DATETIME(3) NOT NULL,
+ actor BIGINT,
+ PRIMARY KEY(code,step_no),
+ FOREIGN KEY(code) REFERENCES practice_orders(code)
+);
