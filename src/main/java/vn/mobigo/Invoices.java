@@ -30,7 +30,9 @@ class Invoices {
         FROM order_invoices i JOIN orders o ON o.code=i.code
         """;
 
-    Invoices(JdbcTemplate db,Accounts accounts,PayGateway payments) {
+    private final Storefront shop;
+    Invoices(JdbcTemplate db,Accounts accounts,PayGateway payments,Storefront shop) {
+        this.shop=shop;
         this.db=db;
         this.accounts=accounts;
         this.payments=payments;
@@ -52,8 +54,8 @@ class Invoices {
         var user=accounts.current(session);
         if(manage)allow(user.admin());
         return db.queryForList(LIST+"""
-            WHERE (? OR o.buyer=?) ORDER BY i.source IS NULL DESC,i.created DESC,i.code LIMIT 100
-            """,manage,user.id());
+            WHERE (? OR o.buyer=?) AND %s ORDER BY i.source IS NULL DESC,i.created DESC,i.code LIMIT 100
+            """.formatted(shop.orderScope("o")),manage,user.id());
     }
 
     @GetMapping("/{code}")
@@ -139,6 +141,7 @@ class Invoices {
     }
 
     private Order allowOrder(String code,Accounts.User user,boolean lock) {
+        shop.requireOrder(code);
         check(code.matches("MG[A-F0-9]{13}"),"Mã đơn chưa hợp lệ.");
         var order=db.queryForObject("SELECT buyer,status,delivered IS NOT NULL FROM orders WHERE code=?"+(lock?" FOR UPDATE":""),
             (r,i)->new Order(r.getLong(1),r.getString(2),r.getBoolean(3)),code);

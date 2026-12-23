@@ -26,7 +26,9 @@ class Warranties {
     private final JdbcTemplate db;
     private final Accounts accounts;
 
-    Warranties(JdbcTemplate db,Accounts accounts) {
+    private final Storefront shop;
+    Warranties(JdbcTemplate db,Accounts accounts,Storefront shop) {
+        this.shop=shop;
         this.db=db;
         this.accounts=accounts;
     }
@@ -72,6 +74,7 @@ class Warranties {
         allow(!user.admin());
         check(request.token!=null,"Thiếu mã yêu cầu bảo hành. Vui lòng tải lại trang.");
         String code=clean(request.order,15,15,"Mã đơn").toUpperCase(Locale.ROOT);
+        shop.requireOrder(code);
         String serial=clean(request.serial,5,32,"IMEI hoặc số sê-ri").toUpperCase(Locale.ROOT);
         check(serial.matches("[A-Z0-9][A-Z0-9-]{4,31}"),"IMEI hoặc số sê-ri chỉ dùng chữ, số và dấu gạch ngang.");
         String issue=clean(singleLine(request.issue),10,500,"Mô tả tình trạng");

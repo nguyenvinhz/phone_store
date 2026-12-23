@@ -652,6 +652,29 @@ class CommerceTest {
         assertFalse(live.samples(false));
     }
 
+    @Test void releaseIsolatesHistoricalOrdersAndPointsButKeepsVerifiedSalesAndReconciliation() throws Exception {
+        var store=releaseShop();
+        var sales=new Orders(db,accounts,warranties,tx,store);
+        var locations=new PickupLocations(db,accounts,store);
+        String draft="Quầy "+UUID.randomUUID();
+        locations.create(new PickupLocations.Settings(draft,"12 đường vào trung tâm","08:00–19:00",false,0),owner);
+        assertTrue(locations.list(true,owner).stream().anyMatch(p->p.name().equals(draft)));
+        assertTrue(locations.list(true,owner).stream().noneMatch(p->p.address().contains("mô phỏng")));
+        var request=new Checkout.Request(UUID.randomUUID(),"Khách hàng","0912345678","12 đường vào trung tâm",
+            "","",false,List.of(new Checkout.Item(first,1,10000000)));
+        String code=checkout.checkout(request,buyer).getFirst();
+        assertTrue(sales.list(true,owner).stream().noneMatch(r->code.equals(r.get("code"))));
+        assertTrue(sales.list(false,buyer).stream().noneMatch(r->code.equals(r.get("code"))));
+        assertEquals(404,assertThrows(Problem.class,()->sales.transition(code,new Orders.Change("CONFIRMED",""),owner)).status);
+        assertEquals(404,assertThrows(Problem.class,()->new Invoices(db,accounts,gateway,store).detail(code,buyer)).status);
+        db.update("INSERT INTO live_orders(code) VALUES(?)",code);
+        assertTrue(sales.list(true,owner).stream().anyMatch(r->code.equals(r.get("code"))));
+        assertTrue(sales.list(false,buyer).stream().anyMatch(r->code.equals(r.get("code"))));
+        var online=new Checkout.Request(UUID.randomUUID(),"Khách hàng","0912345678","12 đường vào trung tâm",
+            "","",false,List.of(new Checkout.Item(second,1,9000000)));
+        String pending=checkout.online(online,buyer).getFirst();
+        assertTrue(sales.list(true,owner).stream().anyMatch(r->pending.equals(r.get("code"))));
+    }
     @Test void liveSalesNeedSellerAndPhysicalInventoryAndIgnoreOldRestocks() throws Exception {
         var live=new Storefront(db,accounts,true);
         var shopCatalog=new Catalog(db,accounts,live);
