@@ -143,7 +143,11 @@ const noteLabels={RETURN_REQUESTED:'Lý do trả toàn bộ đơn',RETURN_RECEIV
 const stateName=(o,status)=>o.pickupName&&status==='DELIVERED'?'Đã nhận tại quầy':states[status]
 const actionName=(o,status)=>o.pickupName&&status==='DELIVERED'?'Bàn giao máy':actions[status]
 
-export function SharedOrders({sales,realOrders,realCount}){
+export function SharedOrders(props){
+  const {samples}=useStore()
+  return samples?<TrainingOrders {...props}/>:props.realOrders
+}
+function TrainingOrders({sales,realOrders,realCount}){
   const {samples,refresh,notify}=useStore()
   const [showTrial,switchTab]=useState(samples||!realOrders)
   const [orders,reload,error]=useQuery('sample-orders?sales='+sales,samples||showTrial?10000:0)

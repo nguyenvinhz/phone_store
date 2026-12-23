@@ -11,6 +11,8 @@ import static vn.mobigo.Problem.*;
 @RestController
 @RequestMapping("/api/sample-services")
 class SampleServices {
+    @ModelAttribute
+    void checkAccess(){shop.requireTraining();}
     private final JdbcTemplate db;
     private final Accounts accounts;
     private final Storefront shop;

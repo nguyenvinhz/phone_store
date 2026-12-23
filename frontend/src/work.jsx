@@ -1,5 +1,6 @@
 import {useRef,useState} from 'react'
 import {SharedOrders} from './samples'
+import {PreorderDesk} from './preorders'
 import {Store,Package,Plus,RefreshCw,Pencil,Star,ShoppingCart,ShieldCheck} from 'lucide-react'
 import {useStore,money,size,go,api,Phone,Modal,Empty,Heading,Fail,Busy,Field,formData,useQuery,normalize,sum,storeTime as date} from './ui'
 import {StockSheet,StaffButton} from './operations'
@@ -47,7 +48,7 @@ function OrderDialog({data,close,done}){
     </form></Modal>
 }
 export function Orders({sales=false}){
-  const {refresh,notify,cart,changeCart,user}=useStore()
+  const {refresh,notify,cart,changeCart,user,store}=useStore()
   const [orders,reload,error]=useQuery('orders?sales='+sales,8000)
   const [filter,set]=useState(''),[modal,open]=useState(null),[query,search]=useState('')
   const [paying,setPaying]=useState(false),[reordering,setReordering]=useState(false)
@@ -86,6 +87,7 @@ export function Orders({sales=false}){
   return <><Heading title={sales?'Đơn bán':'Đơn hàng của tôi'} back={sales&&user.role==='ADMIN'?'management':'home'}>
       {!sales&&<a className="outline order-warranty" href="#warranty" aria-label="Hồ sơ bảo hành"><ShieldCheck size={18}/><span>Hồ sơ bảo hành</span></a>}
     </Heading>
+    {store?.preorders&&<PreorderDesk sales={sales}/>}
     <SharedOrders sales={sales} realCount={orders.length} realOrders={<div className="stack">
       <div className="row between order-list-heading"><b>{orders.length} đơn hàng</b>
         <button className="icon" aria-label="Tải lại" onClick={reload}><RefreshCw/></button></div>
@@ -186,7 +188,7 @@ function Edit({data,models,close,done}){
         </>}
         {!!data.unverified&&<p className="hint">{data.referencePrice?'Giá tham khảo '+money(data.referencePrice)+'. ':''}Nhập giá bán của MobiGo và số máy thực tế có thể bán sau khi trừ các đơn đã giữ.</p>}
         <Field name="original" label="Giá niêm yết (₫)" type="number" min="100000" max="500000000" required={false} placeholder="Mặc định bằng giá bán" defaultValue={data.unverified?'':data.original}/>
-        <Field name="price" label="Giá bán (₫)" type="number" min="100000" max="500000000" defaultValue={data.unverified?'':data.price}/>
+        <Field name="price" label="Giá bán (₫)" type="number" min="100000" max="500000000" defaultValue={data.unverified?data.listingPrice??'':data.price}/>
         <Field name="stock" label="Tồn kho" type="number" min="0" max="100000" defaultValue={data.unverified?'':data.stock}/>
         <label className="row"><input type="checkbox" name="active" defaultChecked={!data.id||!!+data.active}/>Hiển thị phiên bản</label>
         {store?.live&&<label className="row"><input type="checkbox" name="confirmed" required/>Tôi đã xác nhận giá và số lượng thực tế</label>}
@@ -225,7 +227,7 @@ export function Management(){
     if(!o.stock)return 'out'
     return o.stock<=3?'low':'available'
   }
-  const statuses={...(store?.live?{sample:'Mô phỏng',unchecked:'Chưa kiểm kho'}:{}),hidden:'Đã ẩn',out:'Hết hàng',low:'Sắp hết',available:'Đang bán'}
+  const statuses={...(offers.some(o=>o.sampleStock!=null)?{sample:'Mô phỏng'}:{}),...(store?.live?{unchecked:'Chưa kiểm kho'}:{}),hidden:'Đã ẩn',out:'Hết hàng',low:'Sắp hết',available:'Đang bán'}
   const out=offers.filter(o=>status(o)==='out').length,low=offers.filter(o=>status(o)==='low').length
   const terms=query.trim().split(/[\s·,]+/).map(normalize).filter(Boolean)
   const matchingOffers=offers.filter(o=>{
@@ -268,7 +270,7 @@ export function Management(){
         {!matchingOffers.length&&<p>Không tìm thấy phiên bản phù hợp.</p>}
         <div className="table"><table><thead><tr>{['Mẫu máy','Giá bán','Tồn','Trạng thái',...(owner?['Sửa']:[])].map(x=><th key={x}>{x}</th>)}</tr></thead>
           <tbody>{matchingOffers.map(o=>
-            <tr key={o.id}><td><b>{o.name}{o.preowned?' · Máy cũ':''}</b><small>{size(o.storage)} · {o.color}</small></td><td>{o.samplePrice?money(o.samplePrice):o.unverified?'—':money(o.price)}</td><td>{o.sampleStock??(o.unverified?'—':o.stock)}</td>
+            <tr key={o.id}><td><b>{o.name}{o.preowned?' · Máy cũ':''}</b><small>{size(o.storage)} · {o.color}</small></td><td>{o.listingPrice?money(o.listingPrice):o.samplePrice?money(o.samplePrice):o.unverified?'—':money(o.price)}</td><td>{o.sampleStock??(o.unverified?'—':o.stock)}</td>
             <td><span className={'badge inventory-'+status(o)}>{statuses[status(o)]}</span></td>
             {owner&&<td><button className="icon" aria-label={'Sửa '+o.name} onClick={()=>open(o)}><Pencil size={17}/></button></td>}</tr>)}
           </tbody></table></div>

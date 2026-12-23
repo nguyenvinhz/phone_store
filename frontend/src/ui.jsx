@@ -127,12 +127,12 @@ export function Heading({title,back='home',children}){
 }
 export function offerLabel(o){
   if(o.price==null)return 'Đang cập nhật giá'
-  return (o.sample?'Giá mẫu ':o.unverified?'Tham khảo ':'')+money(o.price)
+  return (o.sample?'Giá mẫu ':o.unverified&&!o.preorder?'Tham khảo ':'')+money(o.price)
 }
 export function Price({offer:o}){
   if(!o.price)return <div className="prices"><b>Đang cập nhật giá</b></div>
   if(o.sample)return <div className="prices reference"><small className="reference-label">Giá mô phỏng</small><b>{money(o.price)}</b></div>
-  if(o.unverified)return <div className="prices reference"><small className="reference-label">Giá tham khảo</small><b>{money(o.price)}</b></div>
+  if(o.unverified&&!o.preorder)return <div className="prices reference"><small className="reference-label">Giá tham khảo</small><b>{money(o.price)}</b></div>
   return <div className="prices"><b>{money(o.price)}</b>{o.original>o.price&&<del>{money(o.original)}</del>}</div>
 }
 export function Field({label,...props}){

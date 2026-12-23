@@ -65,7 +65,8 @@ class TradeIns {
                 throw new Problem(409,"Phiên gửi đã được dùng. Hãy xem yêu cầu đã gửi trước khi tạo yêu cầu mới.");
             return Map.of("id",previous.id);
         }
-        shop.requireOpen(true);
+        // A valuation request is independent of the payment and delivery channels.
+        if(!shop.release())shop.requireOpen(true);
         if(request.targetModel!=null)
             check(db.queryForObject("SELECT COUNT(*) FROM models WHERE id=? AND active",Integer.class,request.targetModel)==1,
                 "Mẫu máy mới không còn trong danh mục.");

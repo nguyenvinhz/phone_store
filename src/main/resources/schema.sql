@@ -461,3 +461,34 @@ CREATE TABLE IF NOT EXISTS sample_service_events(
  FOREIGN KEY(case_id) REFERENCES sample_service_cases(id),
  FOREIGN KEY(actor) REFERENCES accounts(id)
 );
+CREATE TABLE IF NOT EXISTS listing_prices(
+ offer BIGINT PRIMARY KEY,
+ price BIGINT NOT NULL CHECK(price>0),
+ FOREIGN KEY(offer) REFERENCES offers(id)
+);
+CREATE TABLE IF NOT EXISTS preorders(
+ code VARCHAR(20) PRIMARY KEY,
+ buyer BIGINT NOT NULL,
+ token CHAR(36) NOT NULL,
+ request_body TEXT NOT NULL,
+ preference VARCHAR(20) NOT NULL,
+ status VARCHAR(20) NOT NULL DEFAULT 'REQUESTED',
+ reply VARCHAR(350) NOT NULL DEFAULT '',
+ staff BIGINT,
+ created DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+ updated DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+ UNIQUE KEY repeat_submission(buyer,token),
+ INDEX inbox(status,updated),
+ FOREIGN KEY(buyer) REFERENCES accounts(id),
+ FOREIGN KEY(staff) REFERENCES accounts(id)
+);
+CREATE TABLE IF NOT EXISTS preorder_lines(
+ code VARCHAR(20) NOT NULL,
+ offer BIGINT NOT NULL,
+ label VARCHAR(240) NOT NULL,
+ price BIGINT NOT NULL,
+ qty INT NOT NULL CHECK(qty BETWEEN 1 AND 10),
+ PRIMARY KEY(code,offer),
+ FOREIGN KEY(code) REFERENCES preorders(code),
+ FOREIGN KEY(offer) REFERENCES offers(id)
+);

@@ -67,12 +67,12 @@ export function BusinessDesk({select,reloadInventory}){
   if(!data.live)return null
   return <section className="box stack launch">
     <div className="row wraprow between">
-      <div><h2 className="row"><Store size={22}/>{data.open?'Đang nhận đơn':'Chưa nhận đơn mới'}</h2>
+      <div><h2 className="row"><Store size={22}/>{data.open?'Đang nhận đơn':data.preorders?'Đang nhận đặt trước':'Chưa nhận đơn mới'}</h2>
         <p>{data.ready} phiên bản đã xác nhận còn hàng{requests&&' · '+requests.length+' phiên bản có khách quan tâm'}</p>
       </div>
       <button className="primary" onClick={()=>setEdit(true)}>Thông tin và mở bán</button>
     </div>
-    {!data.open&&<div className="row between wraprow sample-control">
+    {!data.open&&!data.preorders&&<div className="row between wraprow sample-control">
       <div><b>{data.samples?'Đang mô phỏng '+models.flatMap(m=>m.offers).filter(o=>o.sample).length+' phiên bản':'Dữ liệu mẫu đang ẩn'}</b>
         <small>Chỉ áp dụng cho máy chưa kiểm kho. Tự tắt khi mở bán thật.</small></div>
       <button className="outline" disabled={switching} onClick={toggleSamples}>{data.samples?'Tắt dữ liệu mẫu':'Bật dữ liệu mẫu'}</button>
@@ -102,7 +102,7 @@ export function Interest({offer}){
     }catch(e){notify(e.message)}finally{setBusy(false)}
   }
   return <section className="interest stack">
-    <b>{offer.stock&&!offer.sample?'Đang theo dõi · Còn hàng':offer.unverified?'Chưa mở bán phiên bản này':offer.paused?'Tạm ngừng nhận đơn':'Tạm hết hàng'}</b>
+    <b>{offer.stock&&!offer.sample?'Đang theo dõi · Còn hàng':offer.preorder?'Nhận đặt trước':offer.unverified?'Chưa mở bán phiên bản này':offer.paused?'Tạm ngừng nhận đơn':'Tạm hết hàng'}</b>
     {user?.role!=='ADMIN'&&<>
       {(!offer.stock||offer.sample)&&<span>Theo dõi màu {offer.color} · {size(offer.storage)} trong mục Yêu thích. Bạn chưa cần đặt cọc.</span>}
       <button className={active?'outline':'primary'} disabled={busy} onClick={toggle}>

@@ -11,6 +11,7 @@ import {InvoiceDesk,InvoiceOrder} from './invoice'
 import {InstallmentDesk,InstallmentRequest} from './installment'
 import {Seller} from './business'
 import {SampleCheckout,SampleOrders,SampleNotice} from './samples'
+import {Preorder} from './preorders'
 import {Advisor} from './advisor'
 import './style.css'
 import './storefront.css'
@@ -382,9 +383,9 @@ function App(){
   function add(o,qty=1,buy=false){
     if(!!o.sample!==samples)return notify('Hãy tải lại danh mục trước khi thêm máy.')
     if(user?.role==='ADMIN')return notify('Vui lòng dùng tài khoản khách hàng để mua sản phẩm.')
-    if(buy){go((samples?'try/':'buy/')+o.id+'/'+qty);return}
+    if(buy){go((o.preorder?'preorder/':samples?'try/':'buy/')+o.id+'/'+qty);return}
     let current=cart.find(x=>x.id===o.id),next=(current?.qty||0)+qty
-    if(next>Math.min(o.stock,10))return notify('Vượt số lượng có thể mua. Vui lòng kiểm tra giỏ hàng.')
+    if(next>Math.min(o.preorder?10:o.stock,10))return notify('Vượt số lượng có thể mua. Vui lòng kiểm tra giỏ hàng.')
     if(!current&&cart.length>=40)return notify('Giỏ đã có 40 phiên bản. Hãy đặt đơn hoặc xóa bớt sản phẩm.')
     const line={id:o.id,qty:next,label:o.name+(o.preowned?' · Cũ':'')+' · '+o.color+' · '+o.storage+' GB'}
     changeCart(current?cart.map(x=>x.id===o.id?line:x):[...cart,line])
@@ -392,7 +393,7 @@ function App(){
   }
   if(error)return <Empty title={error} action={()=>location.reload()} label="Thử lại"/>
   if(!catalog)return <Busy/>
-  const required=!user&&['profile','checkout','try','buy','orders','management','sales','success','trade-desk','warranty','warranty-desk','pickup-desk','installments','installment-desk','invoices','invoice-desk'].includes(route)
+  const required=!user&&['profile','preorder','checkout','try','buy','orders','management','sales','success','trade-desk','warranty','warranty-desk','pickup-desk','installments','installment-desk','invoices','invoice-desk'].includes(route)
   const staff=user?.role==='ADMIN'
   let content
   switch(route){
@@ -402,8 +403,9 @@ function App(){
     case 'profile':content=<Profile/>;break
     case 'compare':content=<Compare/>;break
     case 'cart':content=<Cart/>;break
-    case 'try':content=samples?<SampleCheckout key={url} id={+id} qty={+offerId}/>:<Empty title="Đã kết thúc chế độ mô phỏng"/>;break
-    case 'sample-orders':content=samples?<SampleOrders initial={id} preferred={offerId} key={key+url}/>:<Empty title="Đã kết thúc chế độ mô phỏng"/>;break
+    case 'preorder':content=<Preorder key={url} id={+id} qty={+offerId}/>;break
+    case 'try':content=samples?<SampleCheckout key={url} id={+id} qty={+offerId}/>:<Home key={reset}/>;break
+    case 'sample-orders':content=samples?<SampleOrders initial={id} preferred={offerId} key={key+url}/>:user?<Orders key={key+"-orders"}/>:<Home key={reset}/>;break
     case 'checkout':content=samples?<Empty title="Hãy mở giỏ hàng mẫu để đặt thử"/>:<Checkout key="basket"/>;break
     case 'buy':content=samples?<Empty title="Cửa hàng chưa nhận đơn thật"/>:<Checkout key={url} direct={{id:+id,qty:+offerId}}/>;break
     case 'success':content=<Success codes={id}/>;break

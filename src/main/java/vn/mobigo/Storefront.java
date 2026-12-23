@@ -16,6 +16,11 @@ class Storefront {
     private final Accounts accounts;
     private final boolean live;
     boolean live(){return live;}
+    @Value("${mobigo.release-catalog:true}") private boolean releaseCatalog;
+    boolean release(){return live&&releaseCatalog;}
+    void requireTraining(){
+        if(release())throw new Problem(404,"Không tìm thấy chức năng này.");
+    }
 
     Storefront(JdbcTemplate db,Accounts accounts,@Value("${mobigo.live:false}") boolean live) {
         this.db=db;
@@ -29,7 +34,7 @@ class Storefront {
     }
 
     boolean samples(boolean open){
-        return live&&!open&&Boolean.TRUE.equals(db.queryForObject(
+        return live&&!release()&&!open&&Boolean.TRUE.equals(db.queryForObject(
             "SELECT enabled FROM sample_settings WHERE id=1",Boolean.class));
     }
     record SampleSettings(boolean enabled) {}
@@ -37,6 +42,7 @@ class Storefront {
     @PostMapping("/samples")
     @Transactional
     void setSamples(@RequestBody SampleSettings input,HttpSession session){
+        requireTraining();
         allow(accounts.current(session).admin());
         check(live&&!open(true),"Chỉ bật dữ liệu mẫu khi cửa hàng đang ngừng nhận đơn.");
         db.update("UPDATE sample_settings SET enabled=? WHERE id=1",input.enabled);
@@ -59,6 +65,7 @@ class Storefront {
                 r.getString(5),r.getString(6),r.getBoolean(7),r.getInt(8)));
         var result=new java.util.HashMap<String,Object>();
         result.put("live",live);
+        result.put("preorders",release());
         result.put("open",!live||info.takingOrders);
         result.put("samples",samples(info.takingOrders));
         if(manage||!info.name.isBlank())result.put("business",info);

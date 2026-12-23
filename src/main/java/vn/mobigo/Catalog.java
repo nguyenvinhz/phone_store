@@ -27,8 +27,9 @@ class Catalog {
             """),
             "offers",db.queryForList("""
             SELECT o.id,o.model,color,storage,
-                IF(? OR v.offer IS NOT NULL,o.price,r.reference_price) AS price,
-                IF(? OR v.offer IS NOT NULL,o.original,r.reference_price) AS original,
+                IF(? OR v.offer IS NOT NULL,o.price,COALESCE(p.price,r.reference_price)) AS price,
+                IF(? OR v.offer IS NOT NULL,o.original,COALESCE(p.price,r.reference_price)) AS original,
+                (v.offer IS NULL AND p.price IS NOT NULL) AS preorder,
                 IF(? AND (? OR v.offer IS NOT NULL),o.stock,0) AS stock,
                 (? AND v.offer IS NULL) AS unverified,? AS paused,r.source_url AS sourceUrl,
                 r.reference_price AS referencePrice,DATE_FORMAT(r.observed_on,'%Y-%m-%d') AS observedOn,
@@ -37,10 +38,11 @@ class Catalog {
                 IF(? AND v.offer IS NULL,s.original,NULL) AS sampleOriginal,
                 IF(? AND v.offer IS NULL,b.available,NULL) AS sampleStock
             FROM offers o LEFT JOIN sample_inventory s ON s.offer=o.id LEFT JOIN sample_order_stock b ON b.offer=s.offer
+            LEFT JOIN listing_prices p ON p.offer=o.id AND ?
             JOIN models m ON m.id=o.model LEFT JOIN offer_references r ON r.offer=o.id
             LEFT JOIN verified_offers v ON v.offer=o.id
             WHERE o.seller=? AND o.active AND m.active ORDER BY price,o.id
-            """,!shop.live(),!shop.live(),open,!shop.live(),shop.live(),!open,samples,samples,samples,Accounts.OWNER),
+            """,!shop.live(),!shop.live(),open,!shop.live(),shop.live(),!open,samples,samples,samples,shop.release(),Accounts.OWNER),
             "reviews",db.queryForList("""
             SELECT o.model,a.name,r.rating,r.body FROM reviews r
             JOIN orders t ON r.code=t.code JOIN accounts a ON a.id=t.buyer
@@ -74,14 +76,16 @@ class Catalog {
             "offers",db.queryForList("""
                 SELECT o.id,o.model,o.color,o.storage,o.price,o.original,o.stock,o.active,o.version,m.name,
                     (? AND v.offer IS NULL) AS unverified,r.reference_price AS referencePrice,e.preowned,
+                    IF(v.offer IS NULL,p.price,NULL) AS listingPrice,
                     IF(? AND v.offer IS NULL,s.price,NULL) AS samplePrice,
                     IF(? AND v.offer IS NULL,b.available,NULL) AS sampleStock,
                     COALESCE(rev.revision,0) AS sampleVersion
                 FROM offers o LEFT JOIN sample_inventory s ON s.offer=o.id LEFT JOIN sample_order_stock b ON b.offer=s.offer JOIN models m ON m.id=o.model
                 LEFT JOIN sample_stock_revisions rev ON rev.offer=b.offer
+                LEFT JOIN listing_prices p ON p.offer=o.id AND ?
                 LEFT JOIN verified_offers v ON v.offer=o.id LEFT JOIN offer_references r ON r.offer=o.id
                 LEFT JOIN model_editions e ON e.model=m.id WHERE o.seller=? ORDER BY o.id DESC
-                """,shop.live(),samples,samples,Accounts.OWNER));
+                """,shop.live(),samples,samples,shop.release(),Accounts.OWNER));
     }
     record Model(String brand,String name,String image,String screen,String cpu,String camera,String os) {}
     @PostMapping("/models")

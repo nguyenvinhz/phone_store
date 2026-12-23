@@ -228,6 +228,9 @@ a.sample-line:hover b{color:#274bcd}
 .sample-line>.outline{margin-left:auto;flex-shrink:0}
 
 .shared-orders{overflow-wrap:anywhere}
+.preorder-desk{margin-bottom:28px;overflow-wrap:anywhere}
+.preorder-desk article .badge{position:static;white-space:normal}
+.preorder-desk article a:hover{color:#3043ba}
 .shared-orders .orderfilter input,.shared-orders .orderfilter select{min-width:0}
 .order-list-heading{width:min(100%,930px);margin:0 auto}
 @media(max-width:480px){
