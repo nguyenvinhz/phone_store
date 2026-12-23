@@ -20,21 +20,30 @@ class PickupLocations {
         this.accounts=accounts;
     }
 
-    record Location(long id,String name,String address,String hours,boolean active,int version) {}
+    record Location(long id,String name,String address,String hours,boolean active,int version,boolean appointment) {}
     record Settings(String name,String address,String hours,Boolean active,Integer version) {}
 
     @GetMapping
-    List<Location> list(@RequestParam(defaultValue="false") boolean manage,HttpSession session) {
+    List<Location> list(@RequestParam(defaultValue="false") boolean manage,
+                        @RequestParam(defaultValue="false") boolean appointments,HttpSession session) {
         if(manage) allow(accounts.current(session).admin());
-        if(!manage&&!shop.open(false))return List.of();
+        boolean counters=manage||shop.open(false);
+        boolean areas=shop.release()&&(manage||appointments);
+        if(!counters&&!areas)return List.of();
         return db.query("""
-            SELECT id,name,address,hours,(active AND (? OR v.location_id IS NOT NULL)) AS published,version
+            SELECT id,name,address,hours,(active AND (? OR v.location_id IS NOT NULL OR a.location_id IS NOT NULL)) AS published,
+                version,a.location_id IS NOT NULL
             FROM pickup_locations k LEFT JOIN verified_locations v ON k.id=v.location_id
-            WHERE (? OR (active AND (? OR v.location_id IS NOT NULL))) ORDER BY published DESC,name,id
+            LEFT JOIN appointment_areas a ON k.id=a.location_id
+            WHERE (? OR active) AND ((? AND a.location_id IS NOT NULL)
+              OR (? AND a.location_id IS NULL AND (? OR v.location_id IS NOT NULL)))
+            ORDER BY published DESC,name,id
             """,(r,i)->new Location(r.getLong(1),r.getString(2),r.getString(3),r.getString(4),
-                r.getBoolean(5),r.getInt(6)),!shop.live(),manage,!shop.live()).stream()
+                r.getBoolean(5),r.getInt(6),r.getBoolean(7)),!shop.live(),manage,areas,counters,manage||!shop.live()).stream()
             .filter(point->!shop.release()||!Storefront.fictional(point.name+" "+point.address)).toList();
     }
+
+    List<Location> list(boolean manage,HttpSession session){return list(manage,false,session);}
 
     @Transactional
     @PostMapping
@@ -57,7 +66,10 @@ class PickupLocations {
             WHERE id=? AND version=?
             """,settings.name,settings.address,settings.hours,settings.active,id,settings.version)!=1)
             throw new Problem(409,"Điểm nhận đã thay đổi. Vui lòng tải lại danh sách.");
-        if(shop.live()&&settings.active)db.update("INSERT IGNORE INTO verified_locations VALUES(?)",id);
+        if(shop.live()&&settings.active)db.update("""
+            INSERT IGNORE INTO verified_locations SELECT ? FROM DUAL
+            WHERE NOT EXISTS(SELECT 1 FROM appointment_areas WHERE location_id=?)
+            """,id,id);
     }
 
     private Settings validate(Settings input) {

@@ -29,6 +29,10 @@
 .pickup-choices input {flex-shrink:0}
 .pickup-choices span {display:grid;gap:5px;overflow-wrap:anywhere;min-width:0}
 .pickup-choices small {line-height:1.45}
+.pickup-choices button.choice {display:grid;gap:5px;justify-items:start;justify-content:start;white-space:normal;padding:14px;text-align:left;border-radius:14px;height:auto;overflow-wrap:anywhere}
+.pickup-choices button.choice small{font-weight:400}
+.pickup-choices button.choice.selected small{color:inherit}
+.inventory-online{background:#e4f7ed;color:#116842}
 @media(max-width:640px) {
   .pickup-tools {flex-wrap:wrap}
   .pickup-tools:has(select) .pickup-search {flex-basis:100%}

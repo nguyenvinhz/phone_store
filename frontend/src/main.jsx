@@ -209,10 +209,11 @@ function Profile(){
     </div></>
 }
 function InfoDialog({close}){
-  const {business}=useStore()
+  const {business,store}=useStore()
   return <Modal title="Hướng dẫn mua hàng" close={close}><div className="stack">
-    <b>Giữ máy và đặt cọc</b><p>Chọn điểm nhận để giữ máy và thanh toán tại cửa hàng. Đơn giao tận nhà được xác nhận sau khi đặt cọc qua payOS. Phần còn lại trả khi nhận máy.</p>
-    <a className="link" href="#stores" onClick={close}>Xem địa chỉ và giờ mở cửa</a>
+    {store?.preorders&&<><b>Đặt hàng online</b><p>Chọn khu vực nhận máy hoặc giao tận nhà. Đơn chờ xác nhận tối đa 48 giờ, không thu tiền. Kiểm tra phản hồi tại mục Đơn hàng trước khi đến nhận.</p></>}
+    <b>Giữ máy đã kiểm kho và đặt cọc</b><p>Chọn điểm nhận để giữ máy và thanh toán tại cửa hàng. Đơn giao tận nhà được xác nhận sau khi đặt cọc qua payOS. Phần còn lại trả khi nhận máy.</p>
+    <a className="link" href="#stores" onClick={close}>Xem khu vực và điểm nhận máy</a>
     <b>Vận chuyển</b><p>Tính từ khi cửa hàng xác nhận đơn, giao tiêu chuẩn miễn phí trong khoảng 3–5 ngày, giao nhanh 50.000₫ trong khoảng 1–2 ngày.</p>
     <b>Hủy đơn, đổi trả và bảo hành</b><p>Bạn có thể hủy lượt giữ máy trước khi xác nhận hoặc khi máy đã sẵn sàng nhận. Trước khi chuyển tiền, có thể hủy trên trang payOS. Khi đã cọc, vào Đơn hàng để yêu cầu hủy và hoàn cọc trước lúc bắt đầu giao. Khách có 7 ngày sau khi nhận để yêu cầu trả hàng. Mục Đơn hàng cũng cho phép gửi hồ sơ bảo hành theo từng máy.</p>
     {business?.warranty&&<><b>Bảo hành tại MobiGo</b><p>{business.warranty}</p></>}
@@ -339,10 +340,10 @@ function App(){
       if(document.hidden||checking||document.querySelector('dialog[open]'))return
       checking=true
       try{
-        const stock=await api('catalog/stock')
+        const stock=await api('catalog/stock?online=true')
         if(!active)return
         const offers=catalog.offers
-        if(Object.keys(stock).length!==offers.length||offers.some(o=>stock[o.id]!== (o.sampleStock??o.stock))){
+        if(Object.keys(stock).length!==offers.length||offers.some(o=>stock[o.id]!== (o.onlineStock!=null?'online:'+o.onlineStock:o.sampleStock??o.stock))){
           const latest=await api('catalog')
           if(active){setCatalog(latest);reloadStore()}
         }
@@ -383,9 +384,9 @@ function App(){
   function add(o,qty=1,buy=false){
     if(!!o.sample!==samples)return notify('Hãy tải lại danh mục trước khi thêm máy.')
     if(user?.role==='ADMIN')return notify('Vui lòng dùng tài khoản khách hàng để mua sản phẩm.')
-    if(buy){go((o.preorder?'preorder/':samples?'try/':'buy/')+o.id+'/'+qty);return}
+    if(buy){go((o.online?'order/':samples?'try/':'buy/')+o.id+'/'+qty);return}
     let current=cart.find(x=>x.id===o.id),next=(current?.qty||0)+qty
-    if(next>Math.min(o.preorder?10:o.stock,10))return notify('Vượt số lượng có thể mua. Vui lòng kiểm tra giỏ hàng.')
+    if(next>Math.min(o.stock,10))return notify('Vượt số lượng có thể mua. Vui lòng kiểm tra giỏ hàng.')
     if(!current&&cart.length>=40)return notify('Giỏ đã có 40 phiên bản. Hãy đặt đơn hoặc xóa bớt sản phẩm.')
     const line={id:o.id,qty:next,label:o.name+(o.preowned?' · Cũ':'')+' · '+o.color+' · '+o.storage+' GB'}
     changeCart(current?cart.map(x=>x.id===o.id?line:x):[...cart,line])
@@ -393,7 +394,7 @@ function App(){
   }
   if(error)return <Empty title={error} action={()=>location.reload()} label="Thử lại"/>
   if(!catalog)return <Busy/>
-  const required=!user&&['profile','preorder','checkout','try','buy','orders','management','sales','success','trade-desk','warranty','warranty-desk','pickup-desk','installments','installment-desk','invoices','invoice-desk'].includes(route)
+  const required=!user&&['profile','order','preorder','checkout','try','buy','orders','management','sales','success','trade-desk','warranty','warranty-desk','pickup-desk','installments','installment-desk','invoices','invoice-desk'].includes(route)
   const staff=user?.role==='ADMIN'
   let content
   switch(route){
@@ -403,7 +404,7 @@ function App(){
     case 'profile':content=<Profile/>;break
     case 'compare':content=<Compare/>;break
     case 'cart':content=<Cart/>;break
-    case 'preorder':content=<Preorder key={url} id={+id} qty={+offerId}/>;break
+    case 'order':case 'preorder':content=<Preorder key={url} id={+id} qty={+offerId}/>;break
     case 'try':content=samples?<SampleCheckout key={url} id={+id} qty={+offerId}/>:<Home key={reset}/>;break
     case 'sample-orders':content=samples?<SampleOrders initial={id} preferred={offerId} key={key+url}/>:user?<Orders key={key+"-orders"}/>:<Home key={reset}/>;break
     case 'checkout':content=samples?<Empty title="Hãy mở giỏ hàng mẫu để đặt thử"/>:<Checkout key="basket"/>;break

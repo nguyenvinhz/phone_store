@@ -137,11 +137,11 @@ Nhân viên không được duyệt đơn hoặc bảo hành của chính mình.
 3. Lưu một trang tính .xlsx, tối đa 2 MB và 2.000 dòng, không dùng công thức. Chọn **Nhập Excel** và kiểm tra trước khi xác nhận. Nếu trùng mã, sai thông tin hoặc kho thay đổi, hệ thống không ghi dòng nào. Khi phiên bản kho thay đổi, tải mẫu mới rồi đối chiếu số dư.
 4. Giá bán thay đổi sẽ đặt lại giá niêm yết bằng giá bán, tránh giảm giá ngoài ý muốn. Cập nhật riêng tồn kho vẫn giữ giá niêm yết. File không thay đổi trạng thái ẩn máy hoặc tự mở cửa hàng. Hệ thống lưu người thực hiện, thời gian và dữ liệu trước, sau của từng dòng.
 
-## Nhận đặt trước trên cửa hàng chính thức
+## Đơn online chờ xác nhận
 
-MobiGo dùng giá khởi điểm từ danh mục hiện có. Mỗi phiên bản chưa kiểm kho nhận yêu cầu đặt trước qua tài khoản khách. Khách chọn giao tận nhà, nhận tại cửa hàng hoặc tư vấn trả góp và theo dõi phản hồi trong **Đơn hàng**. Nhân viên bán hàng và quản trị viên trả lời trong **Đơn bán**. Khách có thể hủy khi chưa có phản hồi.
+MobiGo dùng giá khởi điểm từ danh mục hiện có. Mỗi phiên bản chưa kiểm kho có hạn mức nhận đơn online. Ban đầu máy cũ có 2–4 lượt, máy mới từ 2025 có 6–15 lượt và các máy khác có 3–7 lượt. Quản trị viên đổi hạn mức và giá tại **Kho hàng → Sửa → Kho online**. Khi nhận đơn, hệ thống trừ lượt theo số máy. Hủy, nhân viên phản hồi hoặc hết 48 giờ thì trả lượt một lần. Khách chọn giao tận nhà, hẹn nhận theo khu vực hoặc tư vấn trả góp và theo dõi phản hồi trong **Đơn hàng**. Nhân viên bán hàng và quản trị viên trả lời trong **Đơn bán**. Khách có thể hủy khi chưa có phản hồi.
 
-Đặt trước không thu tiền, giữ máy hoặc ghi doanh thu. Sau khi kiểm kê, quản lý nhập giá bán và tồn qua Excel, điền thông tin kinh doanh, cấu hình điểm nhận thật rồi mở bán. Khách quay lại đúng phiên bản từ yêu cầu để đặt mua theo giá và tồn mới nhất. Các giao dịch thử trước đây được giữ riêng, không chuyển thành đơn mua, đánh giá hay hóa đơn của khách.
+Đơn online chưa thu tiền, giữ máy vật lý hay ghi doanh thu. Ba khu vực Bến Thành, Hoàn Kiếm và Hải Châu chỉ nhận theo lịch hẹn. Nhân viên thống nhất địa chỉ cụ thể với khách. Quản trị có thể đổi tên, địa chỉ, giờ hoặc đóng từng khu vực. Muốn mở quầy cố định, dùng **Thêm điểm nhận**. Sau khi kiểm kê, quản lý nhập giá bán và tồn qua Excel, điền thông tin kinh doanh, cấu hình điểm nhận thật rồi mở bán. Khách quay lại đúng phiên bản từ yêu cầu để đặt mua theo giá và tồn mới nhất. Các giao dịch thử trước đây được giữ riêng, không chuyển thành đơn mua, đánh giá hay hóa đơn của khách.
 
 ## Chế độ trải nghiệm chỉ dành cho kiểm thử cục bộ
 

@@ -120,21 +120,93 @@ class CommerceTest {
         var offer=publicCatalog.catalog().get("offers").stream().filter(o->o.get("id").equals(first)).findFirst().orElseThrow();
         assertEquals(8200000L,((Number)offer.get("price")).longValue());
         assertNull(offer.get("sampleStock"));
-        assertEquals(0,publicCatalog.availability().get(first));
+        assertEquals(0,publicCatalog.availability(false).get(first));
         assertEquals(0,db.queryForObject("SELECT COUNT(*) FROM verified_offers WHERE offer=?",Integer.class,first));
         assertFalse(new Preorders(db,accounts,store).list(true,owner).stream().findAny().isPresent());
+    }
+    private Preorders.Request online(UUID id,String kind,List<Checkout.Item> items){
+        return new Preorders.Request(id,kind,items,"Khách mua máy","0900000000","12 đường vào trung tâm",null,null,"");
+    }
+    private int intake(long offer){
+        return db.queryForObject("SELECT available FROM online_inventory WHERE offer=?",Integer.class,offer);
+    }
+    @Test void onlinePickupUsesOnlyActiveAreasAndReleasesOnce(){
+        var store=releaseShop();
+        seed.publishCatalog();
+        var points=new PickupLocations(db,accounts,store);
+        var areas=points.list(false,true,buyer);
+        assertEquals(3,areas.stream().filter(PickupLocations.Location::appointment).count());
+        assertTrue(points.list(false,buyer).stream().noneMatch(PickupLocations.Location::appointment));
+        var point=areas.stream().filter(PickupLocations.Location::appointment).findFirst().orElseThrow();
+        var desk=new Preorders(db,accounts,store);
+        int opening=intake(first);
+        var items=List.of(new Checkout.Item(first,2,10000000));
+        var req=new Preorders.Request(UUID.randomUUID(),"PICKUP",items,"Khách mua máy","0900000000","",point.id(),point.version(),"MOBI200");
+        var receipt=desk.submit(req,buyer);
+        assertEquals(receipt,desk.submit(req,buyer));
+        assertEquals(opening-2,intake(first));
+        points.update(point.id(),new PickupLocations.Settings(point.name(),point.address(),point.hours(),false,point.version()),owner);
+        seed.publishCatalog();
+        assertEquals(opening-2,intake(first));
+        assertTrue(points.list(false,true,buyer).stream().noneMatch(p->p.id()==point.id()));
+        assertThrows(Problem.class,()->desk.submit(new Preorders.Request(UUID.randomUUID(),"PICKUP",items,"Khách mua máy","0900000000","",point.id(),point.version(),""),buyer));
+        var row=desk.list(true,owner).getFirst();
+        assertEquals(point.address(),row.get("address"));
+        assertEquals("MOBI200",row.get("coupon"));
+        db.update("UPDATE online_orders SET expires=NOW()-INTERVAL 1 HOUR WHERE code=?",receipt.code());
+        desk.expire();desk.expire();
+        assertEquals(opening,intake(first));
+        assertEquals("EXPIRED",desk.list(false,buyer).getFirst().get("status"));
+        assertEquals(0,db.queryForObject("SELECT COUNT(*) FROM verified_locations WHERE location_id=?",Integer.class,point.id()));
+    }
+    @Test void limitedOnlineStockCannotOversellOrMoveMoney(){
+        var store=releaseShop();
+        seed.publishCatalog();
+        var desk=new Preorders(db,accounts,store);
+        db.update("UPDATE online_inventory SET available=1 WHERE offer=?",first);
+        var request=online(UUID.randomUUID(),"DELIVERY",List.of(new Checkout.Item(first,1,10000000)));
+        var receipt=desk.submit(request,buyer);
+        assertEquals(0,intake(first));
+        assertEquals("online:0",new Catalog(db,accounts,store).availability(true).get(first));
+        assertThrows(Problem.class,()->desk.submit(online(UUID.randomUUID(),"DELIVERY",request.items()),other));
+        assertEquals(0,db.queryForObject("SELECT COUNT(*) FROM payos_payments WHERE token=?",Integer.class,request.token().toString()));
+        desk.decide(receipt.code(),new Preorders.Decision("CANCELLED",""),buyer);
+        assertEquals(1,intake(first));
+        assertThrows(Problem.class,()->desk.decide(receipt.code(),new Preorders.Decision("CANCELLED",""),buyer));
+        assertEquals(1,intake(first));
+    }
+    @Test void editingIntakePreservesWaitingOrdersAndProtectsVerifiedStock(){
+        var store=releaseShop();
+        seed.publishCatalog();
+        var desk=new Preorders(db,accounts,store);
+        var onlineCatalog=new Catalog(db,accounts,store);
+        var sale=desk.submit(online(UUID.randomUUID(),"DELIVERY",List.of(new Checkout.Item(first,2,10000000))),buyer);
+        var change=new Catalog.OnlineLimit(0,7,9990000,true);
+        assertThrows(Problem.class,()->onlineCatalog.limit(first,change,buyer));
+        assertThrows(Problem.class,()->onlineCatalog.limit(first,new Catalog.OnlineLimit(0,1,9990000,true),owner));
+        onlineCatalog.limit(first,change,owner);
+        assertThrows(Problem.class,()->onlineCatalog.limit(first,change,owner));
+        assertEquals(5,intake(first));
+        assertEquals(2,stock(first));
+        desk.decide(sale.code(),new Preorders.Decision("CANCELLED",""),buyer);
+        seed.publishCatalog();
+        assertEquals(7,intake(first));
+        assertEquals(9990000L,db.queryForObject("SELECT price FROM listing_prices WHERE offer=?",Long.class,first));
+        db.update("INSERT INTO verified_offers(offer) VALUES(?)",first);
+        assertThrows(Problem.class,()->onlineCatalog.limit(first,new Catalog.OnlineLimit(1,9,9990000,true),owner));
     }
     @Test void preordersUseLiveAccountsPricesAndSalesPermissionsWithoutCharging(){
         var store=releaseShop();
         seed.publishCatalog();
         var desk=new Preorders(db,accounts,store);
         var items=List.of(new Checkout.Item(first,2,10000000),new Checkout.Item(second,1,9000000));
-        var req=new Preorders.Request(UUID.randomUUID(),"DELIVERY",items);
+        int available=intake(first);
+        var req=online(UUID.randomUUID(),"DELIVERY",items);
         assertThrows(Problem.class,()->desk.submit(req,owner));
-        assertThrows(Problem.class,()->desk.submit(new Preorders.Request(UUID.randomUUID(),"PICKUP",List.of(new Checkout.Item(first,1,10))),buyer));
+        assertThrows(Problem.class,()->desk.submit(online(UUID.randomUUID(),"PICKUP",List.of(new Checkout.Item(first,1,10))),buyer));
         var receipt=desk.submit(req,buyer);
         assertEquals(receipt,desk.submit(req,buyer));
-        assertThrows(Problem.class,()->desk.submit(new Preorders.Request(req.token(),"PICKUP",items),buyer));
+        assertThrows(Problem.class,()->desk.submit(online(req.token(),"PICKUP",items),buyer));
         assertEquals(2,stock(first));
         assertEquals(3,stock(second));
         assertTrue(desk.list(false,other).isEmpty());
@@ -145,10 +217,12 @@ class CommerceTest {
         assertThrows(Problem.class,()->desk.decide(receipt.code(),answer,buyer));
         accounts.assign(new Accounts.Assignment("other@fixture.test","SALES"),owner);
         assertEquals(2,((List<?>)desk.list(true,other).getFirst().get("items")).size());
+        assertEquals(available-2,intake(first));
         desk.decide(receipt.code(),answer,other);
+        assertEquals(available,intake(first));
         assertThrows(Problem.class,()->desk.decide(receipt.code(),cancel,buyer));
         assertEquals(answer.reply(),desk.list(false,buyer).getFirst().get("reply"));
-        var next=desk.submit(new Preorders.Request(UUID.randomUUID(),"INSTALLMENT",items),buyer);
+        var next=desk.submit(online(UUID.randomUUID(),"INSTALLMENT",items),buyer);
         desk.decide(next.code(),cancel,buyer);
         assertThrows(Problem.class,()->desk.decide(next.code(),answer,owner));
         assertEquals(0,db.queryForObject("SELECT COUNT(*) FROM orders WHERE code=?",Integer.class,receipt.code()));
@@ -255,8 +329,8 @@ class CommerceTest {
             ((Number)history.get("createdMs")).longValue());
         assertEquals(8900000L,db.queryForObject("SELECT price FROM sample_inventory WHERE offer=?",Long.class,second));
         var catalog=new Catalog(db,accounts,live);
-        assertEquals(0,catalog.availability().get(second));
-        assertEquals(8,catalog.availability().get(first));
+        assertEquals(0,catalog.availability(false).get(second));
+        assertEquals(8,catalog.availability(false).get(first));
         assertEquals(2,excel.applySample(file,other).errors().size());
         var stale=new InventoryImport.Sheet(List.of(trainingRow(2,first,"","12"),trainingRow(3,second,"","5")),true);
         assertEquals(2,excel.previewSample(stale,other).changes().size());
@@ -265,8 +339,8 @@ class CommerceTest {
         assertEquals(code,orders.create(request,buyer).code());
         assertEquals(6,sampleStock());
         assertEquals(1,excel.applySample(stale,other).errors().size());
-        assertEquals(6,catalog.availability().get(first));
-        assertEquals(0,catalog.availability().get(second));
+        assertEquals(6,catalog.availability(false).get(first));
+        assertEquals(0,catalog.availability(false).get(second));
         orders.transition(code,new SampleOrders.Change("CANCELLED"),buyer);
         assertEquals(8,sampleStock());
         assertNull(excel.applySample(stale,other).importId());
@@ -621,7 +695,7 @@ class CommerceTest {
         seed.seedSamples();
         seed.seedSamples();
         var rows=liveCatalog.catalog().get("offers");
-        var visible=liveCatalog.availability();
+        var visible=liveCatalog.availability(false);
         assertEquals(rows.size(),visible.size());
         for(var row:rows)assertEquals(((Number)Objects.requireNonNullElse(row.get("sampleStock"),row.get("stock"))).intValue(),
             visible.get(((Number)row.get("id")).longValue()));
@@ -632,7 +706,7 @@ class CommerceTest {
         assertEquals(2,stock(first));
         assertThrows(Problem.class,()->live.requireOpen(false));
         live.setSamples(new Storefront.SampleSettings(false),owner);
-        assertTrue(liveCatalog.availability().values().stream().allMatch(n->n==0));
+        assertTrue(liveCatalog.availability(false).values().stream().allMatch(n->n.equals(0)));
         assertTrue(liveCatalog.catalog().get("offers").stream().allMatch(o->o.get("samplePrice")==null));
         live.setSamples(new Storefront.SampleSettings(true),owner);
         liveCatalog.save(new Catalog.Offer(first,1,"Xanh",256,8500000,8500000,7,true,0,true),owner);
@@ -641,12 +715,12 @@ class CommerceTest {
         var confirmed=liveCatalog.catalog().get("offers").stream()
             .filter(o->((Number)o.get("id")).longValue()==first).findFirst().orElseThrow();
         assertNull(confirmed.get("sampleStock"));
-        assertEquals(0,liveCatalog.availability().get(first));
+        assertEquals(0,liveCatalog.availability(false).get(first));
         assertEquals(8500000L,((Number)confirmed.get("price")).longValue());
         live.update(new Storefront.Business("MobiGo","","12 đường vào trung tâm",
             "0900000000","shop@example.org","Tiếp nhận bảo hành trực tiếp tại cửa hàng.",true,0),owner);
         assertThrows(Problem.class,()->live.setSamples(new Storefront.SampleSettings(true),owner));
-        assertEquals(7,liveCatalog.availability().get(first));
+        assertEquals(7,liveCatalog.availability(false).get(first));
         assertTrue(liveCatalog.catalog().get("offers").stream().allMatch(o->o.get("sampleStock")==null));
         db.update("UPDATE store_profile SET taking_orders=false WHERE id=1");
         assertFalse(live.samples(false));
