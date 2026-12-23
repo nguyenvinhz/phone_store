@@ -160,11 +160,16 @@ function Edit({data,models,close,done}){
   const [error,fail]=useState(''),[busy,setBusy]=useState(false)
   const {store}=useStore()
   const model=data==='model'||data.type==='model',existing=model&&data.id
+  const [online,setOnline]=useState(data.onlineStock!=null)
   async function submit(e){
     e.preventDefault()
     const body=formData(e)
     setBusy(true)
     try{
+      if(online){
+        await api('inventory/'+data.id+'/online',{version:data.version,price:Number(body.price),capacity:Number(body.capacity),active:!!body.active})
+        done();return
+      }
       if(!model){
         for(let k of ['price','original','stock','model','storage'])if(body[k])body[k]=Number(body[k])
         body.active=!!body.active
@@ -186,12 +191,22 @@ function Edit({data,models,close,done}){
           <div className="formgrid"><Field name="color" label="Màu sắc" minLength="2" maxLength="45"/>
           <label className="field">Dung lượng<select name="storage">{[64,128,256,512,1024,2048].map(n=><option value={n} key={n}>{size(n)}</option>)}</select></label></div>
         </>}
+        {data.onlineStock!=null&&<div className="choices">
+          <button type="button" className={'choice '+(online?'selected':'')} aria-pressed={online} onClick={()=>setOnline(true)}>Kho online</button>
+          <button type="button" className={'choice '+(!online?'selected':'')} aria-pressed={!online} onClick={()=>setOnline(false)}>Nhập kho đã kiểm</button>
+        </div>}
+        {online?<div className="stack" key="online">
+          <p className="hint">{data.onlineCapacity-data.onlineStock} máy đang chờ xác nhận. Hạn mức bao gồm các máy này. Đặt 0 để ngừng nhận nếu không có đơn chờ.</p>
+          <Field name="price" label="Giá bán (₫)" type="number" min="100000" max="500000000" defaultValue={data.listingPrice}/>
+          <Field name="capacity" label="Hạn mức nhận đơn online" type="number" min={data.onlineCapacity-data.onlineStock} max="9999" defaultValue={data.onlineCapacity}/>
+        </div>:<>
         {!!data.unverified&&<p className="hint">{data.referencePrice?'Giá tham khảo '+money(data.referencePrice)+'. ':''}Nhập giá bán của MobiGo và số máy thực tế có thể bán sau khi trừ các đơn đã giữ.</p>}
         <Field name="original" label="Giá niêm yết (₫)" type="number" min="100000" max="500000000" required={false} placeholder="Mặc định bằng giá bán" defaultValue={data.unverified?'':data.original}/>
         <Field name="price" label="Giá bán (₫)" type="number" min="100000" max="500000000" defaultValue={data.unverified?data.listingPrice??'':data.price}/>
         <Field name="stock" label="Tồn kho" type="number" min="0" max="100000" defaultValue={data.unverified?'':data.stock}/>
+        </>}
         <label className="row"><input type="checkbox" name="active" defaultChecked={!data.id||!!+data.active}/>Hiển thị phiên bản</label>
-        {store?.live&&<label className="row"><input type="checkbox" name="confirmed" required/>Tôi đã xác nhận giá và số lượng thực tế</label>}
+        {store?.live&&!online&&<label className="row"><input type="checkbox" name="confirmed" required/>Tôi đã xác nhận giá và số lượng thực tế</label>}
       </>}
       <Fail message={error}/><button className="primary" disabled={busy}>Lưu thay đổi</button>
     </form></Modal>
@@ -223,11 +238,12 @@ export function Management(){
   function status(o){
     if(!+o.active||!enabled.has(o.model))return 'hidden'
     if(o.sampleStock!=null)return 'sample'
+    if(o.onlineStock!=null)return o.onlineStock?'online':'full'
     if(o.unverified)return 'unchecked'
     if(!o.stock)return 'out'
     return o.stock<=3?'low':'available'
   }
-  const statuses={...(offers.some(o=>o.sampleStock!=null)?{sample:'Mô phỏng'}:{}),...(store?.live?{unchecked:'Chưa kiểm kho'}:{}),hidden:'Đã ẩn',out:'Hết hàng',low:'Sắp hết',available:'Đang bán'}
+  const statuses={...(offers.some(o=>o.onlineStock!=null)?{online:'Đặt online',full:'Hết lượt'}:{}),...(offers.some(o=>o.sampleStock!=null)?{sample:'Mô phỏng'}:{}),...(store?.live?{unchecked:'Chưa kiểm kho'}:{}),hidden:'Đã ẩn',out:'Hết hàng',low:'Sắp hết',available:'Đang bán'}
   const out=offers.filter(o=>status(o)==='out').length,low=offers.filter(o=>status(o)==='low').length
   const terms=query.trim().split(/[\s·,]+/).map(normalize).filter(Boolean)
   const matchingOffers=offers.filter(o=>{
@@ -257,6 +273,7 @@ export function Management(){
       {tab==='Kho hàng'?<>
         <div className="choices inventory-metrics">
           {offers.some(o=>o.sampleStock!=null)&&<button className="choice" aria-pressed={stockFilter==='sample'} onClick={()=>filterStock('sample')}><b>{offers.filter(o=>o.sampleStock!=null).length}</b> Mô phỏng</button>}
+          {offers.some(o=>o.onlineStock!=null)&&<button className="choice" aria-pressed={stockFilter==='online'} onClick={()=>filterStock('online')}><b>{offers.filter(o=>status(o)==='online').length}</b> Kho online</button>}
           {[[offers.length,'Tất cả phiên bản','all'],[low,'Sắp hết','low'],[out,'Hết hàng','out']].map(([count,label,key])=>
             <button key={key} className="choice" aria-pressed={selectedOffer==null&&stockFilter===key} onClick={()=>filterStock(key)}><b>{count}</b> {label}</button>)}
         </div>
@@ -270,7 +287,7 @@ export function Management(){
         {!matchingOffers.length&&<p>Không tìm thấy phiên bản phù hợp.</p>}
         <div className="table"><table><thead><tr>{['Mẫu máy','Giá bán','Tồn','Trạng thái',...(owner?['Sửa']:[])].map(x=><th key={x}>{x}</th>)}</tr></thead>
           <tbody>{matchingOffers.map(o=>
-            <tr key={o.id}><td><b>{o.name}{o.preowned?' · Máy cũ':''}</b><small>{size(o.storage)} · {o.color}</small></td><td>{o.listingPrice?money(o.listingPrice):o.samplePrice?money(o.samplePrice):o.unverified?'—':money(o.price)}</td><td>{o.sampleStock??(o.unverified?'—':o.stock)}</td>
+            <tr key={o.id}><td><b>{o.name}{o.preowned?' · Máy cũ':''}</b><small>{size(o.storage)} · {o.color}</small></td><td>{o.listingPrice?money(o.listingPrice):o.samplePrice?money(o.samplePrice):o.unverified?'—':money(o.price)}</td><td>{o.onlineStock!=null?<>{o.onlineStock} / {o.onlineCapacity}<small>Lượt đặt</small></>:o.sampleStock??(o.unverified?'—':o.stock)}</td>
             <td><span className={'badge inventory-'+status(o)}>{statuses[status(o)]}</span></td>
             {owner&&<td><button className="icon" aria-label={'Sửa '+o.name} onClick={()=>open(o)}><Pencil size={17}/></button></td>}</tr>)}
           </tbody></table></div>

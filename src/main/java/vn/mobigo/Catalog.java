@@ -29,7 +29,7 @@ class Catalog {
             SELECT o.id,o.model,color,storage,
                 IF(? OR v.offer IS NOT NULL,o.price,COALESCE(p.price,r.reference_price)) AS price,
                 IF(? OR v.offer IS NOT NULL,o.original,COALESCE(p.price,r.reference_price)) AS original,
-                (v.offer IS NULL AND p.price IS NOT NULL) AS preorder,
+                IF(v.offer IS NULL AND p.price IS NOT NULL,i.available,NULL) AS onlineStock,
                 IF(? AND (? OR v.offer IS NOT NULL),o.stock,0) AS stock,
                 (? AND v.offer IS NULL) AS unverified,? AS paused,r.source_url AS sourceUrl,
                 r.reference_price AS referencePrice,DATE_FORMAT(r.observed_on,'%Y-%m-%d') AS observedOn,
@@ -38,7 +38,7 @@ class Catalog {
                 IF(? AND v.offer IS NULL,s.original,NULL) AS sampleOriginal,
                 IF(? AND v.offer IS NULL,b.available,NULL) AS sampleStock
             FROM offers o LEFT JOIN sample_inventory s ON s.offer=o.id LEFT JOIN sample_order_stock b ON b.offer=s.offer
-            LEFT JOIN listing_prices p ON p.offer=o.id AND ?
+            LEFT JOIN listing_prices p ON p.offer=o.id AND ? LEFT JOIN online_inventory i ON i.offer=p.offer
             JOIN models m ON m.id=o.model LEFT JOIN offer_references r ON r.offer=o.id
             LEFT JOIN verified_offers v ON v.offer=o.id
             WHERE o.seller=? AND o.active AND m.active ORDER BY price,o.id
@@ -54,16 +54,17 @@ class Catalog {
     // Public availability only. Never return private counts for paused or unverified variants.
     @GetMapping("/catalog/stock")
     @Transactional(readOnly=true)
-    Map<Long,Integer> availability() {
+    Map<Long,Object> availability(@RequestParam(defaultValue="false") boolean online) {
         boolean open=shop.open(false),samples=shop.samples(open);
-        var stock=new LinkedHashMap<Long,Integer>();
+        var stock=new LinkedHashMap<Long,Object>();
         db.query("""
-            SELECT o.id,CASE WHEN ? AND v.offer IS NULL THEN COALESCE(b.available,0)
+            SELECT o.id,IF(? AND v.offer IS NULL,i.available,NULL) AS online_stock,
+                CASE WHEN ? AND v.offer IS NULL THEN COALESCE(b.available,0)
                 WHEN ? AND (? OR v.offer IS NOT NULL) THEN o.stock ELSE 0 END
             FROM offers o JOIN models m ON m.id=o.model LEFT JOIN verified_offers v ON v.offer=o.id
-            LEFT JOIN sample_order_stock b ON b.offer=o.id
+            LEFT JOIN sample_order_stock b ON b.offer=o.id LEFT JOIN online_inventory i ON i.offer=o.id
             WHERE o.seller=? AND o.active AND m.active ORDER BY o.id
-            """,rs->{stock.put(rs.getLong(1),rs.getInt(2));},samples,open,!shop.live(),Accounts.OWNER);
+            """,rs->{stock.put(rs.getLong(1),rs.getObject(2)==null?rs.getInt(3):"online:"+rs.getInt(2));},online&&shop.release(),samples,open,!shop.live(),Accounts.OWNER);
         return stock;
     }
     @GetMapping("/inventory")
@@ -77,15 +78,36 @@ class Catalog {
                 SELECT o.id,o.model,o.color,o.storage,o.price,o.original,o.stock,o.active,o.version,m.name,
                     (? AND v.offer IS NULL) AS unverified,r.reference_price AS referencePrice,e.preowned,
                     IF(v.offer IS NULL,p.price,NULL) AS listingPrice,
+                    IF(v.offer IS NULL,i.available,NULL) AS onlineStock,IF(v.offer IS NULL,i.capacity,NULL) AS onlineCapacity,
                     IF(? AND v.offer IS NULL,s.price,NULL) AS samplePrice,
                     IF(? AND v.offer IS NULL,b.available,NULL) AS sampleStock,
                     COALESCE(rev.revision,0) AS sampleVersion
                 FROM offers o LEFT JOIN sample_inventory s ON s.offer=o.id LEFT JOIN sample_order_stock b ON b.offer=s.offer JOIN models m ON m.id=o.model
                 LEFT JOIN sample_stock_revisions rev ON rev.offer=b.offer
-                LEFT JOIN listing_prices p ON p.offer=o.id AND ?
+                LEFT JOIN listing_prices p ON p.offer=o.id AND ? LEFT JOIN online_inventory i ON i.offer=p.offer
                 LEFT JOIN verified_offers v ON v.offer=o.id LEFT JOIN offer_references r ON r.offer=o.id
                 LEFT JOIN model_editions e ON e.model=m.id WHERE o.seller=? ORDER BY o.id DESC
                 """,shop.live(),samples,samples,shop.release(),Accounts.OWNER));
+    }
+    record OnlineLimit(int version,int capacity,long price,boolean active){}
+    @PostMapping("/inventory/{offer}/online")
+    @Transactional
+    void limit(@PathVariable long offer,@RequestBody OnlineLimit input,HttpSession session){
+        allow(accounts.current(session).admin()&&shop.release());
+        check(input.price>=100000&&input.price<=500000000,"Giá bán từ 100.000 đến 500 triệu đồng.");
+        check(input.capacity>=0&&input.capacity<=9999,"Giới hạn từ 0 đến 9.999 máy.");
+        var rows=db.queryForList("""
+            SELECT i.capacity-i.available AS reserved
+            FROM offers o JOIN online_inventory i ON i.offer=o.id
+            JOIN listing_prices p ON p.offer=o.id LEFT JOIN verified_offers v ON v.offer=o.id
+            WHERE o.id=? AND o.seller=? AND o.version=? AND v.offer IS NULL FOR UPDATE
+            """,offer,Accounts.OWNER,input.version);
+        if(rows.isEmpty())throw new Problem(409,"Kho vừa thay đổi. Vui lòng tải lại phiên bản.");
+        int reserved=((Number)rows.getFirst().get("reserved")).intValue();
+        check(input.capacity>=reserved,"Đang có "+reserved+" máy chờ xác nhận. Không thể giảm dưới số này.");
+        db.update("UPDATE offers SET active=?,version=version+1 WHERE id=?",input.active,offer);
+        db.update("UPDATE listing_prices SET price=? WHERE offer=?",input.price,offer);
+        db.update("UPDATE online_inventory SET capacity=?,available=? WHERE offer=?",input.capacity,input.capacity-reserved,offer);
     }
     record Model(String brand,String name,String image,String screen,String cpu,String camera,String os) {}
     @PostMapping("/models")

@@ -492,3 +492,35 @@ CREATE TABLE IF NOT EXISTS preorder_lines(
  FOREIGN KEY(code) REFERENCES preorders(code),
  FOREIGN KEY(offer) REFERENCES offers(id)
 );
+-- Online order intake is separate from counted devices and paid orders.
+CREATE TABLE IF NOT EXISTS online_inventory(
+ offer BIGINT PRIMARY KEY,
+ capacity INT NOT NULL CHECK(capacity BETWEEN 0 AND 9999),
+ available INT NOT NULL,
+ CHECK(available BETWEEN 0 AND capacity),
+ FOREIGN KEY(offer) REFERENCES offers(id)
+);
+CREATE TABLE IF NOT EXISTS appointment_areas(
+ location_id BIGINT PRIMARY KEY,
+ FOREIGN KEY(location_id) REFERENCES pickup_locations(id)
+);
+CREATE TABLE IF NOT EXISTS online_orders(
+ code VARCHAR(20) PRIMARY KEY,
+ recipient VARCHAR(80) NOT NULL,
+ phone VARCHAR(10) NOT NULL,
+ address VARCHAR(250) NOT NULL,
+ pickup_name VARCHAR(90),
+ hours VARCHAR(120),
+ coupon VARCHAR(12) NOT NULL,
+ expires DATETIME NOT NULL,
+ INDEX(expires),
+ FOREIGN KEY(code) REFERENCES preorders(code)
+);
+CREATE TABLE IF NOT EXISTS online_holds(
+ code VARCHAR(20) NOT NULL,
+ offer BIGINT NOT NULL,
+ qty INT NOT NULL,
+ PRIMARY KEY(code,offer),
+ FOREIGN KEY(code) REFERENCES online_orders(code),
+ FOREIGN KEY(offer) REFERENCES online_inventory(offer)
+);

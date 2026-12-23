@@ -52,6 +52,38 @@ class Seed implements ApplicationRunner {
             LEFT JOIN verified_offers v ON v.offer=o.id
             WHERE o.seller=? AND v.offer IS NULL
             """,Accounts.OWNER);
+        // Allocate intake once. Restarts never refill holds or overwrite a stock count.
+        db.update("""
+            INSERT IGNORE INTO online_inventory(offer,capacity,available)
+            SELECT offer,units,units FROM (
+                SELECT p.offer,CASE WHEN e.preowned THEN 2+MOD(o.id*7,3)
+                    WHEN e.release_year>=2025 THEN 6+MOD(o.id*7,10)
+                    ELSE 3+MOD(o.id*7,5) END AS units
+                FROM listing_prices p JOIN offers o ON o.id=p.offer
+                LEFT JOIN model_editions e ON e.model=o.model
+                LEFT JOIN verified_offers v ON v.offer=p.offer
+                WHERE o.seller=? AND v.offer IS NULL
+            ) opening
+            """,Accounts.OWNER);
+        if(db.update("INSERT IGNORE INTO catalog_imports(name) VALUES('online-store-areas-v1')")==1){
+            db.update("""
+                UPDATE store_profile SET business_name='MobiGo Online',
+                    warranty='Gửi yêu cầu trong mục Bảo hành kèm mã đơn và IMEI. MobiGo xác nhận điều kiện bảo hành theo từng máy trước khi bạn thanh toán.',
+                    version=version+1
+                WHERE id=1 AND business_name='' AND version=0 AND NOT taking_orders
+                """);
+            if(db.queryForObject("SELECT COUNT(*) FROM verified_locations",Integer.class)==0){
+                area("Hồ Chí Minh · Bến Thành","Khu vực đường Lê Lợi, Bến Thành, TP. Hồ Chí Minh");
+                area("Hà Nội · Hoàn Kiếm","Khu vực phố Tràng Tiền, Hoàn Kiếm, Hà Nội");
+                area("Đà Nẵng · Hải Châu","Khu vực đường Bạch Đằng, Hải Châu, Đà Nẵng");
+            }
+        }
+    }
+    private void area(String name,String address){
+        if(db.update("""
+            INSERT IGNORE INTO pickup_locations(name,address,hours,active) VALUES(?,?,?,true)
+            """,name,address,"Theo lịch hẹn với nhân viên")==1)
+            db.update("INSERT INTO appointment_areas VALUES(LAST_INSERT_ID())");
     }
 
     void seedSamples(){

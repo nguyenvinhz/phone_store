@@ -12,9 +12,9 @@ function useLines(direct){
 export function Cart(){
   const {changeCart,cart,home,refresh,samples,models,add}=useStore()
   const lines=useLines()
-  const preorder=lines.some(l=>l.offer?.preorder)
+  const orderOnline=lines.some(l=>l.offer?.online)
   useEffect(()=>{refresh()},[])
-  const invalid=lines.some(l=>!l.offer||(!l.offer.preorder&&l.offer.stock<l.qty))||lines.length>40
+  const invalid=lines.some(l=>!l.offer||l.offer.stock<l.qty)||lines.length>40
   const total=sum(lines,l=>(l.offer?.price||0)*l.qty)
   function update(l,qty){
     changeCart(qty?cart.map(x=>x.id===l.id?{...x,qty}:x):cart.filter(x=>x.id!==l.id))
@@ -35,8 +35,8 @@ export function Cart(){
           return <div className="cartline" key={l.id}>
             {o?<><Phone image={o.image}/><div className="lineinfo"><a href={'#phone/'+o.model+'/'+o.id}><b>{o.name}</b></a>
               <small>{size(o.storage)} · {o.color}{o.preowned?' · Máy cũ':''}</small>
-              <strong>{offerLabel(o)}</strong>{!!o.preorder&&<small>Đặt trước</small>}{!o.preorder&&l.qty>o.stock&&<Fail message={o.stock?'Chỉ còn '+o.stock+' máy':'Phiên bản đã hết hàng'}/>}</div>
-              {o.preorder?<Quantity value={l.qty} max={10} onChange={n=>update(l,n)}/>:o.stock>0&&(l.qty>o.stock?<button className="outline" onClick={()=>update(l,o.stock)}>Giảm còn {o.stock}</button>:
+              <strong>{offerLabel(o)}</strong>{o.online&&<small>Đặt online</small>}{l.qty>o.stock&&<Fail message={o.stock?'Chỉ còn '+o.stock+' máy':'Phiên bản đã hết hàng'}/>}</div>
+              {o.stock>0&&(l.qty>o.stock?<button className="outline" onClick={()=>update(l,o.stock)}>Giảm còn {o.stock}</button>:
                 <Quantity value={l.qty} max={o.stock} onChange={n=>update(l,n)}/>)}</>:<div className="lineinfo"><b>{l.label}</b><Fail message="Phiên bản đã ngừng bán"/></div>}
             <button className="icon" aria-label="Xóa sản phẩm" onClick={()=>update(l,0)}><Trash2 size={19}/></button>
           </div>
@@ -47,8 +47,8 @@ export function Cart(){
       <h2>Tóm tắt đơn hàng</h2>
       <div className="row between"><span>Tạm tính</span><strong>{invalid?'—':money(total)}</strong></div>
       <div className="hint"><TicketPercent/> Nhập MOBI200 khi thanh toán để giảm 200.000₫ cho đơn từ 10 triệu đồng.</div>
-      <p>{preorder?'MobiGo sẽ kiểm tra các phiên bản trong giỏ và phản hồi trước khi bạn thanh toán.':'Phí vận chuyển và ưu đãi sẽ được tính khi thanh toán.'}</p>
-      <button className="primary" disabled={invalid} onClick={()=>go(preorder?'preorder':samples?'try':'checkout')}>{preorder?'Đặt trước':samples?'Đặt thử':'Thanh toán'} <ArrowRight size={18}/></button>
+      <p>{orderOnline?'MobiGo sẽ kiểm tra các phiên bản trong giỏ và phản hồi trước khi bạn thanh toán.':'Phí vận chuyển và ưu đãi sẽ được tính khi thanh toán.'}</p>
+      <button className="primary" disabled={invalid} onClick={()=>go(orderOnline?'order':samples?'try':'checkout')}>{orderOnline?'Đặt hàng':samples?'Đặt thử':'Thanh toán'} <ArrowRight size={18}/></button>
       {invalid&&<Fail message={lines.length>40?'Mỗi đơn mua tối đa 40 phiên bản. Hãy xóa bớt sản phẩm để tiếp tục.':'Vui lòng cập nhật các sản phẩm không đủ hàng.'}/>}
     </div></div>}
   </>
@@ -73,7 +73,7 @@ export function Checkout({direct}){
   const product=lines[0]?.offer
   const back=direct?(product?'phone/'+product.model+'/'+direct.id:'home'):'cart'
   const [coupon,apply]=useState(''),[code,type]=useState(''),[express,toggle]=useState(false)
-  const [pickupMode,choosePickupMode]=useState(!!preferredStore),[selection,selectPickup]=useState(preferredStore)
+  const [pickupMode,choosePickupMode]=useState(!!preferredStore&&!preferredStore.appointment),[selection,selectPickup]=useState(preferredStore)
   const pickup=pickupMode&&pickupAvailable?locations.find(p=>p.id===selection?.id&&p.version===selection.version):null
   const depositRequired=(policy?.depositPercent||0)>0
   const payOnline=depositRequired?!pickupMode:online

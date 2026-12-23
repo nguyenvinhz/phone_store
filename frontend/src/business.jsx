@@ -6,10 +6,10 @@ export function Seller({business:b}){
   if(!b?.name)return null
   return <div className="seller-details">
     <b>{b.name}{b.taxCode&&' · MST '+b.taxCode}</b>
-    <span>{b.address}</span>
+    {b.address?<span>{b.address}</span>:<span>Đặt hàng trực tuyến · Giao tận nhà hoặc hẹn nhận máy</span>}
     <div className="row wraprow">
-      <a href={'tel:'+b.phone}><PhoneCall size={15}/>{b.phone}</a>
-      <a href={'mailto:'+b.email}><Mail size={15}/>{b.email}</a>
+      {b.phone&&<a href={'tel:'+b.phone}><PhoneCall size={15}/>{b.phone}</a>}
+      {b.email?<a href={'mailto:'+b.email}><Mail size={15}/>{b.email}</a>:<a href="#stores">Xem khu vực nhận máy</a>}
     </div>
   </div>
 }
@@ -67,8 +67,8 @@ export function BusinessDesk({select,reloadInventory}){
   if(!data.live)return null
   return <section className="box stack launch">
     <div className="row wraprow between">
-      <div><h2 className="row"><Store size={22}/>{data.open?'Đang nhận đơn':data.preorders?'Đang nhận đặt trước':'Chưa nhận đơn mới'}</h2>
-        <p>{data.ready} phiên bản đã xác nhận còn hàng{requests&&' · '+requests.length+' phiên bản có khách quan tâm'}</p>
+      <div><h2 className="row"><Store size={22}/>{data.open?'Đang nhận đơn':data.preorders?'Đang nhận đơn online':'Chưa nhận đơn mới'}</h2>
+        <p>{data.preorders&&models.flatMap(m=>m.offers).filter(o=>o.online&&o.stock>0).length+' phiên bản nhận đơn online · '}{data.ready} phiên bản đã kiểm kho còn hàng{requests&&' · '+requests.length+' phiên bản có khách quan tâm'}</p>
       </div>
       <button className="primary" onClick={()=>setEdit(true)}>Thông tin và mở bán</button>
     </div>
@@ -77,6 +77,7 @@ export function BusinessDesk({select,reloadInventory}){
         <small>Chỉ áp dụng cho máy chưa kiểm kho. Tự tắt khi mở bán thật.</small></div>
       <button className="outline" disabled={switching} onClick={toggleSamples}>{data.samples?'Tắt dữ liệu mẫu':'Bật dữ liệu mẫu'}</button>
     </div>}
+    {data.preorders&&<p>Kho online là hạn mức nhận đơn chờ xác nhận trong 48 giờ. Đơn này không thu tiền. Nhập số máy đã kiểm để chuyển từng phiên bản sang bán trực tiếp.</p>}
     <p>Tải file Excel bên dưới để nhập giá và số máy có thể bán. Cập nhật địa chỉ và giờ nhận máy trong <a className="link" href="#pickup-desk">Điểm nhận hàng</a>.</p>
     <Fail message={requestError}/>
     {!!requests?.length&&<details><summary>Nhu cầu theo phiên bản</summary>
@@ -102,7 +103,7 @@ export function Interest({offer}){
     }catch(e){notify(e.message)}finally{setBusy(false)}
   }
   return <section className="interest stack">
-    <b>{offer.stock&&!offer.sample?'Đang theo dõi · Còn hàng':offer.preorder?'Nhận đặt trước':offer.unverified?'Chưa mở bán phiên bản này':offer.paused?'Tạm ngừng nhận đơn':'Tạm hết hàng'}</b>
+    <b>{offer.online?offer.stock?'Đặt online':'Tạm hết lượt đặt':offer.stock&&!offer.sample?'Đang theo dõi · Còn hàng':offer.unverified?'Chưa mở bán phiên bản này':offer.paused?'Tạm ngừng nhận đơn':'Tạm hết hàng'}</b>
     {user?.role!=='ADMIN'&&<>
       {(!offer.stock||offer.sample)&&<span>Theo dõi màu {offer.color} · {size(offer.storage)} trong mục Yêu thích. Bạn chưa cần đặt cọc.</span>}
       <button className={active?'outline':'primary'} disabled={busy} onClick={toggle}>

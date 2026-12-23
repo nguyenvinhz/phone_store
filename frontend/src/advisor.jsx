@@ -30,7 +30,7 @@ function policyReply(q,policy,question){
 }
 
 function Result({products,close}){
-  const rows=[['Tình trạng',m=>m.preowned?'Máy cũ':'Máy mới'],[products[0].offer.sample?'Giá mẫu':products[0].offer.unverified&&!products[0].offer.preorder?'Tham khảo':'Giá',(_,o)=>money(o.price)],['Dung lượng',(_,o)=>size(o.storage)],['Chip',m=>m.cpu],['Màn hình',m=>m.screen],['Camera sau',m=>m.camera]]
+  const rows=[['Tình trạng',m=>m.preowned?'Máy cũ':'Máy mới'],[products[0].offer.sample?'Giá mẫu':products[0].offer.unverified&&!products[0].offer.online?'Tham khảo':'Giá',(_,o)=>money(o.price)],['Dung lượng',(_,o)=>size(o.storage)],['Chip',m=>m.cpu],['Màn hình',m=>m.screen],['Camera sau',m=>m.camera]]
   return <>
     {products.map(({model,offer})=><a className="advisor-product" key={offer.id} href={`#phone/${model.id}/${offer.id}`} onClick={close}>
       <Phone image={model.image}/><span><b>{model.name}</b><small>{model.preowned?'Máy cũ · ':''}{size(offer.storage)} · {money(offer.price)}</small></span><ArrowUpRight size={15}/>
@@ -82,14 +82,14 @@ export function Advisor(){
     setLastQuery(query)
     try{
       const stock=catalogModels(await api('catalog'))
-      const paused=stock.some(m=>m.best.paused)
+      const paused=stock.some(m=>m.best.paused)&&!stock.some(m=>m.offers.some(o=>o.online))
       const products=recommend(stock,query.prefs,query.named,{referenceOnly:paused})
       const reason=uses[query.prefs.use]?.reason
       if(!products.length){
         append({text:paused?'Chưa có giá tham khảo phù hợp. Bạn thử đổi mức giá hoặc hãng nhé.':'Hiện chưa có phiên bản còn hàng theo tiêu chí này. Bạn muốn đổi ngân sách, bỏ lọc hãng hay tìm mẫu khác?'})
       }else{
         const count=products.length
-        const text=products.some(p=>p.offer.sample)?'Đây là các máy phù hợp theo giá và số lượng mô phỏng. Bạn có thể đặt thử mà không cần chuyển tiền.':products.some(p=>p.offer.preorder)?'Bạn có thể đặt trước các phiên bản này. MobiGo sẽ kiểm tra hàng và phản hồi trong mục Đơn hàng.':paused?'Cửa hàng chưa nhận đơn mới. Đây là các mẫu để so sánh theo giá tham khảo, chưa xác nhận còn hàng.':count===1?'Hiện có 1 máy còn hàng phù hợp.':`Mình tìm thấy ${count} máy còn hàng phù hợp.`
+        const text=products.some(p=>p.offer.sample)?'Đây là các máy phù hợp theo giá và số lượng mô phỏng. Bạn có thể đặt thử mà không cần chuyển tiền.':products.some(p=>p.offer.online)?'Bạn có thể đặt online các phiên bản này. MobiGo sẽ xác nhận hàng và lịch nhận trong mục Đơn hàng.':paused?'Cửa hàng chưa nhận đơn mới. Đây là các mẫu để so sánh theo giá tham khảo, chưa xác nhận còn hàng.':count===1?'Hiện có 1 máy còn hàng phù hợp.':`Mình tìm thấy ${count} máy còn hàng phù hợp.`
         append({text:reason?`${text} ${reason}`:text,products,comparison:comparePhones(products,query.prefs.use)})
       }
     }catch{
@@ -106,7 +106,7 @@ export function Advisor(){
     const q=normalize(value)
     const purchase=/dattruoc|cuahang|diemnhan|giumay|coc|thanhtoan|payos|giaotannha|giaotannoi|chuyenkhoan|^cod$/.test(q)
     const answer=store?.open===false&&purchase?{text:store.preorders?
-      'Chọn màu, dung lượng rồi bấm Đặt trước. Bạn có thể chọn giao tận nhà, nhận tại cửa hàng hoặc tư vấn trả góp. MobiGo phản hồi trong Đơn hàng. Chưa cần chuyển tiền.':
+      'Chọn màu, dung lượng rồi bấm Mua ngay. Bạn có thể chọn giao tận nhà, hẹn nhận máy hoặc tư vấn trả góp. MobiGo phản hồi trong Đơn hàng. Chưa cần chuyển tiền.':
       'Bạn có thể chọn màu và dung lượng để theo dõi trong mục Yêu thích.'}:policyReply(q,policy,value)
     setQuestion('')
     const sent={text:value,fromUser:true}

@@ -24,7 +24,7 @@ function PickupEditor({location,toggle,close,done,refresh}){
   return <Modal title={toggle?action:location.id?'Sửa điểm nhận hàng':'Thêm điểm nhận hàng'} close={()=>{if(!busy)close()}}>
     <form className="stack" onSubmit={submit}>
       {toggle?<><b>{location.name}</b><p>{location.address}</p>
-        <p>{location.active?'Cửa hàng sẽ ngừng nhận yêu cầu mới. Các đơn đã đặt vẫn giữ nguyên địa chỉ và giờ nhận máy.':'Khách có thể chọn cửa hàng này khi đặt giữ máy hoặc đăng ký trả góp.'}</p>
+        <p>{location.active?'Cửa hàng sẽ ngừng nhận yêu cầu mới. Các đơn đã đặt vẫn giữ nguyên địa chỉ và giờ nhận máy.':location.appointment?'Khách đặt online có thể hẹn nhận tại khu vực này.':'Khách có thể chọn cửa hàng này khi đặt giữ máy hoặc đăng ký trả góp.'}</p>
       </>:<>
         <Field name="name" label="Tên điểm nhận" defaultValue={location.name} minLength={2} maxLength={90}/>
         <Field name="address" label="Địa chỉ điểm nhận" defaultValue={location.address} minLength={12} maxLength={250}/>
@@ -46,10 +46,11 @@ function searchKey(text){
 
 export function PickupDesk({manage=false}){
   const {notify,preferStore,home,user,store,samples}=useStore()
-  const [realLocations,reload,error]=useQuery('pickup-locations'+(manage?'?manage=true':''))
+  const [realLocations,reload,error]=useQuery('pickup-locations?appointments=true'+(manage?'&manage=true':''))
   const locations=realLocations&&samples?[...(manage?realLocations:[]),...sampleLocations]:realLocations
   const [editor,edit]=useState(null),[query,search]=useState(''),[status,filter]=useState('all')
   const open=locations?.filter(p=>p.active).length||0
+  const hasAreas=locations?.some(p=>p.appointment)
   const terms=query.split(/\s+/).map(searchKey).filter(Boolean)
   const visible=locations?.filter(point=>{
     if(status==='sample'?!point.sample:status!=='all'&&(point.sample||point.active!==(status==='open')))return false
@@ -68,13 +69,13 @@ export function PickupDesk({manage=false}){
         <a className="primary" href="#home">Chọn điện thoại</a>}
     </Heading>
     <div className="stack">
-      {manage&&store?.live&&<p className="hint">Chỉ bật nhận đơn sau khi kiểm tra địa chỉ, giờ làm việc và khả năng giao máy tại quầy. Điểm nhận chỉ xuất hiện cho khách khi cửa hàng đang nhận đơn.</p>}
+      {manage&&store?.live&&<p className="hint">Khu vực hẹn nhận dành cho đơn online. Xác nhận địa chỉ cụ thể với khách trước khi hẹn. Dùng “Thêm điểm nhận” để mở quầy có địa chỉ cố định.</p>}
       {samples&&<p className="hint">Các quầy ghi “Mô phỏng” chỉ để thử giữ máy. Vui lòng không đến nhận hàng tại những địa chỉ này.</p>}
       {!manage&&!samples&&<div className="pickup-guide">
-        <Store size={28}/><div><h3>Giữ máy trước, thanh toán tại quầy</h3>
+        <Store size={28}/>{hasAreas?<div><h3>Chọn khu vực hẹn nhận máy</h3><p>Chọn khu vực thuận tiện khi đặt online. Nhân viên sẽ xác nhận máy, địa điểm và giờ hẹn trong Đơn hàng.</p><small>Chỉ đến sau khi hai bên đã thống nhất địa chỉ cụ thể.</small></div>:<div><h3>Giữ máy trước, thanh toán tại quầy</h3>
           <p>Chọn “Nhận tại cửa hàng” khi thanh toán. Bạn có 24 giờ để nhận máy từ khi cửa hàng báo sẵn sàng.</p>
           <small>Chỉ đến cửa hàng sau khi nhận được thông báo máy đã sẵn sàng trong Đơn hàng.</small>
-        </div>
+        </div>}
       </div>}
       <div className="pickup-tools">
         <label className="pickup-search"><Search size={18}/><input type="search" aria-label="Tìm điểm nhận" value={query} onChange={e=>search(e.target.value)} placeholder="Tìm cửa hàng, địa chỉ, thành phố…"/></label>
@@ -95,12 +96,12 @@ export function PickupDesk({manage=false}){
       <div className="pickup-grid">
         {visible?.map(location=><article key={location.id} className="box pickup-card" aria-label={location.name}>
           <div className="row between"><span className="pickup-icon"><Store size={22}/></span>
-            <span className={'pickup-state'+(location.active?'':' closed')}>{location.sample?'Mô phỏng':location.active?'Đang nhận đơn':'Đã đóng'}</span></div>
+            <span className={'pickup-state'+(location.active?'':' closed')}>{location.sample?'Mô phỏng':location.active?location.appointment?'Nhận theo hẹn':'Đang nhận đơn':'Đã đóng'}</span></div>
           <h3>{location.name}</h3>
           <p><MapPin size={17}/>{location.address}</p>
           <p><Clock3 size={17}/>{location.hours}</p>
           {!manage&&user?.role!=='ADMIN'&&<button type="button" className="outline" disabled={!!error}
-            onClick={()=>{preferStore(location);home();notify('Đã chọn '+location.name+(location.sample?' để đặt thử.':'. Hãy chọn máy để đặt giữ.'))}}>Chọn cửa hàng này</button>}
+            onClick={()=>{preferStore(location);home();notify('Đã chọn '+location.name+(location.sample?' để đặt thử.':'. Hãy chọn máy để đặt hàng.'))}}>{location.appointment?'Chọn khu vực này':'Chọn cửa hàng này'}</button>}
           {manage&&!location.sample&&<div className="pickup-actions">
             <button className="outline" onClick={()=>edit({location})}><Pencil size={15}/>Sửa điểm nhận</button>
             <button className={location.active?'outline':'primary'} onClick={()=>edit({location,toggle:true})}>
