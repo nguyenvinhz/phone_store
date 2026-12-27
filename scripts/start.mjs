@@ -4,7 +4,7 @@ import {randomBytes} from 'node:crypto'
 import './database.mjs'
 
 const run=command=>execSync(command,{stdio:'inherit',windowsHide:true})
-if(!existsSync('frontend/node_modules/react')) run('npm --prefix frontend install')
+if(!existsSync('frontend/node_modules/react')||!existsSync('frontend/node_modules/@fontsource-variable/inter')) run('npm --prefix frontend install')
 run('npm --prefix frontend run build')
 const wrapper=process.platform==='win32'?'.\\mvnw.cmd':'sh ./mvnw'
 const cache=existsSync('.local/repository')?' -Dmaven.repo.local=.local/repository':''

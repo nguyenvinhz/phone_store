@@ -1,26 +1,26 @@
 import {useState} from 'react'
 import {ChevronRight,Clock3,RefreshCw} from 'lucide-react'
-import {api,CheckOption,DeliveryFields,Empty,Fail,go,Heading,Modal,money,orderLimit,Phone,size,storeTime,sum,useQuery,useStore} from './ui'
+import {api,cartKey,CheckOption,DeliveryFields,Empty,Fail,go,Heading,Modal,money,orderLimit,Phone,size,storeTime,sum,useQuery,useStore,voucher} from './ui'
 
 const choices={DELIVERY:'Giao tận nhà',PICKUP:'Hẹn nhận máy',INSTALLMENT:'Tư vấn trả góp'}
 const states={EXPIRED:'Đã hết hạn',REQUESTED:'Chờ xác nhận',REPLIED:'Đã phản hồi',UNAVAILABLE:'Chưa có hàng',CANCELLED:'Đã hủy'}
 
 export function Preorder({id,qty,consult=false}){
-  const {user,cart,models,changeCart,notify,refresh,preferredStore}=useStore()
+  const {user,selectedCart,models,finishCart,cartVoucher,setVoucher,notify,refresh,preferredStore}=useStore()
   const [preference,choose]=useState(consult?'INSTALLMENT':preferredStore?'PICKUP':'DELIVERY')
   const [area,select]=useState(preferredStore)
   const [locations,reload,errorArea]=useQuery('pickup-locations?appointments=true')
   const [saved]=useQuery('address')
   const [error,fail]=useState(''),[busy,work]=useState(false)
   const [token]=useState(()=>crypto.randomUUID())
-  const [useCoupon,apply]=useState(false)
+  const [useCoupon,apply]=useState(!id&&cartVoucher)
   const offers=models.flatMap(m=>m.offers)
-  const lines=(id?[{id,qty}]:cart).map(l=>({...l,o:offers.find(o=>o.id===l.id)}))
+  const lines=(id?[{id,qty}]:selectedCart).map(l=>({...l,o:offers.find(o=>o.id===l.id)}))
   if(user.role==='ADMIN')return <Empty title="Dùng tài khoản khách hàng để đặt hàng"/>
   if(!lines.some(l=>l.o?.online)||lines.some(l=>!l.o||!Number.isInteger(l.qty)||l.qty<1||l.qty>orderLimit(l.o.stock)))
     return <Empty title="Vui lòng kiểm tra lại phiên bản và số lượng" label="Xem giỏ hàng" action={()=>go('cart')}/>
   const price=sum(lines,l=>l.o.price*l.qty)
-  const coupon=useCoupon&&price>=10000000?'MOBI200':''
+  const coupon=useCoupon&&price>=voucher.minimum?voucher.code:''
   const pickup=preference==='PICKUP'
   const location=pickup&&locations?.find(l=>l.id===area?.id&&l.version===area.version)
   async function send(event){
@@ -33,7 +33,7 @@ export function Preorder({id,qty,consult=false}){
       const {code}=await api('preorders',{token,preference,...fields,coupon,
         ...(location?{pickupLocation:location.id,pickupVersion:location.version}:{}),
         items:lines.map(({o,qty})=>({offer:o.id,price:o.price,qty}))})
-      if(!id)changeCart([])
+      if(!id)finishCart(cartKey(lines))
       refresh()
       go('orders')
       notify('Đã nhận đơn '+code)
@@ -67,8 +67,8 @@ export function Preorder({id,qty,consult=false}){
           <small>{size(o.storage)} · {o.color}{o.preowned?' · Máy cũ':''}</small>
           <strong>{qty} × {money(o.price)}</strong></div>
         </div>)}
-        {price>=10000000&&<label className="row"><input type="checkbox" checked={useCoupon} onChange={e=>apply(e.target.checked)}/>Áp dụng MOBI200 · Giảm 200.000₫</label>}
-        <div className="row between"><span>Tạm tính</span><strong>{money(price-(coupon?200000:0))}</strong></div>
+        {price>=voucher.minimum&&<label className="row"><input type="checkbox" disabled={busy} checked={useCoupon} onChange={e=>{apply(e.target.checked);if(!id)setVoucher(e.target.checked)}}/>Áp dụng MOBI200 · Giảm 200.000₫</label>}
+        <div className="row between"><span>Tạm tính</span><strong>{money(price-(coupon?voucher.amount:0))}</strong></div>
         <div className="row between"><span>Thanh toán hôm nay</span><strong>{money(0)}</strong></div>
         <p>Đơn chờ xác nhận tối đa 48 giờ. MobiGo sẽ báo tình trạng máy, giá và lịch nhận trong <a href="#orders" className="link">Đơn hàng</a>. Bạn có thể hủy miễn phí trong lúc chờ.</p>
         <Fail message={error}/>

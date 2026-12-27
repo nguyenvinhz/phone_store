@@ -39,7 +39,9 @@ Khi cập nhật dữ liệu cũ, mỗi tổ hợp mẫu máy, dung lượng và
 - Một phiên bản được xác định bằng mẫu máy, dung lượng và màu. Cập nhật kho phải khớp số phiên bản hiện tại để tránh ghi đè thay đổi khi vừa bán máy.
 - Chủ cửa hàng có thể chỉnh thông số và ảnh của mẫu máy, tìm phiên bản theo tên, màu và dung lượng, lọc phiên bản sắp hết hoặc hết hàng. Ngưỡng sắp hết là từ 1 đến 3 máy. Tên và đơn giá trên đơn đã đặt được lưu theo thời điểm mua.
 - Giá hiển thị ưu tiên lựa chọn còn hàng rẻ nhất trong phạm vi lọc. Giá niêm yết không nhỏ hơn giá bán. Tiền dùng số nguyên đồng. Một mẫu có thể tạm hết hàng.
-- Đặt từ giỏ mua tất cả dòng hợp lệ. Mua ngay chỉ mua phiên bản đang chọn, giữ nguyên giỏ. Giỏ và danh sách yêu thích lưu riêng theo người dùng trên trình duyệt. Khi đăng nhập, giỏ khách được hợp nhất. Chưa đồng bộ giỏ giữa thiết bị.
+- Khi tìm theo màu và dung lượng, cả hai tiêu chí phải khớp cùng một phiên bản. Gợi ý tìm kiếm, bảng so sánh và liên kết chia sẻ dẫn đến phiên bản tương ứng. Có thể so sánh tối đa ba mẫu và chỉ xem những thông số khác nhau.
+- Người mua có thể chọn từng dòng hoặc tất cả trong giỏ. Tạm tính, điều kiện áp mã MOBI200 và hình thức đặt chỉ dựa trên các dòng đã chọn. Giảm giá trong giỏ là dự kiến. Máy chủ xác nhận lại khi báo giá và đặt hàng. **Mua ngay** chỉ mua phiên bản đang xem và giữ nguyên giỏ.
+- Giỏ, lựa chọn áp mã và danh sách yêu thích lưu riêng theo người dùng trên trình duyệt. Khi đăng nhập giữa bước đặt hàng, các máy có sẵn trong tài khoản được giữ ngoài lựa chọn mua của khách. Nếu cùng phiên bản được chọn đã có trong giỏ tài khoản, khách quay lại giỏ để kiểm tra số lượng sau khi gộp. Chưa đồng bộ giữa thiết bị.
 - Mua lại từ lịch sử thêm những phiên bản còn hàng theo giá và giới hạn kho hiện tại. Người mua xem số lượng thêm được trong giỏ trước khi đặt đơn. Khi giá hoặc tồn thay đổi trong lúc thanh toán, khách có thể cập nhật báo giá ngay trên trang và giữ thông tin giao hàng đã nhập.
 - Thêm vào giỏ và báo giá chưa giữ hàng. Giới hạn 40 dòng, 1–10 máy mỗi phiên bản. Không cho phép lặp cùng phiên bản trong yêu cầu, mua bằng tài khoản chủ, sửa giá hoặc mua máy bị ẩn.
 
@@ -53,7 +55,7 @@ Khi giao tận nhà, hệ thống giữ hàng tối đa 15 phút để khách c�
 
 Máy chủ xác nhận lại người mua, điện thoại, địa chỉ, giá và tồn. Khi đặt, máy chủ khóa các dòng theo thứ tự mã hàng, ghi đơn, lưu giá và tên phiên bản tại thời điểm mua rồi trừ kho trong cùng giao dịch. Một dòng lỗi khiến toàn bộ lần đặt thất bại. Mỗi lượt thanh toán có UUID gắn với tài khoản. Gửi lại cùng nội dung và UUID nhận lại mã đơn cũ, dùng UUID cũ cho nội dung khác bị từ chối.
 
-Nếu mất phản hồi, trang thanh toán tra cứu các mã đơn của chính người mua theo UUID. Tải lại trong cùng thẻ vẫn khôi phục được lượt vừa gửi. Trình duyệt chỉ lưu mã lượt và danh sách mã hàng kèm số lượng của giỏ, không lưu biểu mẫu giao hàng trong dữ liệu khôi phục. Nếu tìm thấy đơn, trang chuyển sang lịch sử để khách kiểm tra và tiếp tục payOS nếu cần. Chỉ xóa giỏ khi nội dung vẫn trùng khớp với giỏ đã gửi. Khi đổi thiết bị hoặc đóng thẻ, hãy xem lịch sử trước khi mua lại.
+Nếu mất phản hồi, trang thanh toán tra cứu các mã đơn của chính người mua theo UUID. Tải lại trong cùng thẻ vẫn khôi phục được lượt vừa gửi. Trình duyệt chỉ lưu mã lượt và danh sách mã hàng kèm số lượng đã chọn, không lưu biểu mẫu giao hàng trong dữ liệu khôi phục. Nếu tìm thấy đơn, trang chuyển sang lịch sử để khách kiểm tra và tiếp tục payOS nếu cần. Chỉ xóa các dòng đã mua khi mã hàng và số lượng được chọn vẫn khớp với yêu cầu đã gửi. Các dòng bỏ chọn được giữ lại. Khi đổi thiết bị hoặc đóng thẻ, hãy xem lịch sử trước khi mua lại.
 
 ### Nhận tại cửa hàng
 
@@ -93,7 +95,14 @@ Nếu mất phản hồi, trang thanh toán tra cứu các mã đơn của chín
 | Đã giao | Khách | Yêu cầu trả toàn đơn trong 7 ngày | Chờ chủ cửa hàng kiểm tra |
 | Đang yêu cầu trả | Chủ cửa hàng | Từ chối kèm lý do hoặc xác nhận đã hoàn tiền kèm mã đối soát | Hoàn tiền bằng nghiệp vụ ngoài hệ thống. Kiểm định máy trước khi nhập kho thủ công |
 
-Mỗi bước có lịch sử thời gian, người thực hiện và lý do nếu cần. Khách đã nhận được hàng mới có thể đánh giá, mỗi dòng một lần.
+Mỗi bước có lịch sử thời gian, người thực hiện và lý do nếu cần. Trang đơn mua hiển thị tiến trình theo hình thức giao hoặc nhận tại quầy. Khi đã nhận máy, khách thấy hạn yêu cầu trả hàng theo giờ Việt Nam và lý do tạm ngừng nhận yêu cầu nếu hồ sơ bảo hành còn mở. Khách đã nhận được hàng mới có thể đánh giá, mỗi dòng một lần.
+
+### Đối chiếu với hai báo cáo TMĐT
+
+| Tài liệu tham khảo | Cách áp dụng vào cửa hàng điện thoại |
+| --- | --- |
+| OneShop, mục 3.1, 3.2, 4.5 và 5.1 | Tìm đúng phiên bản, chọn dòng trong giỏ, xem điều kiện và số tiền được giảm, tra cứu tiến trình và điều kiện trả hàng. MobiGo có một người bán nên chỉ tính ưu đãi một lần cho đơn. |
+| Website bán đồ công nghệ, mục 2.3, 4.3 và 4.6 | Đặt bảng so sánh, yêu thích và tư vấn gần sản phẩm. Khi đặt đơn, người mua chọn nơi nhận, kiểm tra lại chi phí và theo dõi bảo hành theo máy. |
 
 Bộ lọc **Cần đối soát hoàn tiền** hiển thị đơn đang chờ hoàn cọc và đơn đã thanh toán trước bị giao thất bại. Quản trị viên kiểm tra giao dịch gốc, số tiền cần hoàn và chứng từ hoàn bên ngoài trước khi ghi mã nội bộ. Mã xuất hiện trong lịch sử đơn nên không chứa dữ liệu cá nhân hoặc ngân hàng.
 

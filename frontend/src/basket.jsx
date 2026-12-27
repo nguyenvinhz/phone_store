@@ -1,23 +1,38 @@
 import {useState,useEffect,useRef} from 'react'
-import {Store,Trash2,ArrowRight,Truck,CheckCircle2,TicketPercent,Banknote,RefreshCw,Clock3} from 'lucide-react'
-import {useStore,api,orderLimit,money,offerLabel,go,sum,size,Phone,Heading,Empty,Field,Fail,Busy,formData,useQuery,DeliveryFields,getLocal} from './ui'
+import {Store,Check,Trash2,ArrowRight,Truck,CheckCircle2,TicketPercent,Banknote,RefreshCw,Clock3} from 'lucide-react'
+import {useStore,api,orderLimit,money,offerLabel,go,sum,size,Phone,Heading,Empty,Field,Fail,Busy,formData,useQuery,DeliveryFields,cartKey,voucher} from './ui'
 import {Quantity} from './catalog'
 import {CheckoutInvoice,readInvoice} from './invoice'
 
-function useLines(direct){
-  const {models,cart}=useStore()
+function useLines(direct,showAll=false){
+  const {models,cart,selectedCart}=useStore()
   const offers=models.flatMap(m=>m.offers)
-  return (direct?[direct]:cart).map(l=>({...l,offer:offers.find(o=>o.id===l.id)}))
+  return (direct?[direct]:showAll?cart:selectedCart).map(l=>({...l,offer:offers.find(o=>o.id===l.id)}))
 }
+
+function Steps({step}){
+  return <ol className="purchase-steps" aria-label="Tiến trình mua hàng">
+    {['Giỏ hàng','Thanh toán','Hoàn tất'].map((title,i)=><li key={title} data-done={step>i} aria-current={i===step?'step':undefined}>
+      <span>{i<step?<Check size={15}/>:i+1}</span>{title}
+    </li>)}
+  </ol>
+}
+
 export function Cart(){
-  const {changeCart,cart,home,refresh,samples,models,add}=useStore()
-  const lines=useLines()
-  const orderOnline=lines.some(l=>l.offer?.online)
+  const {changeCart,cart,home,refresh,samples,models,add,cartVoucher,setVoucher}=useStore()
+  const lines=useLines(null,true)
+  const selected=lines.filter(l=>l.selected!==false)
+  const orderOnline=selected.some(l=>l.offer?.online)
   useEffect(()=>{refresh()},[])
-  const invalid=lines.some(l=>!l.offer||orderLimit(l.offer.stock)<l.qty)||lines.length>40
-  const total=sum(lines,l=>(l.offer?.price||0)*l.qty)
+  const invalid=selected.some(l=>!l.offer||orderLimit(l.offer.stock)<l.qty)||selected.length>40
+  const total=sum(selected,l=>(l.offer?.price||0)*l.qty)
+  const eligible=!invalid&&total>=voucher.minimum
+  const discount=cartVoucher&&eligible?voucher.amount:0
   function update(l,qty){
     changeCart(qty?cart.map(x=>x.id===l.id?{...x,qty}:x):cart.filter(x=>x.id!==l.id))
+  }
+  function choose(checked,id){
+    changeCart(cart.map(l=>id==null||l.id===id?{...l,selected:checked}:l))
   }
   return <><Heading title={'Giỏ hàng ('+sum(cart,l=>l.qty)+')'}/>
     {!lines.length?samples?<div className="box stack sample-records">
@@ -27,12 +42,20 @@ export function Cart(){
         <button className="outline" onClick={()=>add(m.best)}>Thêm</button>
       </div>)}
       <button className="link" onClick={home}>Xem tất cả điện thoại</button>
-    </div>:<Empty title="Giỏ hàng của bạn đang trống"/>:<div className="split"><div className="stack">
-      <div className="box">
-        <h3 className="row"><Store size={18}/>MobiGo</h3>
+    </div>:<Empty title="Giỏ hàng của bạn đang trống"/>:<>
+    {!orderOnline&&!samples&&<Steps step={0}/>}
+    <div className="split"><div className="stack">
+      <div className="box cart-items">
+        <div className="row between select-items">
+          <label className="row"><input type="checkbox" checked={selected.length===lines.length}
+            ref={el=>{if(el)el.indeterminate=selected.length>0&&selected.length<lines.length}}
+            onChange={e=>choose(e.target.checked)}/>Chọn tất cả</label>
+          <small>{selected.length}/{lines.length} sản phẩm</small>
+        </div>
         {lines.map(l=>{
-          let o=l.offer
+          const o=l.offer
           return <div className="cartline" key={l.id}>
+            <input type="checkbox" aria-label={'Chọn '+(o?o.name+' '+size(o.storage)+' '+o.color:l.label)} checked={l.selected!==false} onChange={e=>choose(e.target.checked,l.id)}/>
             {o?<><Phone image={o.image}/><div className="lineinfo"><a href={'#phone/'+o.model+'/'+o.id}><b>{o.name}</b></a>
               <small>{size(o.storage)} · {o.color}{o.preowned?' · Máy cũ':''}</small>
               <strong>{offerLabel(o)}</strong>{o.online&&<small>Đặt online</small>}{l.qty>orderLimit(o.stock)&&<Fail message={o.stock?'Tối đa '+orderLimit(o.stock)+' máy mỗi đơn':o.online?'Tạm hết lượt đặt':'Phiên bản đã hết hàng'}/>}</div>
@@ -45,15 +68,24 @@ export function Cart(){
       <button className="link" onClick={home}>Tiếp tục mua sắm</button>
     </div><div className="stack box summary">
       <h2>Tóm tắt đơn hàng</h2>
-      <div className="row between"><span>Tạm tính</span><strong>{invalid?'—':money(total)}</strong></div>
-      <div className="hint"><TicketPercent/> Nhập MOBI200 khi thanh toán để giảm 200.000₫ cho đơn từ 10 triệu đồng.</div>
-      <p>{orderOnline?'MobiGo sẽ kiểm tra các phiên bản trong giỏ và phản hồi trước khi bạn thanh toán.':'Phí vận chuyển và ưu đãi sẽ được tính khi thanh toán.'}</p>
-      <button className="primary" disabled={invalid} onClick={()=>go(orderOnline?'order':samples?'try':'checkout')}>{orderOnline?'Đặt hàng':samples?'Đặt thử':'Thanh toán'} <ArrowRight size={18}/></button>
-      {invalid&&<Fail message={lines.length>40?'Mỗi đơn mua tối đa 40 phiên bản. Hãy xóa bớt sản phẩm để tiếp tục.':'Vui lòng cập nhật các sản phẩm không đủ hàng.'}/>}
-    </div></div>}
+      <div className="cart-promotion">
+        <div className="row"><TicketPercent size={20}/><b>{voucher.code}</b>
+          <button className="link" disabled={!eligible&&!cartVoucher} onClick={()=>setVoucher(!cartVoucher)}>{cartVoucher?'Gỡ mã':'Áp dụng'}</button></div>
+        <p>Giảm {money(voucher.amount)} cho đơn từ 10 triệu.</p>
+        {!eligible&&!invalid&&<small>Chọn thêm {money(voucher.minimum-total)} để dùng mã.</small>}
+      </div>
+      <div className="stack calculations" aria-live="polite">
+        <div className="row between"><span>Tiền hàng ({sum(selected,l=>l.qty)} máy)</span><b>{invalid?'—':money(total)}</b></div>
+        {discount>0&&<div className="row between savings"><span>Giảm giá</span><b>−{money(discount)}</b></div>}
+        <div className="row between total"><b>Tạm tính</b><strong>{invalid?'—':money(total-discount)}</strong></div>
+      </div>
+      <p>{orderOnline?'MobiGo sẽ kiểm tra các phiên bản đã chọn và phản hồi trước khi bạn thanh toán.':'Giao tiêu chuẩn miễn phí. Bạn có thể chọn cách nhận máy ở bước tiếp theo.'}</p>
+      <button className="primary" disabled={invalid||!selected.length} onClick={()=>go(orderOnline?'order':samples?'try':'checkout')}>{orderOnline?'Đặt hàng':samples?'Đặt thử':'Thanh toán'} <ArrowRight size={18}/></button>
+      {!selected.length&&<small>Chọn ít nhất một sản phẩm để tiếp tục.</small>}
+      {invalid&&<Fail message={selected.length>40?'Mỗi đơn mua tối đa 40 phiên bản. Hãy chọn ít sản phẩm hơn.':'Cập nhật số lượng hoặc bỏ chọn sản phẩm không đủ hàng.'}/>}
+    </div></div></>}
   </>
 }
-const cartKey=lines=>JSON.stringify(lines.map(({id,qty})=>[id,qty]))
 function pendingCheckout(key){
   try{
     const saved=JSON.parse(sessionStorage.getItem(key))
@@ -62,7 +94,7 @@ function pendingCheckout(key){
   return null
 }
 export function Checkout({direct}){
-  const {user,changeCart,notify,refresh,preferredStore,preferStore}=useStore()
+  const {user,finishCart,cartVoucher,setVoucher,notify,refresh,preferredStore,preferStore}=useStore()
   const lines=useLines(direct)
   const [saved,,addressError]=useQuery("address")
   const [options]=useQuery("health")
@@ -72,7 +104,12 @@ export function Checkout({direct}){
   const [online,setOnline]=useState(false)
   const product=lines[0]?.offer
   const back=direct?(product?'phone/'+product.model+'/'+direct.id:'home'):'cart'
-  const [coupon,apply]=useState(''),[code,type]=useState(''),[express,toggle]=useState(false)
+  const initialCode=!direct&&cartVoucher&&sum(lines,l=>(l.offer?.price||0)*l.qty)>=voucher.minimum?voucher.code:''
+  const [coupon,setCoupon]=useState(initialCode),[code,type]=useState(initialCode),[express,toggle]=useState(false)
+  function apply(value){
+    setCoupon(value)
+    if(!direct)setVoucher(value.toUpperCase()===voucher.code)
+  }
   const [pickupMode,choosePickupMode]=useState(!!preferredStore),[selection,selectPickup]=useState(preferredStore)
   const pickup=pickupMode&&pickupAvailable?locations.find(p=>p.id===selection?.id&&p.version===selection.version):null
   const depositRequired=(policy?.depositPercent||0)>0
@@ -84,9 +121,7 @@ export function Checkout({direct}){
   const [token]=useState(()=>pending?.token||crypto.randomUUID())
   const [retry,setRetry]=useState(0),[unverified,setUnverified]=useState(false)
   const lock=useRef(false)
-  function clearPurchasedCart(snapshot){
-    if(snapshot && cartKey(getLocal('cart'+user.id))===snapshot)changeCart([])
-  }
+
   useEffect(()=>{
     if(!pending)return
     let active=true
@@ -96,7 +131,7 @@ export function Checkout({direct}){
       if(!Array.isArray(codes))throw new Error()
       sessionStorage.removeItem(pendingKey)
       if(!codes.length){setPending(null);return}
-      clearPurchasedCart(pending.cart)
+      finishCart(pending.cart)
       preferStore(null)
       location.replace('#orders')
       notify('Đã tìm thấy đơn hàng vừa đặt. Bạn không cần đặt lại.')
@@ -141,7 +176,7 @@ export function Checkout({direct}){
       const result=await api(payOnline?'checkout/payos':'checkout',{...request,token,recipient,phone:phone.trim(),address,note,invoice})
       if(!Array.isArray(result)||!result.length)throw new Error()
       sessionStorage.removeItem(pendingKey)
-      clearPurchasedCart(attempt.cart)
+      finishCart(attempt.cart)
       preferStore(null)
       if(checkStock){
         refresh()
@@ -182,9 +217,9 @@ export function Checkout({direct}){
       <p role="status">Đang kiểm tra đơn vừa gửi…</p>}
     <a className="link" href="#orders">Xem đơn hàng của tôi</a>
   </div>
-  if(!lines.length)return <Empty title="Giỏ hàng trống"/>
-  return <><Heading title="Thanh toán" back={back}/>
-    <form className="split" onSubmit={place}>
+  if(!lines.length)return <Empty title="Chưa chọn sản phẩm" label="Xem giỏ hàng" action={()=>go("cart")}/>
+  return <><Heading title="Thanh toán" back={back}/><Steps step={1}/>
+    <form className="split checkout" onSubmit={place}>
       <div className="stack">
         <div className="stack box"><h2 className="row">{pickupMode?<Store/>:<Truck/>}Cách nhận hàng</h2>
           <div className="choices" role="group" aria-label="Cách nhận hàng">
@@ -236,19 +271,21 @@ export function Checkout({direct}){
         <div className="row voucher"><input aria-label="Mã giảm giá" placeholder="Mã giảm giá" value={code} disabled={busy||!!coupon} onChange={e=>type(e.target.value)}
           onKeyDown={e=>{if(e.key==='Enter'){e.preventDefault();apply(code.trim())}}}/>
           <button type="button" className="outline" disabled={busy||!code.trim()} onClick={()=>apply(coupon?'':code.trim())}>{coupon?'Gỡ mã':'Áp dụng'}</button></div>
-        {!coupon&&<button type="button" className="link" disabled={busy} onClick={()=>{apply('MOBI200');type('MOBI200')}}>Dùng MOBI200 · Giảm 200.000₫ từ 10 triệu</button>}
+        {!coupon&&<button type="button" className="link" disabled={busy||!!parcels&&parcels[0].subtotal<voucher.minimum} onClick={()=>{apply(voucher.code);type(voucher.code)}}>Dùng MOBI200 · Giảm 200.000₫ từ 10 triệu</button>}
         {!error&&!parcels&&(!pickupMode||pickup)&&<Busy/>}
         {parcels?.map(p=><div className="parcel" key="order">
-          <h3>MobiGo</h3>
-          {p.lines.map(l=><p key={l.id}>{l.qty} × {l.label} · {money(l.price)}</p>)}
+          {p.lines.map(l=><p className="quote-item" key={l.id}>
+            <Phone image={lines.find(row=>row.id===l.id)?.offer?.image}/><span>{l.label}<b>{l.qty} × {money(l.price)}</b></span>
+          </p>)}
+          <div className="row between"><span>Tiền hàng</span>{money(p.subtotal)}</div>
           <div className="row between"><span>{pickupMode?'Nhận tại '+pickup.name:'Phí giao'}</span>{money(p.shipping)}</div>
-          {p.discount>0&&<div className="row between accent"><span>Giảm giá</span>−{money(p.discount)}</div>}
+          {p.discount>0&&<div className="row between savings"><span>Giảm giá</span>−{money(p.discount)}</div>}
           {!!p.deposit&&<>
             <div className="row between"><span>{checkStock?'Cọc sau khi xác nhận':'Đặt cọc ngay'}</span><b>{money(p.deposit)}</b></div>
             <div className="row between"><span>Trả khi nhận máy</span><b>{money(p.balance)}</b></div>
           </>}
           {!p.deposit&&<div className="row between"><b>{payOnline?'Giá trị đơn':'Trả khi nhận'}</b><b>{money(p.total)}</b></div>}</div>)}
-        {parcels&&<div className="row between"><b>Tổng cộng</b><strong>{money(sum(parcels,p=>p.total))}</strong></div>}
+        {parcels&&<div className="row between total"><b>Tổng cộng</b><strong>{money(sum(parcels,p=>p.total))}</strong></div>}
         <Fail message={error||policyError}/>
         {refreshable&&<button type="button" className="outline" disabled={requoting} onClick={refreshQuote}><RefreshCw size={17}/>{requoting?'Đang cập nhật…':'Cập nhật giá và tồn kho'}</button>}
         <button className="primary" disabled={busy||!parcels||!policy||payOnline&&!options?.payos||(!saved&&!addressError)}>
@@ -262,8 +299,8 @@ export function Success({codes}){
   const {user}=useStore()
   if(!codes||sessionStorage.getItem('mg-success-'+user.id)!==codes)return <Empty title="Xem lại đơn hàng của bạn" label="Đơn hàng" action={()=>go('orders')}/>
   const pickup=sessionStorage.getItem('mg-success-pickup-'+user.id)==='1'
-  return <div className="box empty"><CheckCircle2 size={54}/><h1>{pickup?'Đã gửi yêu cầu giữ máy':'Đặt hàng thành công!'}</h1>
+  return <><Steps step={2}/><div className="box empty"><CheckCircle2 size={54}/><h1>{pickup?'Đã gửi yêu cầu giữ máy':'Đặt hàng thành công!'}</h1>
     <p>{pickup?'Theo dõi mã giữ máy và đến cửa hàng khi được báo sẵn sàng.':'Mã đơn hàng của bạn'}</p>{codes?.split(',').map(c=><b key={c}>{c}</b>)}
     <a className="primary" href="#orders">Theo dõi đơn hàng</a>
-    <a href="#home" className="link">Tiếp tục mua sắm</a></div>
+    <a href="#home" className="link">Tiếp tục mua sắm</a></div></>
 }

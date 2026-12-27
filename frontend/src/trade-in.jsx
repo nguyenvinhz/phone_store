@@ -1,6 +1,6 @@
 import {useRef,useState} from 'react'
 import {SampleRecords} from './samples'
-import {ArrowRight,ArrowUpRight,ClipboardList,RefreshCw,Repeat2,ShieldCheck,Smartphone} from 'lucide-react'
+import {ArrowRight,ClipboardList,RefreshCw,Repeat2,ShieldCheck,Smartphone} from 'lucide-react'
 import {api,Busy,Fail,Field,formData,Heading,Modal,money,size,useQuery,useStore} from './ui'
 
 const conditions={GOOD:'Hoạt động tốt, ít dấu sử dụng',WORN:'Hoạt động tốt, trầy hoặc móp nhẹ',DAMAGED:'Có lỗi hoặc hư hỏng cần kiểm tra'}
@@ -15,8 +15,8 @@ export function TradeInBanner(){
   return <section className="trade-banner" aria-label="Thu cũ đổi mới">
     <div className="trade-banner-copy">
       <h2>Thu cũ đổi mới</h2>
-      <p>Gửi tình trạng điện thoại cũ để nhận báo giá trước khi chọn máy mới.</p>
-      <a className="primary" href="#trade-in">Xem chính sách <ArrowUpRight size={17}/></a>
+      <p>Nhận báo giá máy cũ</p>
+      <a className="promo-link" href="#trade-in">Xem chính sách <ArrowRight size={16}/></a>
     </div>
     <div className="trade-banner-art" aria-hidden="true"/>
   </section>

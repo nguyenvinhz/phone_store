@@ -38,7 +38,7 @@ Mở [MobiGo trên máy](http://127.0.0.1:8080). Nếu trang đã chạy thì c�
 Mật khẩu ban đầu dùng chung của hai tài khoản demo được tạo ngẫu nhiên cho máy này, nằm trong [tệp tài khoản cục bộ](.local/demo.txt) hoặc dòng `mobigo.seed-password` của `.local/settings.properties`. Sau khi đổi mật khẩu, giá trị ban đầu không còn hiệu lực cho tài khoản đó. Người dùng cũng có thể tự đăng ký. Mở các hồ sơ trình duyệt khác nhau để đăng nhập đồng thời.
 
 1. Chọn iPhone 17 Pro Max và Galaxy S25 Ultra, thêm cả hai vào giỏ.
-2. Đăng nhập khi thanh toán. Dùng `MOBI200` và giao nhanh. Kiểm tra một đơn có hai sản phẩm, một lần giảm 200.000 đồng và 50.000 đồng phí giao.
+2. Trong giỏ, chọn các máy muốn mua và áp dụng `MOBI200`. Đăng nhập khi thanh toán, chọn giao nhanh. Nếu chọn cả hai máy, kiểm tra một đơn có hai sản phẩm, một lần giảm 200.000 đồng và 50.000 đồng phí giao. Máy bỏ chọn vẫn còn trong giỏ sau khi đặt.
 3. Đăng nhập tài khoản chủ cửa hàng, vào **Đơn bán** để xác nhận, giao hàng và ghi nhận thu COD.
 4. Trở lại tài khoản khách để xem lịch sử, đánh giá hoặc yêu cầu trả hàng. Hãy dùng một đơn COD mới chưa xác nhận để thử hủy.
 
@@ -83,7 +83,8 @@ Bộ thử trình duyệt dùng Chrome và Playwright Core. Máy hiện tại c�
 
 - `frontend/src` chứa ứng dụng React, danh mục, giỏ hàng, thanh toán, tài khoản và giao diện vận hành.
 - `frontend/public` chứa logo và ảnh minh họa được tạo cho dự án, tải tại chỗ.
-- Danh mục mẫu gồm 24 điện thoại từ 11 thương hiệu. `store-hero.webp` và `phone-grid.webp` dùng ảnh minh họa tạo bằng ImageGen, với hai yêu cầu tương ứng là ảnh quảng bá điện thoại xanh indigo trên nền xanh đậm và lưới ảnh mặt trước, mặt sau của 12 điện thoại trên nền trắng.
+- Phông Inter hỗ trợ tiếng Việt được đóng gói cùng giao diện bằng `@fontsource-variable/inter`. Giấy phép có trong `frontend/dist/inter-license.txt` sau khi build. `coupon.svg` minh họa ưu đãi trên trang chủ.
+- `store-hero.webp` và `phone-grid.webp` dùng ảnh minh họa tạo bằng ImageGen, với hai yêu cầu tương ứng là ảnh quảng bá điện thoại xanh indigo trên nền xanh đậm và lưới ảnh mặt trước, mặt sau của 12 điện thoại trên nền trắng.
 - `trade-in.webp` là ảnh ImageGen dạng studio chụp hai điện thoại cũ và mới trên nền xanh tím, có vệt sáng hình vòng để minh họa việc đổi thiết bị.
 - `hero-phones.webp` dùng ImageGen tách hai điện thoại xanh từ ảnh banner gốc, giữ bố cục và màu thân máy trên nền trong suốt để tạo chuyển động riêng.
 - `hero-galaxy-s25-ultra.webp`, `hero-iphone-17-pro-max.webp` và `hero-iphone-17.webp` dùng ImageGen tách nền ba cụm máy ở hàng đầu của lưới ảnh sản phẩm. Mỗi tệp giữ màu và bố cục máy gốc trên nền trong suốt để lớp nền banner đứng yên khi ảnh máy chuyển động.

@@ -1214,6 +1214,10 @@ class CommerceTest {
         assertTrue(warranties.list(false,other).isEmpty());
         assertEquals(403,assertThrows(Problem.class,()->warranties.list(true,other)).status);
         assertEquals(409,assertThrows(Problem.class,()->orders.transition(code,new Orders.Change("RETURN_REQUESTED","Trả lại do lỗi"),buyer)).status);
+        var snapshot=orders.list(false,buyer).stream().filter(o->code.equals(o.get("code"))).findFirst().orElseThrow();
+        assertEquals(1,((Number)snapshot.get("openWarranty")).intValue());
+        assertEquals(db.queryForObject("SELECT UNIX_TIMESTAMP(delivered)*1000 FROM orders WHERE code=?",Long.class,code)+604800000L,
+            ((Number)snapshot.get("returnUntilMs")).longValue());
         assertEquals(409,assertThrows(Problem.class,()->warranties.transition(id,new Warranties.Change("CLOSED",""),owner)).status);
         warranties.transition(id,new Warranties.Change("RECEIVED","Đã tiếp nhận máy"),owner);
         assertEquals(409,assertThrows(Problem.class,()->warranties.transition(id,new Warranties.Change("CANCELLED",""),buyer)).status);
@@ -1221,6 +1225,8 @@ class CommerceTest {
         assertEquals(400,assertThrows(Problem.class,()->warranties.transition(id,new Warranties.Change("READY",""),owner)).status);
         warranties.transition(id,new Warranties.Change("READY","Đã kiểm tra loa và cập nhật phần mềm."),owner);
         warranties.transition(id,new Warranties.Change("CLOSED","Đã bàn giao máy."),owner);
+        var closed=orders.list(false,buyer).stream().filter(o->code.equals(o.get("code"))).findFirst().orElseThrow();
+        assertEquals(0,((Number)closed.get("openWarranty")).intValue());
         var saved=warranties.list(false,buyer).stream().filter(item->item.get("id").equals(id)).findFirst().orElseThrow();
         assertEquals("CLOSED",saved.get("status"));
         assertEquals(5,((List<?>)saved.get("events")).size());

@@ -150,11 +150,6 @@ del{font-size:14px;color:#858b95}
 .comparebar{position:sticky;bottom:14px;z-index:4;width:fit-content;border-radius:16px;background:white;padding:13px 20px;margin:10px auto;box-shadow:0 5px 30px #24242430}
 .comparebar .phone{width:42px}
 .comparebar>button:not(.primary){display:flex}
-.comparison{display:grid;grid-auto-columns:minmax(250px,1fr);grid-auto-flow:column;gap:16px;overflow:auto}
-.comparison .phone{width:65%;margin:8px auto 18px}
-.comparison h3{margin-bottom:12px}
-.comparison .primary{margin-top:14px;width:100%}
-.comparison .icon{float:right}
 .stack h3+.choices{margin-top:12px;gap:8px}
 .product{display:grid;grid-template-columns:1fr 1.1fr;gap:20px;align-items:stretch}
 .product .prices b{font-size:28px}
@@ -229,8 +224,7 @@ td small{margin-top:3px}
  .outline,.primary{font-size:13px;padding:0 12px;gap:5px}.product .prices b{font-size:22px}
  .visual .phone{width:190px}.visual{gap:12px}.cartline{flex-wrap:wrap;gap:10px}.cartline .phone{width:64px}.lineinfo{min-width:58%;font-size:14px}
  .orderfilter{flex-direction:column}.orderfilter select{max-width:100%}.orderfilter input{flex:auto}
- .comparebar{padding:8px;gap:6px}.comparebar .phone{width:30px}.comparison{grid-auto-columns:minmax(165px,1fr);gap:8px}.comparison .box{padding:12px}
- .comparison dl div{flex-direction:column;min-height:82px}.comparison dt{width:100%}.comparison h3{min-height:44px}.comparison .prices{min-height:48px}
+ .comparebar{padding:8px;gap:6px}.comparebar .phone{width:30px}
  .product,.split{gap:14px}.order .wraprow button{white-space:normal}.terms{font-size:12px}footer .wrap{align-items:flex-start;flex-direction:column;gap:14px}
 }
 @media(max-width:510px){

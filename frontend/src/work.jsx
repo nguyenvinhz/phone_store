@@ -1,7 +1,7 @@
 import {useRef,useState} from 'react'
 import {SharedOrders} from './samples'
 import {PreorderDesk} from './preorders'
-import {Store,Package,Plus,RefreshCw,Pencil,Star,ShoppingCart,ShieldCheck} from 'lucide-react'
+import {Store,Package,Plus,RefreshCw,Pencil,Star,ShoppingCart,ShieldCheck,Check,Truck,ClipboardCheck,CheckCircle2,XCircle,RotateCcw} from 'lucide-react'
 import {useStore,money,size,go,api,Phone,Modal,Empty,Heading,Fail,Busy,Field,formData,useQuery,normalize,sum,storeTime as date} from './ui'
 import {StockSheet,StaffButton} from './operations'
 import {BusinessDesk} from './business'
@@ -53,10 +53,44 @@ function OrderDialog({data,close,done}){
           <p>{data.installment?'Đối soát hoàn tiền với đối tác trả góp trước khi ghi nhận. ':''}Chỉ ghi nhận sau khi đã đối soát hoàn {money(total)} cho đơn này.</p>
           <Field label="Mã đối soát nội bộ" name="reason" minLength="3" maxLength="64" pattern="[a-zA-Z0-9][a-zA-Z0-9_.\/\-]{2,63}"/>
           <small>Mã sẽ hiện trong lịch sử đơn. Không nhập thông tin ngân hàng hoặc thông tin cá nhân.</small>
+        </>:status==='RETURN_REQUESTED'?<>
+          <p>Yêu cầu trả hàng áp dụng cho toàn bộ đơn. Bạn có thể theo dõi phản hồi trong lịch sử đơn.</p>
+          <label className="field">Lý do trả hàng
+            <textarea name="reason" required minLength={3} maxLength={300} rows={4} placeholder="Mô tả vấn đề và tình trạng máy khi nhận hàng"/>
+            <small>Không ghi thông tin tài khoản ngân hàng.</small>
+          </label>
         </>:reason?<><p>{status==='REFUNDED'?'Chỉ xác nhận sau khi đã hoàn tiền ngoài hệ thống. Máy trả về cần kiểm tra trước khi nhập lại kho.':'Thao tác áp dụng cho toàn bộ đơn hàng.'}</p>
           <Field label={status==='REFUNDED'?'Mã đối soát hoàn tiền':'Lý do'} name="reason" minLength="3" maxLength="300"/></>:<p>{data.deposit&&status==='DELIVERED'?'Xác nhận sau khi đã bàn giao máy và thu '+money(data.balance)+'.':'Bạn xác nhận chuyển đơn hàng sang trạng thái “'+stateTitle(status,data.pickup,data.deposit)+'”?'}</p>}
       <Fail message={error}/><button className="primary" disabled={busy}>Xác nhận</button>
     </form></Modal>
+}
+function OrderTrack({order:o,pickup}){
+  const steps=[
+    ['NEW','Đặt hàng',Package],
+    ['CONFIRMED','Xác nhận',ClipboardCheck],
+    pickup?['READY_FOR_PICKUP','Sẵn sàng',Store]:['SHIPPING','Vận chuyển',Truck],
+    ['DELIVERED','Nhận máy',CheckCircle2]
+  ]
+  const stopped=['CANCELLED','UNDELIVERED','CANCEL_REQUESTED','REJECTED'].includes(o.status)
+  const statusIndex=steps.findIndex(([status])=>status===o.status)
+  let current=statusIndex
+  if(['AWAITING_STOCK','DEPOSIT_READY','AWAITING_PAYMENT'].includes(o.status)){
+    current=0
+    steps[0][1]=o.status==='AWAITING_STOCK'?'Kiểm hàng':o.deposit?'Đặt cọc':'Thanh toán'
+  }else if(statusIndex<0){
+    // Cancellations, failed deliveries and returns follow the recorded path only.
+    const history=new Set(o.events.map(e=>e.status))
+    const reached=steps.filter(([s])=>history.has(s))
+    steps.splice(0,steps.length,...reached.slice(-3))
+    if(!steps.length)steps.push(['CREATED','Tạo đơn',Package])
+    current=steps.length
+    steps.push([o.status,stateTitle(o.status,pickup,o.deposit),stopped?XCircle:RotateCcw])
+  }
+  return <ol className={'order-track'+(stopped?' stopped':'')} aria-label="Tiến trình đơn hàng">
+    {steps.map(([id,label,Icon],i)=><li key={id} data-reached={i<=current} aria-current={i===current?'step':undefined}>
+      <span aria-hidden="true">{i<current?<Check size={17}/>:<Icon size={17}/>}</span>{label}
+    </li>)}
+  </ol>
 }
 export function Orders({sales=false}){
   const {refresh,notify,cart,changeCart,user,store}=useStore()
@@ -116,7 +150,7 @@ export function Orders({sales=false}){
         </div>
         <p>Đơn có nhãn “Thử nghiệm” dùng chung tồn kho. Không thu tiền, liên hệ người nhận hay giao máy thực tế.</p>
       </div>}
-      <div className="row orderfilter"><input type="search" placeholder="Tìm mã đơn, điện thoại, người nhận, cửa hàng…" value={query} onChange={e=>search(e.target.value)}/>
+      <div className="row orderfilter"><input type="search" aria-label="Tìm đơn hàng" placeholder="Tìm mã đơn, điện thoại, người nhận, cửa hàng…" value={query} onChange={e=>search(e.target.value)}/>
         <select aria-label="Trạng thái" value={filter} onChange={e=>set(e.target.value)}><option value="">Tất cả trạng thái</option>
         <option value="REFUND_DUE">Cần đối soát hoàn tiền</option>
         {Object.entries(names).map(([k,v])=><option value={k} key={k}>{v}</option>)}</select>
@@ -129,7 +163,8 @@ export function Orders({sales=false}){
         const deposit=Number(o.deposit)||0
         const internal=o.payment==='INTERNAL',reserved=o.payment==='RESERVED'
         const canCancel=['NEW','AWAITING_STOCK','DEPOSIT_READY'].includes(o.status)||pickup&&o.status==='READY_FOR_PICKUP'
-        let steps=sales?(pickup&&pickupNext[o.status]||next[o.status]||[]):canCancel?['CANCELLED']:o.status==='DELIVERED'&&+o.returnable?['RETURN_REQUESTED']:[]
+        const canReturn=o.status==='DELIVERED'&&+o.returnable&&!+o.openWarranty
+        let steps=sales?(pickup&&pickupNext[o.status]||next[o.status]||[]):canCancel?['CANCELLED']:canReturn?['RETURN_REQUESTED']:[]
         const online=!reserved&&!internal&&o.payment!=='COD',installment=o.payment==='INSTALLMENT'
         if(sales&&o.canProcess===false)steps=[]
         if(sales&&o.canRecordRefund)steps=['REFUNDED']
@@ -147,6 +182,7 @@ export function Orders({sales=false}){
             <small>{date(o.createdMs??o.created)}</small>
             {trial&&<span className="trial-tag">Thử nghiệm{!!o.allocated&&(+o.received?' · Đã xuất kho':' · Đã giữ kho')}</span>}
           </div>
+          {!sales&&!internal&&<OrderTrack order={o} pickup={pickup}/>}
           {sales&&!internal&&<div className="row between wraprow"><b>{o.recipient}</b>
             <small>{pickup?'Nhận tại cửa hàng':o.shipping?'Giao nhanh':'Giao tận nhà'}</small></div>}
           {internal&&<p className="hint">Kiểm hàng đầu kỳ · Đã tách máy khỏi tồn bán. Không thu tiền. Hoàn tất hoặc hủy để trả máy về kho.</p>}
@@ -169,11 +205,17 @@ export function Orders({sales=false}){
                 onClick={()=>open({code:o.code,item:l,warranty:true})}><ShieldCheck size={15}/>Yêu cầu bảo hành</button>}
             </div>}
           </div>)}
+          {!sales&&o.status==='DELIVERED'&&<p className="after-sale">{+o.returnable?<>{!!+o.openWarranty&&<>
+            Đơn có <a className="link" href="#warranty">hồ sơ bảo hành</a> đang xử lý. Cần đóng hồ sơ trước khi yêu cầu trả hàng.{' '}</>}
+            Hạn yêu cầu trả toàn bộ đơn là {o.returnUntilMs?date(Number(o.returnUntilMs)):'7 ngày sau khi nhận máy'}.
+          </>:'Đã hết thời hạn yêu cầu trả hàng 7 ngày.'}</p>}
+          {!sales&&o.status==='RETURN_REQUESTED'&&<p className="after-sale">Cửa hàng đang xử lý yêu cầu trả hàng. Bạn có thể theo dõi kết quả tại đây.</p>}
           <details><summary>Chi tiết và lịch sử đơn</summary>
             <p>{o.recipient}{o.phone&&' · '+o.phone}{!pickup&&' · '+o.address}</p>
             {o.note&&<p>Ghi chú · {o.note}</p>}
             {!internal&&<p>{pickup?'Nhận tại cửa hàng':o.shipping?'Giao nhanh':'Tiêu chuẩn'} · {money(o.shipping)} &nbsp; Giảm giá · {money(o.discount)}</p>}
-            {o.events.map((ev,i)=><p key={i}>{date(ev.createdMs??ev.created)} · <b>{stateTitle(ev.status,pickup,deposit)}</b> {ev.reason}</p>)}
+            <ol className="order-history">{o.events.map((ev,i)=><li key={i}><small>{date(ev.createdMs??ev.created)}</small>
+              <b>{stateTitle(ev.status,pickup,deposit)}</b>{ev.reason&&<p>{ev.reason}</p>}</li>)}</ol>
           </details>
           <div className="row between wraprow"><div>{internal?'Luân chuyển nội bộ':<>{method} <strong>{money(o.total)}</strong></>}</div><div className="row wraprow">
             {!sales&&!!o.priorPayment&&<small>Phiên cũ đã đóng. Nếu đã chuyển tiền, vui lòng liên hệ cửa hàng.</small>}

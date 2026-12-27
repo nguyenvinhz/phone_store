@@ -1,7 +1,9 @@
 import {cpSync} from 'node:fs'
 import {build, context} from 'esbuild'
 cpSync('public', 'dist', {recursive:true})
+cpSync('node_modules/@fontsource-variable/inter/LICENSE', 'dist/inter-license.txt')
 const options = {
+  loader:{'.woff2':'file'},
   entryPoints:['src/main.jsx'], bundle:true, outdir:'dist', external:['/*.png','/*.webp','/inventory-xlsx.js'], minify:true,
   jsx:'automatic', define:{'process.env.NODE_ENV':'"production"'},
   legalComments:'linked', target:['es2020']

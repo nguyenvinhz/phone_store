@@ -1,7 +1,7 @@
 import {useEffect,useMemo,useRef,useState} from 'react'
 import {createRoot} from 'react-dom/client'
 import {Heart,Search,UserRound,ShoppingCart,Package,LogOut,Store as Shop,ChevronDown,ShieldCheck,X,Info,CheckCircle2,ArrowUpRight,Repeat2,FileText,CreditCard} from 'lucide-react'
-import {Store,useStore,Mark,api,go,sum,unique,Busy,Modal,Field,Fail,formData,getLocal,saveLocal,Empty,Heading,DeliveryFields,useQuery,Phone,money,orderLimit,offerLabel,matchCatalog,catalogModels} from './ui'
+import {Store,useStore,Mark,api,go,sum,unique,Busy,Modal,Field,Fail,formData,getLocal,saveLocal,Empty,Heading,DeliveryFields,useQuery,Phone,size,orderLimit,offerLabel,matchCatalog,catalogModels,cartKey} from './ui'
 import {Home,Product,Favorites,Compare} from './catalog'
 import {Cart,Checkout,Success} from './basket'
 import {Orders,Management} from './work'
@@ -13,9 +13,11 @@ import {Seller} from './business'
 import {SampleCheckout,SampleOrders,SampleNotice} from './samples'
 import {Preorder} from './preorders'
 import {Advisor} from './advisor'
+import '@fontsource-variable/inter'
 import './style.css'
 import './storefront.css'
 import './services.css'
+import './purchase.css'
 
 function SearchBox(){
   const {models,query,search}=useStore()
@@ -26,7 +28,7 @@ function SearchBox(){
   function submit(e){
     e.preventDefault()
     const product=suggestions[index]
-    if(product)go('phone/'+product.id)
+    if(product)go('phone/'+product.id+'/'+product.best.id)
     else search(query.trim())
     setFocused(false)
     input.current.blur()
@@ -47,14 +49,14 @@ function SearchBox(){
     return ()=>document.removeEventListener('keydown',shortcut)
   },[])
   return <form className="search" role="search" onSubmit={submit} onBlur={e=>{if(!e.currentTarget.contains(e.relatedTarget))setFocused(false)}}>
-    <Search size={20}/><input type="search" role="combobox" aria-label="Tìm kiếm điện thoại" ref={input} placeholder="Thử tìm iPhone, Galaxy, 256 GB…"
+    <Search size={20}/><input type="search" role="combobox" aria-label="Tìm kiếm điện thoại" ref={input} placeholder="Tìm điện thoại, hãng…"
       value={query} autoComplete="off" aria-expanded={expanded} aria-autocomplete="list" aria-controls={expanded?'search-items':undefined}
       aria-activedescendant={expanded&&suggestions[index]?'search-item-'+suggestions[index].id:undefined}
       onFocus={()=>{setFocused(true);setIndex(-1)}} onKeyDown={keys} onChange={e=>{setFocused(true);setIndex(-1);search(e.target.value)}}/>
     {query?<button type="button" className="icon" aria-label="Xóa tìm kiếm" onClick={()=>{search('');input.current.focus()}}><X size={17}/></button>:<kbd>/</kbd>}
     {expanded&&<div className="search-items box" id="search-items" role="listbox" aria-label="Gợi ý sản phẩm">
-      {suggestions.map((m,i)=><a key={m.id} id={'search-item-'+m.id} role="option" aria-selected={index===i} href={'#phone/'+m.id} tabIndex={-1} onClick={()=>setFocused(false)}
-        onPointerMove={()=>setIndex(i)}><Phone image={m.image}/><span>{m.name}<small>{m.preowned?'Máy cũ · ':''}{offerLabel(m.best)}{!m.best.stock&&!m.best.unverified&&!m.best.paused&&' · Hết hàng'}</small></span><ArrowUpRight size={16}/></a>)}
+      {suggestions.map((m,i)=><a key={m.id} id={'search-item-'+m.id} role="option" aria-selected={index===i} href={'#phone/'+m.id+'/'+m.best.id} tabIndex={-1} onClick={()=>setFocused(false)}
+        onPointerMove={()=>setIndex(i)}><Phone image={m.image}/><span>{m.name}<small>{m.preowned?'Máy cũ · ':''}{size(m.best.storage)} · {m.best.color} · {offerLabel(m.best)}{!m.best.stock&&!m.best.unverified&&!m.best.paused&&' · Hết hàng'}</small></span><ArrowUpRight size={16}/></a>)}
     </div>}
   </form>
 }
@@ -209,14 +211,19 @@ function Profile(){
     </div></>
 }
 function InfoDialog({close}){
-  const {business,store}=useStore()
+  const {business,store,samples}=useStore()
+  const [policy]=useQuery('store-policy')
   return <Modal title="Hướng dẫn mua hàng" close={close}><div className="stack">
     {store?.stockSales&&<><b>Giữ hàng trong kho</b><p>Mỗi đơn trừ tồn ngay khi được tạo. Nếu cần kiểm hàng, nhân viên xác nhận trong 48 giờ. Khi đủ máy, bạn có 24 giờ để mở phiên đặt cọc tại mục Đơn hàng. Hết hạn, đơn tự hủy và máy trở lại kho.</p></>}
     {store?.preorders&&!store.stockSales&&<><b>Đặt hàng online</b><p>Chọn khu vực nhận máy hoặc giao tận nhà. Đơn chờ xác nhận tối đa 48 giờ, không thu tiền. Kiểm tra phản hồi tại mục Đơn hàng trước khi đến nhận.</p></>}
-    <b>Giữ máy đã kiểm kho và đặt cọc</b><p>Chọn điểm nhận để giữ máy và thanh toán tại cửa hàng. Đơn giao tận nhà được xác nhận sau khi đặt cọc qua payOS. Phần còn lại trả khi nhận máy.</p>
+    <b>Thanh toán</b>
+    {samples?<p>Đơn trải nghiệm dùng giá mô phỏng. Bạn không cần chuyển tiền và cửa hàng không giao máy.</p>:<p>Chọn điểm nhận để giữ máy và thanh toán tại cửa hàng.{' '}
+      {policy?.depositPercent>0?'Với đơn giao tận nhà, đặt cọc '+policy.depositPercent+'% qua payOS và thanh toán phần còn lại khi nhận máy.':
+        policy?'Với đơn giao tận nhà, bạn có thể thanh toán khi nhận hàng hoặc chọn payOS nếu có.':'Xem các phương thức hiện có ở bước thanh toán.'}</p>}
     <a className="link" href="#stores" onClick={close}>Xem khu vực và điểm nhận máy</a>
     <b>Vận chuyển</b><p>Tính từ khi cửa hàng xác nhận đơn, giao tiêu chuẩn miễn phí trong khoảng 3–5 ngày, giao nhanh 50.000₫ trong khoảng 1–2 ngày.</p>
-    <b>Hủy đơn, đổi trả và bảo hành</b><p>Bạn có thể hủy lượt giữ máy trước khi xác nhận hoặc khi máy đã sẵn sàng nhận. Trước khi chuyển tiền, có thể hủy trên trang payOS. Khi đã cọc, vào Đơn hàng để yêu cầu hủy và hoàn cọc trước lúc bắt đầu giao. Khách có 7 ngày sau khi nhận để yêu cầu trả hàng. Mục Đơn hàng cũng cho phép gửi hồ sơ bảo hành theo từng máy.</p>
+    <b>Hủy đơn</b><p>Vào Đơn hàng để hủy đơn chưa thanh toán khi đang chờ xác nhận hoặc khi đã sẵn sàng nhận tại quầy. {policy?.depositPercent>0&&!samples&&'Nếu đã cọc, bạn có thể yêu cầu hủy và hoàn cọc trước khi cửa hàng bắt đầu giao.'}</p>
+    <b>Trả hàng và bảo hành</b><p>Trong 7 ngày kể từ khi nhận máy, bạn có thể yêu cầu trả toàn bộ đơn. Cần đóng hồ sơ bảo hành đang xử lý trước khi gửi yêu cầu trả hàng. Bạn có thể theo dõi kết quả và gửi yêu cầu bảo hành theo từng máy trong Đơn hàng.</p>
     {business?.warranty&&<><b>Bảo hành tại MobiGo</b><p>{business.warranty}</p></>}
     <b>Thông tin của bạn</b><p>MobiGo dùng email để xác thực tài khoản, lưu các phiên bản bạn theo dõi và dùng thông tin đặt hàng để xử lý giao nhận, hóa đơn và bảo hành. Bạn có thể bỏ theo dõi trong Yêu thích và xóa địa chỉ đã lưu trong Tài khoản.</p>
     <Seller business={business}/>
@@ -231,6 +238,7 @@ function App(){
   const [url,setUrl]=useState(path),[user,setUser]=useState(null),[catalog,setCatalog]=useState(null)
   const [query,setQuery]=useState(''),[auth,setAuth]=useState(false),[dialog,setDialog]=useState('')
   const [realCart,setCart]=useState([]),[likes,setLikes]=useState([]),[compare,setCompare]=useState([])
+  const [cartVoucher,setCartVoucher]=useState(false)
   const [recent,setRecent]=useState(()=>getLocal('recent'))
   const [preferredStore,preferStore]=useState(null)
   const [store,reloadStore]=useQuery('store')
@@ -252,26 +260,60 @@ function App(){
   const notify=msg=>{tell(msg);clearTimeout(timer.current);timer.current=setTimeout(()=>tell(''),3200)}
   function home(){setQuery('');resetHome(r=>r+1);go();window.scrollTo(0,0)}
   function search(q){setQuery(q);if(route!=='home')go();window.scrollTo(0,0)}
-  function loadLocal(k){setCart(getLocal('cart'+k));setLikes(getLocal('likes'+k))}
+  const selectedCart=cart.filter(line=>line.selected!==false)
+  const voucherKey=(k,trial=samples)=>(trial?'trial-voucher':'voucher')+k
+  function setVoucher(enabled){
+    setCartVoucher(enabled);saveLocal(voucherKey(key),enabled)
+  }
+  function loadLocal(k,trial=samples){
+    setCart(getLocal('cart'+k));setLikes(getLocal('likes'+k))
+    setCartVoucher(getLocal(voucherKey(k,trial),false))
+  }
   function changeCart(c){
+    if(!c.length)setVoucher(false)
     if(samples){
       const next={...trialCarts,[key]:c}
       trial(next);saveLocal('trial-baskets',next)
     }else {setCart(c);saveLocal('cart'+key,c)}
   }
+  function finishCart(snapshot){
+    if(!snapshot)return
+    const baskets=samples?getLocal('trial-baskets',{}):null
+    const latest=samples?(baskets[key]||[]):getLocal('cart'+key)
+    // A different tab may have changed the cart while the receipt was pending.
+    if(cartKey(latest.filter(l=>l.selected!==false))!==snapshot)return
+    const remaining=latest.filter(l=>l.selected===false)
+    if(samples){
+      const next={...baskets,[key]:remaining}
+      trial(next);saveLocal('trial-baskets',next)
+    }else changeCart(remaining)
+    setVoucher(false)
+  }
   function signIn(u){
     if(!user){
-      let merged=getLocal('cart'+u.id)
-      if(samples&&cart.length){
-        const next={...trialCarts,[u.id]:[...(trialCarts[u.id]||[]),...cart.filter(l=>!trialCarts[u.id]?.some(x=>x.id===l.id))],guest:[]}
-        trial(next);saveLocal('trial-baskets',next)
+      if(cart.length){
+        // At checkout, the shopper has only selected items from the guest cart.
+        const proceeding=['checkout','try','order','preorder'].includes(route)&&!id
+        const existing=samples?(trialCarts[u.id]||[]):getLocal('cart'+u.id)
+        const merged=existing.map(line=>({...line,selected:!proceeding&&line.selected!==false}))
+        let review=false
+        for(const line of cart){
+          const found=merged.find(x=>x.id===line.id)
+          if(!found)merged.push(line)
+          else{
+            if(proceeding&&line.selected!==false)review=true
+            found.qty=Math.min(10,found.qty+line.qty)
+            found.selected=line.selected!==false
+          }
+        }
+        if(samples){
+          const next={...trialCarts,[u.id]:merged,guest:[]}
+          trial(next);saveLocal('trial-baskets',next)
+        }else saveLocal('cart'+u.id,merged)
+        saveLocal(voucherKey(u.id),cartVoucher)
+        if(review){go('cart');notify('Đã gộp các phiên bản trùng nhau. Hãy kiểm tra số lượng trước khi đặt.')}
       }
-      for(let l of realCart){
-        const found=merged.find(x=>x.id===l.id)
-        if(found)found.qty=Math.min(10,found.qty+l.qty)
-        else merged.push(l)
-      }
-      saveLocal('cart'+u.id,merged)
+      saveLocal(voucherKey('guest'),false)
       saveLocal('likes'+u.id,unique([...getLocal('likes'+u.id),...likes]))
       saveLocal('cartguest',[]);saveLocal('likesguest',[])
       loadLocal(u.id)
@@ -297,7 +339,7 @@ function App(){
     window.addEventListener('hashchange',handle)
     Promise.all([api('catalog'),api('me')]).then(([data,u])=>{
       if(u.id)setUser(u)
-      loadLocal(u.id||'guest');setCatalog(data)
+      loadLocal(u.id||'guest',data.offers.some(o=>o.sampleStock!=null));setCatalog(data)
     }).catch(()=>fail('Không thể tải dữ liệu từ máy chủ.'))
     return ()=>{window.removeEventListener('hashchange',handle);window.removeEventListener('session-ended',expired)}
   },[])
@@ -377,10 +419,10 @@ function App(){
     setLikes(next);saveLocal('likes'+key,next)
     notify(on?'Đã bỏ khỏi yêu thích':'Đã thêm vào yêu thích')
   }
-  function toggleCompare(id){
-    if(compare.includes(id))setCompare(compare.filter(x=>x!==id))
+  function toggleCompare(id,offer){
+    if(compare.some(c=>c.id===id))setCompare(compare.filter(c=>c.id!==id))
     else if(compare.length>=3)notify('Chọn tối đa 3 máy để so sánh')
-    else setCompare([...compare,id])
+    else setCompare([...compare,{id,offer}])
   }
   function add(o,qty=1,buy=false){
     if(!!o.sample!==samples)return notify('Hãy tải lại danh mục trước khi thêm máy.')
@@ -426,7 +468,7 @@ function App(){
     case 'invoices':content=!staff&&(id?<InvoiceOrder key={url} code={id}/>:<InvoiceDesk key="invoices"/>);break
     case 'invoice-desk':content=staff&&<InvoiceDesk key="invoice-desk" manage/>;break
   }
-  return <Store.Provider value={{user,samples,cart,changeCart,add,likes,toggleLike,compare,toggleCompare,models,query,search,notify,
+  return <Store.Provider value={{user,samples,cart,selectedCart,cartVoucher,setVoucher,finishCart,changeCart,add,likes,toggleLike,compare,toggleCompare,models,query,search,notify,
     logout,setAuth,signIn,home,route,refresh,setDialog,recent,preferredStore,preferStore,watching,reloadWatching,business:store?.business,store}}>
     <a className="skip" href="#store-main" onClick={e=>{e.preventDefault();document.getElementById('store-main').focus()}}>Đến nội dung chính</a>
     <Header/>

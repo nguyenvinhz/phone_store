@@ -34,6 +34,8 @@ class Orders {
             SELECT t.code,t.recipient,t.phone,t.address,t.note,t.subtotal,t.shipping,t.discount,
                 t.subtotal+t.shipping-t.discount AS total,t.status,t.created,UNIX_TIMESTAMP(t.created)*1000 AS createdMs,
                 IFNULL(t.delivered>=NOW()-INTERVAL 7 DAY,0) AS returnable,t.delivered IS NOT NULL AS received,
+                UNIX_TIMESTAMP(t.delivered+INTERVAL 7 DAY)*1000 AS returnUntilMs,
+                EXISTS(SELECT 1 FROM warranty_cases wc WHERE wc.code=t.code AND wc.status IN (%s)) AS openWarranty,
                 w.code IS NOT NULL AS isInternal,a.location_id IS NOT NULL AS appointment,
                 x.code IS NOT NULL AS isTrial,IFNULL(x.allocated,0) AS allocated,
                 CASE WHEN w.code IS NOT NULL THEN 'INTERNAL'
@@ -61,7 +63,7 @@ class Orders {
             LEFT JOIN installment_requests f ON f.order_code=t.code
             LEFT JOIN order_invoices b ON b.code=t.code
             WHERE (? OR (t.buyer=? AND w.code IS NULL)) AND %s ORDER BY t.created DESC,t.code
-            """.formatted(shop.orderScope("t")),shop.live(),sales,sales,user.id());
+            """.formatted(Warranties.OPEN,shop.orderScope("t")),shop.live(),sales,sales,user.id());
         if(rows.isEmpty()) return rows;
         var codes=rows.stream().map(row->row.get("code")).toArray();
         String keys=String.join(",",Collections.nCopies(codes.length,"?"));

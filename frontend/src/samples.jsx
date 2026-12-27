@@ -1,6 +1,6 @@
 import {useState} from 'react'
 import {FlaskConical,Store,Truck,ArrowRight,RefreshCw} from 'lucide-react'
-import {useStore,useQuery,Phone,Heading,Empty,CheckOption,money,size,sum,go,api,Busy,Fail,Modal,normalize,storeTime as when} from './ui'
+import {useStore,useQuery,Phone,Heading,Empty,CheckOption,money,size,sum,go,api,Busy,Fail,Modal,normalize,storeTime as when,cartKey,voucher} from './ui'
 import {SampleServiceDesk} from './sample-services'
 
 export const sampleLocations=[
@@ -25,23 +25,23 @@ const label=o=>o.name+' · '+size(o.storage)+' · '+o.color
 const stepsFor=pickup=>['Chờ xác nhận','Đã xác nhận',pickup?'Sẵn sàng tại quầy':'Đang giao',pickup?'Đã nhận máy':'Đã giao']
 
 export function SampleCheckout({id,qty}){
-  const {cart,changeCart,models,user,preferredStore,notify,refresh}=useStore()
+  const {selectedCart,cartVoucher,setVoucher,finishCart,models,user,preferredStore,notify,refresh}=useStore()
   const [token]=useState(()=>crypto.randomUUID())
   const [busy,setBusy]=useState(false),[error,fail]=useState('')
   const [policy,reload,policyError]=useQuery('store-policy')
   const [method,setMethod]=useState('pickup')
   const [point,choose]=useState(preferredStore?.sample?preferredStore.id:sampleLocations[0].id)
-  const [coupon,apply]=useState(true)
+  const [coupon,apply]=useState(id?true:cartVoucher)
   const pickup=method==='pickup',location=sampleLocations.find(p=>p.id===point)
   const offers=models.flatMap(m=>m.offers)
-  const lines=(id?[{id,qty}]:cart).map(line=>({...line,offer:offers.find(o=>o.id===line.id&&o.sample)}))
+  const lines=(id?[{id,qty}]:selectedCart).map(line=>({...line,offer:offers.find(o=>o.id===line.id&&o.sample)}))
   if(user.role==='ADMIN')return <Empty title="Hãy dùng tài khoản khách hàng để đặt thử" label="Xem đơn bán" action={()=>go('sales')}/>
   if(policyError)return <Empty title={policyError} label="Tải lại" action={reload}/>
   if(!policy)return <Busy/>
   if(!lines.length||lines.some(l=>!l.offer||!Number.isInteger(l.qty)||l.qty<1||l.qty>Math.min(l.offer.stock,10)))
     return <Empty title="Hãy chọn lại máy để đặt thử"/>
   const subtotal=sum(lines,l=>l.offer.price*l.qty)
-  const shipping=method==='fast'?50000:0,discount=coupon&&subtotal>=10000000?200000:0
+  const shipping=method==='fast'?50000:0,discount=coupon&&subtotal>=voucher.minimum?voucher.amount:0
   const total=subtotal+shipping-discount
   const percent=policy.depositPercent
   const deposit=pickup?0:Math.ceil(total*percent/100)
@@ -51,7 +51,7 @@ export function SampleCheckout({id,qty}){
     try{
       const {code}=await api('sample-orders',{token,method,point:pickup?point:null,coupon:discount>0,
         items:lines.map(({offer,qty})=>({offer:offer.id,price:offer.price,qty}))})
-      if(!id)changeCart([])
+      if(!id)finishCart(cartKey(lines))
       notify('Cửa hàng đã nhận đơn mẫu '+code)
       go('orders')
       refresh()
@@ -74,7 +74,7 @@ export function SampleCheckout({id,qty}){
         <div><b>{label(offer)}</b><small>{qty} × {money(offer.price)}</small></div></div>)}
     </section>
     <section className="stack box summary"><h2>Chi phí mô phỏng</h2>
-      {subtotal>=10000000&&<label className="row"><input type="checkbox" disabled={busy} checked={coupon} onChange={e=>apply(e.target.checked)}/>Áp dụng MOBI200</label>}
+      {subtotal>=voucher.minimum&&<label className="row"><input type="checkbox" disabled={busy} checked={coupon} onChange={e=>{apply(e.target.checked);if(!id)setVoucher(e.target.checked)}}/>Áp dụng MOBI200</label>}
       {[['Tiền máy',subtotal],['Ưu đãi',discount>0?-discount:0],['Vận chuyển',shipping],['Tổng cộng',total],['Cọc mẫu',deposit],['Khi nhận máy',total-deposit]].map(([title,amount])=>
         <div className="row between" key={title}><span>{title}</span><b>{money(amount)}</b></div>)}
       <Fail message={error}/>

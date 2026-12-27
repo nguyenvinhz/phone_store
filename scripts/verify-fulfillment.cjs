@@ -136,12 +136,16 @@ async function run(){
     await field(buyer,'issue','Kiểm tra loa cuộc gọi')
     await button(buyer,'Gửi yêu cầu bảo hành').click()
     await state(support,'Chờ tiếp nhận',serial)
+    await goto(second,'orders')
+    await wait(card(second).getByText(/Cần đóng hồ sơ trước khi yêu cầu trả hàng/))
+    assert.equal(await button(card(second),'Yêu cầu trả hàng').count(),0)
     for(const [title,label,values] of [['Xác nhận đã nhận máy','Đã nhận máy'],['Bắt đầu kiểm tra','Đang kiểm tra'],
       ['Ghi nhận kết quả','Sẵn sàng trả máy',{note:'Đã kiểm tra âm thanh'}],['Xác nhận đã trả máy','Đã trả máy']]){
       await step(support,card(support,serial),title,values)
       await state(buyer,label,serial)
     }
-    console.log('PASS invoice delivery and all four support transitions automatically visible to buyer')
+    await wait(button(card(second),'Yêu cầu trả hàng'))
+    console.log('PASS invoice delivery, warranty transitions and return eligibility visible to buyer')
     await goto(admin,'installment-desk')
     await goto(buyer,'installments/'+sku.id)
     await field(buyer,'phone','0900000000')

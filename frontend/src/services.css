@@ -49,7 +49,7 @@
 .spotlight .herocopy {animation:hero-copy-in .48s cubic-bezier(.2,.7,.2,1) both}
 .motion-active .hero-devices {animation:hero-sway 7.5s ease-in-out infinite}
 .motion-active .offer-icon {animation:offer-nudge 7.5s ease-in-out infinite}
-.hero-progress {position:absolute;inset:auto 0 0;height:3px;background:#ddeb9e99;transform-origin:left;animation:hero-progress 7.5s linear both}
+.hero-progress {position:absolute;inset:auto 0 0;height:3px;background:#dce8ff9c;transform-origin:left;animation:hero-progress 7.5s linear both}
 @keyframes hero-copy-in {from{opacity:0;translate:0 11px}to{opacity:1;translate:0 0}}
 @keyframes hero-photo-move {from{scale:1}to{scale:1.035}}
 @keyframes hero-progress {from{transform:scaleX(0)}to{transform:scaleX(1)}}
@@ -65,19 +65,15 @@
 @keyframes card-in {from{opacity:.45;translate:0 11px}to{opacity:1;translate:0 0}}
 @media(hover:hover) {.grid .card:hover {transform:translateY(-4px)}}
 
-.trade-banner,.trade-hero {display:grid;grid-template-columns:1.1fr 1fr;overflow:hidden;isolation:isolate;border:1px solid #dbdef8;background:#e9eafd;border-radius:23px;min-width:0}
-.trade-banner {margin:-14px 0 23px;min-height:147px}
-.trade-banner-copy,.trade-hero-copy {position:relative;z-index:1;padding:25px clamp(20px,4vw,56px);align-self:center;animation:card-in .42s ease-out backwards}
-.trade-banner-copy {padding-block:15px}
+.trade-hero {display:grid;grid-template-columns:1.1fr 1fr;overflow:hidden;isolation:isolate;border:1px solid #dbdef8;background:#e9eafd;border-radius:23px;min-width:0}
+.trade-hero-copy {position:relative;z-index:1;padding:25px clamp(20px,4vw,56px);align-self:center;animation:card-in .42s ease-out backwards}
 .trade-kicker {display:inline-flex;align-items:center;gap:7px;color:#3747b7;font-size:13px;font-weight:700}
-.trade-banner h2,.trade-hero h1 {color:#151a45;letter-spacing:-.048em;margin:5px 0 6px;font-size:clamp(27px,3.5vw,45px)}
-.trade-banner h2 {font-size:clamp(25px,3.05vw,38px)}
-.trade-banner p,.trade-hero p {color:#4e577b;max-width:445px;font-size:14px}
-.trade-banner .primary,.trade-hero .primary,.trade-hero .outline {margin-top:13px;min-height:40px}
-.trade-banner-art,.trade-hero-art {position:relative;min-height:100%;overflow:hidden;background:#d0d0fa}
-.trade-banner-art::before,.trade-hero-art::before {content:'';position:absolute;inset:0;background:url(/trade-in.webp) center 45%/cover no-repeat;transition:transform .45s ease-out}
-.trade-banner-art::after,.trade-hero-art::after {content:'';position:absolute;inset:0;background:linear-gradient(90deg,#e9eafd 0%,#e9eafd00 31%)}
-.trade-banner:hover .trade-banner-art::before {transform:scale(1.055)}
+.trade-hero h1 {color:#151a45;letter-spacing:-.048em;margin:5px 0 6px;font-size:clamp(27px,3.5vw,45px)}
+.trade-hero p {color:#4e577b;max-width:445px;font-size:14px}
+.trade-hero .primary,.trade-hero .outline {margin-top:13px;min-height:40px}
+.trade-hero-art {position:relative;min-height:100%;overflow:hidden;background:#d0d0fa}
+.trade-hero-art::before {content:'';position:absolute;inset:0;background:url(/trade-in.webp) center 45%/cover no-repeat;transition:transform .45s ease-out}
+.trade-hero-art::after {content:'';position:absolute;inset:0;background:linear-gradient(90deg,#e9eafd 0%,#e9eafd00 31%)}
 .trade-hero {min-height:285px;margin-bottom:20px}
 .trade-hero h1 {font-size:clamp(30px,5.15vw,69px);text-wrap:balance}
 .trade-hero p {font-size:16px}
@@ -160,12 +156,6 @@
   .advisor-launcher span {display:none}
 }
 @media(max-width:720px) {
-  .trade-banner {min-height:110px;margin:-5px 0 20px;border-radius:15px;grid-template-columns:1.4fr 1fr}
-  .trade-banner-copy {padding:10px 12px}
-  .trade-banner h2 {font-size:21px;margin:0 0 3px}
-  .trade-banner p {font-size:11px;line-height:1.35}
-  .trade-banner .primary {margin-top:7px;min-height:30px;font-size:11px;padding:0 8px}
-  .trade-banner-art::before {background-position:55% center}
   .trade-hero {grid-template-columns:1fr;min-height:0;border-radius:16px}
   .trade-hero-copy {padding:17px}
   .trade-hero-art {height:150px}
@@ -181,7 +171,8 @@
 }
 @media(prefers-reduced-motion:reduce) {
   .rotation-toggle {display:none!important}
-  .trade-banner:hover .trade-banner-art::before,.grid .card:hover {transform:none}
+  .trade-banner:hover .trade-banner-art {scale:1}
+  .grid .card:hover {transform:none}
 }
 
 .stock-sheet{border:1px solid #c7e4dc;background:linear-gradient(110deg,#f2fcf8,#fff);border-radius:18px;padding:22px 26px;margin:20px 0}

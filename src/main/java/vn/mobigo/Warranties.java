@@ -17,7 +17,7 @@ import static vn.mobigo.Problem.*;
 @RequestMapping("/api/warranties")
 class Warranties {
     private static final Set<String> ELIGIBLE_ORDERS=Set.of("DELIVERED","REJECTED");
-    private static final String OPEN="'REQUESTED','RECEIVED','SERVICING','READY'";
+    static final String OPEN="'REQUESTED','RECEIVED','SERVICING','READY'";
     private static final Map<String,Set<String>> STAFF_STEPS=Map.of(
         "REQUESTED",Set.of("RECEIVED","DECLINED"),
         "RECEIVED",Set.of("SERVICING","READY"),

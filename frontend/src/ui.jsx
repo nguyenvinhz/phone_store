@@ -4,6 +4,8 @@ import {ArrowLeft, X, Heart, Check, PackageOpen} from 'lucide-react'
 export const Store=createContext(null)
 export const useStore=()=>useContext(Store)
 export const orderLimit=stock=>Math.min(10,stock)
+export const cartKey=lines=>JSON.stringify(lines.map(({id,qty})=>[id,qty]))
+export const voucher={code:'MOBI200',minimum:10000000,amount:200000}
 export const money=n=>new Intl.NumberFormat('vi-VN').format(n)+'₫'
 export const storeTime=value=>new Date(value).toLocaleString('vi-VN',{timeZone:'Asia/Ho_Chi_Minh'})
 export const size=n=>n>=1024?(n/1024)+' TB':n+' GB'
@@ -31,7 +33,14 @@ export function catalogModels(catalog){
 export function matchCatalog(models,query){
   const terms=query.trim().replace(/iphone\s+(1[1-8])\b/i,'iphone$1').split(/[\s,]+/).map(normalize).filter(Boolean)
   if(!terms.length)return models
-  return models.filter(m=>terms.every(term=>normalize(`${m.brand} ${m.name} ${m.cpu} ${m.os} ${m.releaseYear||''} ${m.preowned?'máy cũ':'máy mới'} ${m.offers.map(o=>`${o.color} ${o.storage}GB`).join(' ')}`).includes(term)))
+  return models.flatMap(m=>{
+    const model=normalize(`${m.brand} ${m.name} ${m.cpu} ${m.os} ${m.releaseYear||''} ${m.preowned?'máy cũ':'máy mới'}`)
+    const offers=m.offers.filter(o=>{
+      const variant=normalize(`${o.color} ${o.storage}GB ${size(o.storage)}`)
+      return terms.every(term=>model.includes(term)||variant.includes(term))
+    })
+    return offers.length?[{...m,offers,best:offers.find(o=>o.stock)||offers[0]}]:[]
+  })
 }
 export const sum=(arr,by)=>arr.reduce((v,x)=>v+by(x),0)
 export function go(page='home'){
