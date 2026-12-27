@@ -146,6 +146,8 @@ main:focus,.catalog-section:focus {outline:none}
 .card .like:hover,.card .like.on {color:#ce2851}
 .card .specs {margin-bottom:12px}
 .card .specs span {background:#f2f4f8}
+.card .saved-variant {flex-wrap:wrap}
+.card .saved-variant span {font-weight:600;color:#263789;background:var(--tint)}
 .card .prices b {font-weight:740}
 .card .variant {color:var(--gray)}
 .cardfoot {margin:0 17px;padding:10px 0 12px}
@@ -345,6 +347,23 @@ html {scrollbar-gutter:stable}
 .preview-mode {background:#ebeffe;color:#273769;padding:15px 18px;border-radius:12px;margin:0 0 16px;line-height:1.55;font-size:14px}
 .preview-mode b {margin-right:6px}
 
+.picker-search {position:relative}
+.picker-search>svg {position:absolute;left:13px;color:var(--gray);pointer-events:none}
+.picker-search input[type=search] {padding-inline:41px;font-size:16px}
+.picker-search .icon {position:absolute;right:4px}
+.picker-count {margin:15px 0 8px;font-weight:550}
+.picker-options {height:min(48dvh,400px);overflow-y:auto;overscroll-behavior:contain}
+.picker-options button {width:100%;text-align:left;padding:12px 10px;border-radius:12px;outline-offset:-3px}
+.picker-options button:is(:hover,:focus-visible) {background:var(--tint)}
+.picker-options .phone {flex:none;width:54px}
+.picker-options span:not(.phone) {display:grid;gap:4px;flex:1;overflow-wrap:anywhere}
+.picker-options strong {font-size:14px}
+.picker-options svg {color:var(--orange)}
+.picker-options p {padding:25px 10px;text-align:center}
+@media(max-width:430px){
+  .picker-options .phone {width:40px}
+  .picker-options button {gap:9px;padding-inline:5px;font-size:14px}
+}
 .comparison-actions {margin-bottom:16px;font-size:14px}
 .comparison-actions label {cursor:pointer;min-height:36px}
 .comparison {overflow:auto;padding:0}

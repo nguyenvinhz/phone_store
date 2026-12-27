@@ -106,8 +106,9 @@ export function Phone({image,label='',className=''}) {
     className={'phone sprite '+(tile[1]?'extra-sprite ':'')+className}
     style={{backgroundPosition:(i%4)*100/3+'% '+Math.floor(i/4)*50+'%'}}/>
 }
-export function Like({id}) {
-  const {likes,toggleLike}=useStore(),on=likes.includes(id)
+export const likeKey=offer=>offer.model+':'+offer.id
+export function Like({offer}) {
+  const {likes,toggleLike}=useStore(),id=likeKey(offer),on=likes.includes(id)
   return <button className={'icon like '+(on?'on':'')} aria-pressed={on} aria-label={on?'Bỏ yêu thích':'Thêm yêu thích'} onClick={()=>toggleLike(id)}>
     <Heart size={21} fill={on?'currentColor':'none'}/></button>
 }

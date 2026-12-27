@@ -1,8 +1,8 @@
 import {useEffect,useRef,useState} from 'react'
-import {ArrowRight,Copy,Share2,ArrowUpDown,ChevronDown,ChevronLeft,ChevronRight,LayoutGrid,SlidersHorizontal,ShoppingCart,ArrowLeftRight,Truck,ShieldCheck,Star,Check,X,Plus,Minus,Eye,RotateCcw,CreditCard,Tag,Clock3,Pause,Play,Repeat2} from 'lucide-react'
+import {ArrowRight,Copy,Share2,ArrowUpDown,ChevronDown,ChevronLeft,ChevronRight,LayoutGrid,SlidersHorizontal,ShoppingCart,ArrowLeftRight,Truck,ShieldCheck,Star,Check,X,Plus,Minus,Eye,RotateCcw,CreditCard,Tag,Clock3,Pause,Play,Repeat2,Search} from 'lucide-react'
 import {useStore,money,size,unique,matchCatalog,go,sum,Price,Phone,Like,CheckOption,Modal,Empty,Heading,Discount} from './ui'
 import {Interest} from './business'
-import {offerLabel,orderLimit,voucher} from './ui'
+import {offerLabel,orderLimit,voucher,likeKey} from './ui'
 import {TradeInBanner} from './trade-in'
 
 function Apple(){
@@ -158,24 +158,25 @@ function filterProducts(models,f){
 }
 function CompareButton({id,offer}){
   const {toggleCompare,compare}=useStore()
-  const on=compare.some(c=>c.id===id)
+  const on=compare.some(c=>c.id===id&&c.offer===offer)
   return <button className={'compare '+(on?'accent':'')} aria-pressed={on} onClick={()=>toggleCompare(id,offer)}>{on?<Check/>:<ArrowLeftRight/>}{on?'Đã chọn':'So sánh'}</button>
 }
-function Grid({items}){
+function Grid({items,favorites=false}){
   const {add}=useStore()
   const [preview,setPreview]=useState(null)
   return <><div className="grid">{items.map((m,index)=>{
     const o=m.best
     const href='#phone/'+m.id+'/'+o.id
-    return <article className="card" key={m.id} style={{'--card-delay':`${index%4*34}ms`}}>
-      <Discount o={o}/><Like id={m.id}/>
+    return <article className="card" key={o.id} style={{'--card-delay':`${index%4*34}ms`}}>
+      <Discount o={o}/><Like offer={o}/>
       <a className="cardlink" href={href}>
         <div className="card-art"><Phone image={m.image}/></div>
-        <small className="card-brand">{m.brand}{m.releaseYear&&' · '+m.releaseYear}{m.preowned?' · Máy cũ':''}</small>
+        <small className="card-brand">{favorites?'Ảnh minh họa dòng máy':m.brand+(m.releaseYear?' · '+m.releaseYear:'')}{m.preowned?' · Máy cũ':''}</small>
         <h3>{m.name}</h3>
-        <div className="specs"><span>{size(o.storage)}</span><span>{m.screen.split(' ')[0]}</span>{m.reviews.length>0&&<span><Star size={13} fill="#ffac18" stroke="none"/>{(sum(m.reviews,r=>r.rating)/m.reviews.length).toFixed(1)}</span>}</div>
+        {favorites?<div className="specs saved-variant"><span>{size(o.storage)}</span><span>{o.color}</span></div>:
+          <div className="specs"><span>{size(o.storage)}</span><span>{m.screen.split(' ')[0]}</span>{m.reviews.length>0&&<span><Star size={13} fill="#ffac18" stroke="none"/>{(sum(m.reviews,r=>r.rating)/m.reviews.length).toFixed(1)}</span>}</div>}
         <Price offer={o}/>
-        <div className="muted variant">{o.online?o.color+(o.stock?' · Đặt online':' · Tạm hết lượt'):o.sample?o.color+' · Kho mẫu '+o.stock+' máy':o.stock?o.color+(o.openingStock?' · Có thể giữ máy':' · Còn hàng'):o.unverified?'Chưa mở bán':o.paused?'Tạm ngừng nhận đơn':'Tạm hết hàng'}</div>
+        <div className="muted variant">{!favorites&&o.color+' · '}{o.online?o.stock?'Đặt online':'Tạm hết lượt':o.sample?'Kho mẫu '+o.stock+' máy':o.stock?o.openingStock?'Có thể giữ máy':'Còn hàng':o.unverified?'Chưa mở bán':o.paused?'Tạm ngừng nhận đơn':'Tạm hết hàng'}</div>
       </a>
       <div className="row between cardfoot"><CompareButton id={m.id} offer={o.id}/><div className="row card-actions">
         <button className="quick quick-view" aria-label={'Xem nhanh '+m.name} onClick={()=>setPreview(m)}><Eye size={17}/></button>
@@ -206,11 +207,46 @@ function QuickView({model:m,close}){
     </div>
   </div></Modal>
 }
+function ComparePicker({close}){
+  const {models,compare,toggleCompare}=useStore()
+  const [query,setQuery]=useState('')
+  const search=useRef(null)
+  useEffect(()=>{search.current.focus()},[])
+  const available=models.filter(m=>!compare.some(c=>c.id===m.id))
+  const matches=matchCatalog(available,query)
+  function pick(m){
+    toggleCompare(m.id,m.best.id)
+    close()
+  }
+  return <Modal title="Chọn thêm máy" close={close} wide>
+    <div className="picker-search row"><Search size={19}/>
+      <input ref={search} type="search" aria-label="Tìm máy để so sánh" placeholder="Tên máy, GB, màu"
+        value={query} onChange={e=>setQuery(e.target.value)}
+        onKeyDown={e=>{if(e.key==='Escape'){e.preventDefault();close()}}}/>
+      {query&&<button className="icon" aria-label="Xóa từ khóa" onClick={()=>{setQuery('');search.current.focus()}}><X size={17}/></button>}
+    </div>
+    <small className="picker-count" role="status">Đã chọn {compare.length}/3 máy · {matches.length} kết quả</small>
+    <div className="picker-options" key={query}>
+      {matches.map(m=><button className="row" key={m.id} onClick={()=>pick(m)}>
+        <Phone image={m.image}/>
+        <span><b>{m.name}</b><small>{size(m.best.storage)} · {m.best.color}</small><strong>{offerLabel(m.best)}</strong></span>
+        <Plus size={20} aria-hidden="true"/>
+      </button>)}
+      {!matches.length&&<p>Không tìm thấy máy khác phù hợp. Hãy thử tên máy hoặc màu khác.</p>}
+    </div>
+  </Modal>
+}
 function CompareBar(){
   const {models,compare,toggleCompare}=useStore()
+  const [picking,setPicking]=useState(false)
   const items=models.filter(m=>compare.some(c=>c.id===m.id))
-  return items.length>0&&<div className="comparebar row">{items.map(m=><button key={m.id} onClick={()=>toggleCompare(m.id)} aria-label={'Bỏ '+m.name}><Phone image={m.image}/><X size={15}/></button>)}
-    <button className="primary" onClick={()=>go('compare')} disabled={items.length<2}>{items.length<2?'Chọn thêm máy':'So sánh ('+items.length+')'}</button></div>
+  return items.length>0&&<>
+    <div className="comparebar row">{items.map(m=><button key={m.id} onClick={()=>toggleCompare(m.id)} aria-label={'Bỏ '+m.name}><Phone image={m.image}/><X size={15}/></button>)}
+      {items.length===1?<button className="primary" onClick={()=>setPicking(true)}><Plus size={17}/>Chọn thêm máy</button>:
+        <button className="primary" onClick={()=>go('compare')}>So sánh ({items.length})</button>}
+    </div>
+    {picking&&<ComparePicker close={()=>setPicking(false)}/>}
+  </>
 }
 export function Home(){
   const {models,query,home,recent,preferredStore,preferStore}=useStore()
@@ -292,12 +328,13 @@ function ProductStrip({title,icon:Icon,items}){
 export function Favorites(){
   const {likes,models,watching,samples}=useStore()
   const watched=models.flatMap(m=>m.offers.filter(o=>watching.some(r=>r.offer===o.id)))
-  const items=models.filter(m=>likes.includes(m.id))
+  const saved=new Set(likes)
+  const items=models.flatMap(m=>m.offers.filter(o=>saved.has(likeKey(o))).map(best=>({...m,best})))
   return <><Heading title="Yêu thích"/>
     {!!watched.length&&<div className="stack stock-list"><h2>Theo dõi hàng</h2>
       {watched.map(o=><a className="box" key={o.id} href={'#phone/'+o.model+'/'+o.id}><Phone image={o.image}/><span><b>{o.name}</b><small>{o.color} · {size(o.storage)} · {offerLabel(o)}</small></span><strong>{o.online?o.stock?'Đặt online':'Tạm hết lượt':o.sample?'Kho mẫu':o.stock?o.openingStock?'Có thể giữ máy':'Còn hàng':'Chưa mở bán'}</strong></a>)}
     </div>}
-    {items.length?<Grid items={items}/>:watched.length?null:samples?<><p className="hint">Gợi ý để trải nghiệm. Nhấn trái tim trên máy bạn thích để lưu vào danh sách.</p><Grid items={models.filter(m=>m.best.sample).slice(0,4)}/></>:<Empty title="Chưa có điện thoại yêu thích" text="Nhấn vào biểu tượng trái tim để lưu máy bạn quan tâm."/>}<CompareBar/></>
+    {items.length?<Grid items={items} favorites/>:watched.length?null:samples?<><p className="hint">Gợi ý để trải nghiệm. Nhấn trái tim trên máy bạn thích để lưu vào danh sách.</p><Grid items={models.filter(m=>m.best.sample).slice(0,4)}/></>:<Empty title="Chưa có điện thoại yêu thích" text="Nhấn vào biểu tượng trái tim để lưu máy bạn quan tâm."/>}<CompareBar/></>
 }
 
 function availability(o){
@@ -321,7 +358,8 @@ function Specs({m}){
   return <dl>{Object.entries(features(m)).map(([label,value])=><div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}</dl>
 }
 export function Compare(){
-  const {compare,models,toggleCompare,samples,home}=useStore()
+  const {compare,models,toggleCompare,samples}=useStore()
+  const [picking,setPicking]=useState(false)
   const [differences,filter]=useState(false)
   const suggest=samples&&compare.length===0
   const items=suggest?models.filter(m=>m.best.sample).slice(0,3):compare.flatMap(c=>{
@@ -331,10 +369,11 @@ export function Compare(){
   const specs=items.map(m=>({'Phiên bản':size(m.best.storage)+' · '+m.best.color,...features(m)}))
   const rows=Object.keys(specs[0]||{}).filter(label=>!differences||unique(specs.map(s=>s[label])).length>1)
   return <><Heading title="So sánh điện thoại"/>
-    {items.length<2?<Empty title="Hãy chọn ít nhất hai máy" action={home} label="Chọn thêm điện thoại"/>:<>
+    {picking&&<ComparePicker close={()=>setPicking(false)}/>}
+    {items.length<2?<Empty title="Hãy chọn ít nhất hai máy" action={()=>setPicking(true)} label="Chọn thêm điện thoại"/>:<>
       <div className="row between wraprow comparison-actions">
         <label className="row"><input type="checkbox" checked={differences} onChange={e=>filter(e.target.checked)}/>Chỉ xem điểm khác biệt</label>
-        {items.length<3&&!suggest&&<button className="link" onClick={home}><Plus size={16}/> Thêm máy</button>}
+        {items.length<3&&!suggest&&<button className="link" onClick={()=>setPicking(true)}><Plus size={16}/> Thêm máy</button>}
         {suggest&&<small>So sánh mẫu</small>}
       </div>
       <div className="box comparison" tabIndex={0} role="region" aria-label="Bảng so sánh điện thoại">
@@ -398,7 +437,7 @@ export function Product({model:m,offerId}){
     }catch(e){if(e.name!=='AbortError')window.prompt('Sao chép liên kết sản phẩm',url)}
   }
   return <><Heading title={m.name}><button className="outline share" onClick={share} aria-label="Chia sẻ sản phẩm"><Share2 size={17}/><span>Chia sẻ</span></button></Heading><div className="product">
-    <div className="box visual"><Like id={m.id}/><Phone image={m.image} label={m.name}/>
+    <div className="box visual"><Like offer={o}/><Phone image={m.image} label={m.name}/>
       <small>Ảnh minh họa dòng máy</small><CompareButton id={m.id} offer={o.id}/></div>
     <div className="box stack">
       <div className="row"><Price offer={o}/><Discount o={o}/></div>

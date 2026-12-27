@@ -1,7 +1,7 @@
 import {useEffect,useMemo,useRef,useState} from 'react'
 import {createRoot} from 'react-dom/client'
 import {Heart,Search,UserRound,ShoppingCart,Package,LogOut,Store as Shop,ChevronDown,ShieldCheck,X,Info,CheckCircle2,ArrowUpRight,Repeat2,FileText,CreditCard} from 'lucide-react'
-import {Store,useStore,Mark,api,go,sum,unique,Busy,Modal,Field,Fail,formData,getLocal,saveLocal,Empty,Heading,DeliveryFields,useQuery,Phone,size,orderLimit,offerLabel,matchCatalog,catalogModels,cartKey} from './ui'
+import {Store,useStore,Mark,api,go,sum,unique,Busy,Modal,Field,Fail,formData,getLocal,saveLocal,Empty,Heading,DeliveryFields,useQuery,Phone,size,orderLimit,offerLabel,matchCatalog,catalogModels,cartKey,likeKey} from './ui'
 import {Home,Product,Favorites,Compare} from './catalog'
 import {Cart,Checkout,Success} from './basket'
 import {Orders,Management} from './work'
@@ -119,7 +119,7 @@ function useEmailCode(purpose,email,fail){
   },[counting])
   async function send(e){
     const input=e.currentTarget.form.elements.email
-    if(sending||remaining||(input&&!input.reportValidity()))return
+    if(sending||remaining||(input&&!input.checkValidity()))return
     setSending(true);fail('')
     try{
       await api('auth/email-code',purpose==='CHANGE'?{purpose}:{purpose,email})
@@ -141,11 +141,27 @@ function Auth({required}){
   const {setAuth,signIn,home,notify}=useStore()
   const [mode,switchMode]=useState('login'),[error,fail]=useState(''),[busy,setBusy]=useState(false)
   const [email,setEmail]=useState('')
+  const [invalid,setInvalid]=useState('')
   const register=mode==='register',reset=mode==='reset',emailStep=register||reset
   const {sending,fields,clear}=useEmailCode(register?'REGISTER':'RESET',email,fail)
-  function change(next){switchMode(next);fail('');setEmail('')}
+  function clearError(){setInvalid('');fail('')}
+  function change(next){switchMode(next);clearError();setEmail('')}
+  function fieldError(e){
+    const input=e.target
+    const messages={
+      email:input.validity.valueMissing?'Vui lòng nhập địa chỉ email.':'Địa chỉ email không hợp lệ.',
+      name:'Vui lòng nhập họ và tên từ 2 ký tự.',
+      code:'Vui lòng nhập mã xác thực gồm 8 chữ số.',
+      password:'Vui lòng nhập mật khẩu từ 8 ký tự.'
+    }
+    setInvalid(input.name)
+    fail(messages[input.name])
+    input.focus()
+  }
   async function submit(e){
     e.preventDefault()
+    const firstInvalid=e.currentTarget.querySelector(':invalid')
+    if(firstInvalid){firstInvalid.checkValidity();return}
     const data=formData(e)
     if(busy||sending)return
     setBusy(true);fail('')
@@ -159,13 +175,15 @@ function Auth({required}){
   }
   return <Modal title={register?'Tạo tài khoản':reset?'Quên mật khẩu':'Đăng nhập'} close={()=>{if(!busy&&!sending){setAuth(false);if(required)home()}}}>
     {required&&<p>Đăng nhập để đặt hàng và theo dõi đơn của bạn.</p>}
-    <form className="stack" key={mode} onSubmit={submit}>
+    <form className="stack" key={mode} noValidate onInvalid={fieldError} onChange={clearError} onSubmit={submit}>
     {register&&<Field label="Họ và tên" name="name" autoComplete="name" minLength="2" maxLength="80"/>}
-    <Field label="Email" name="email" type="email" autoComplete="email" maxLength="120" value={email}
-      readOnly={sending} onChange={e=>{setEmail(e.target.value);fail('')}}/>
+    <Field label="Email" name="email" type="email" pattern=".+@.+\..+" autoComplete="email" maxLength="120" value={email}
+      aria-invalid={invalid==='email'} aria-describedby={invalid==='email'?'email-error':undefined}
+      readOnly={sending} onChange={e=>setEmail(e.target.value)}/>
+    {invalid==='email'&&<p id="email-error" className="fail" role="alert">{error}</p>}
     {emailStep&&fields(busy)}
     <Field label={reset?'Mật khẩu mới':'Mật khẩu'} name="password" type="password" placeholder="Tối thiểu 8 ký tự" minLength="8" maxLength="128" autoComplete={emailStep?'new-password':'current-password'}/>
-    <Fail message={error}/><button className="primary" disabled={busy||sending}>{busy?'Đang xử lý…':register?'Đăng ký':reset?'Đặt lại mật khẩu':'Đăng nhập'}</button>
+    {invalid!=='email'&&<Fail message={error}/>}<button className="primary" disabled={busy||sending}>{busy?'Đang xử lý…':register?'Đăng ký':reset?'Đặt lại mật khẩu':'Đăng nhập'}</button>
     {emailStep?<button type="button" className="link" disabled={busy||sending} onClick={()=>change('login')}>Đã có tài khoản? Đăng nhập</button>:
       <><button type="button" className="link" disabled={busy} onClick={()=>change('reset')}>Quên mật khẩu?</button>
         <button type="button" className="link" disabled={busy} onClick={()=>change('register')}>Chưa có tài khoản? Đăng ký</button></>}
@@ -234,10 +252,16 @@ function path(){
   if(route==='home'&&location.href!==location.origin+'/')history.replaceState(history.state,'','/')
   return route
 }
+// Older lists only stored numeric model IDs. Pin each to its displayed offer once.
+function resolveLikes(saved,models){
+  if(!saved.some(Number.isInteger))return saved
+  const defaults=new Map(models.map(m=>[m.id,likeKey(m.best)]))
+  return unique(saved.map(id=>defaults.get(id)??id))
+}
 function App(){
   const [url,setUrl]=useState(path),[user,setUser]=useState(null),[catalog,setCatalog]=useState(null)
   const [query,setQuery]=useState(''),[auth,setAuth]=useState(false),[dialog,setDialog]=useState('')
-  const [realCart,setCart]=useState([]),[likes,setLikes]=useState([]),[compare,setCompare]=useState([])
+  const [realCart,setCart]=useState([]),[savedLikes,setLikes]=useState([]),[compare,setCompare]=useState([])
   const [cartVoucher,setCartVoucher]=useState(false)
   const [recent,setRecent]=useState(()=>getLocal('recent'))
   const [preferredStore,preferStore]=useState(null)
@@ -314,7 +338,7 @@ function App(){
         if(review){go('cart');notify('Đã gộp các phiên bản trùng nhau. Hãy kiểm tra số lượng trước khi đặt.')}
       }
       saveLocal(voucherKey('guest'),false)
-      saveLocal('likes'+u.id,unique([...getLocal('likes'+u.id),...likes]))
+      saveLocal('likes'+u.id,unique([...resolveLikes(getLocal('likes'+u.id),models),...likes]))
       saveLocal('cartguest',[]);saveLocal('likesguest',[])
       loadLocal(u.id)
     }
@@ -405,6 +429,13 @@ function App(){
     }
   },[catalog,route])
   const models=useMemo(()=>catalog?catalogModels(catalog):[],[catalog])
+  const likes=useMemo(()=>resolveLikes(savedLikes,models),[savedLikes,models])
+  useEffect(()=>{
+    if(likes.length!==savedLikes.length||likes.some((id,i)=>id!==savedLikes[i])){
+      saveLocal('likes'+key,likes)
+      setLikes(likes)
+    }
+  },[key,likes,savedLikes])
   const model=models.find(m=>m.id===+id)
   useEffect(()=>{
     if(route!=='phone'||!model)return
@@ -420,7 +451,12 @@ function App(){
     notify(on?'Đã bỏ khỏi yêu thích':'Đã thêm vào yêu thích')
   }
   function toggleCompare(id,offer){
-    if(compare.some(c=>c.id===id))setCompare(compare.filter(c=>c.id!==id))
+    const selected=compare.find(c=>c.id===id)
+    if(selected&&offer!=null&&offer!==selected.offer){
+      setCompare(compare.map(c=>c.id===id?{id,offer}:c))
+      notify('Đã cập nhật phiên bản trong bảng so sánh')
+    }
+    else if(selected)setCompare(compare.filter(c=>c.id!==id))
     else if(compare.length>=3)notify('Chọn tối đa 3 máy để so sánh')
     else setCompare([...compare,{id,offer}])
   }
