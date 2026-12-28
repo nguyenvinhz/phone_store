@@ -27,7 +27,6 @@ class Accounts {
     record Credentials(String name,String email,String password) {}
     record Registration(String name,String email,String password,String code) {}
     record EmailCode(EmailCodes.Purpose purpose,String email) {}
-    record CodeLogin(String email,String code) {}
     record Reset(String email,String code,String newPassword) {}
     record Delivery(String recipient,String phone,String address) {}
     record Password(String currentPassword,String newPassword,String code) {}
@@ -184,13 +183,14 @@ class Accounts {
             """+(lock?" FOR UPDATE":""),(r,i)->new Login(r.getLong(1),r.getString(2),r.getString(3)),email,email,!live);
     }
     record Buyer(long id,String hash) {}
-    List<Buyer> buyers(String email,boolean lock){
+    List<Buyer> buyersForUpdate(String email){
         return db.query("""
             SELECT a.id,a.password_hash FROM accounts a
             WHERE a.email=? AND BINARY LOWER(a.email)=BINARY ? AND a.role='BUYER' AND a.id<>?
               AND (? OR NOT (a.id=4 AND a.email='buyer@mobigo.vn'))
               AND NOT EXISTS(SELECT 1 FROM staff_assignments s WHERE s.account_id=a.id)
-            """+(lock?" FOR UPDATE":""),(r,n)->new Buyer(r.getLong(1),r.getString(2)),email,email,OWNER,!live);
+            FOR UPDATE
+            """,(r,n)->new Buyer(r.getLong(1),r.getString(2)),email,email,OWNER,!live);
     }
     @PostMapping("/auth/email-code")
     void requestCode(@RequestBody EmailCode request,HttpServletRequest http) {
@@ -203,25 +203,13 @@ class Accounts {
         }
         String email=email(request.email);
         String destination=null;
-        if(request.purpose==EmailCodes.Purpose.LOGIN){
-            if(!buyers(email,false).isEmpty())destination=email;
-        }else if(request.purpose==EmailCodes.Purpose.RESET) {
+        if(request.purpose==EmailCodes.Purpose.RESET) {
             var users=loginRecords(email,false);
             if(!users.isEmpty())destination=codes.destination(users.getFirst().id,users.getFirst().email);
         }else if(db.queryForObject("SELECT COUNT(*) FROM accounts WHERE email=?",Integer.class,email)==0) {
             destination=email;
         }
         codes.send(request.purpose,email,destination,peer,true);
-    }
-    @PostMapping("/auth/email-login")
-    @Transactional(noRollbackFor=Problem.class)
-    User emailLogin(@RequestBody CodeLogin input,HttpServletRequest req){
-        String address=email(input.email);
-        var users=buyers(address,true);
-        codes.consume(EmailCodes.Purpose.LOGIN,address,input.code);
-        check(!users.isEmpty(),"Mã xác thực chưa đúng hoặc đã hết hạn.");
-        var user=users.getFirst();
-        return signIn(req,user.id,user.hash,true);
     }
     @PostMapping("/register")
     @Transactional(noRollbackFor=Problem.class)

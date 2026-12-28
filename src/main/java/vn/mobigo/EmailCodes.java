@@ -26,7 +26,7 @@ import static vn.mobigo.Problem.*;
 class EmailCodes {
     private static final org.slf4j.Logger log=LoggerFactory.getLogger(EmailCodes.class);
     enum Purpose {
-        REGISTER("xác thực tài khoản"), CHANGE("đổi mật khẩu"), RESET("đặt lại mật khẩu"), LOGIN("đăng nhập");
+        REGISTER("xác thực tài khoản"), CHANGE("đổi mật khẩu"), RESET("đặt lại mật khẩu");
         final String action;
         Purpose(String action) { this.action=action; }
     }
@@ -159,7 +159,7 @@ class EmailCodes {
     }
 
     void invalidatePasswordCodes(String email) {
-        db.update("DELETE FROM email_challenges WHERE email=? AND purpose IN ('CHANGE','RESET','LOGIN')",email);
+        db.update("DELETE FROM email_challenges WHERE email=? AND purpose IN ('CHANGE','RESET')",email);
     }
 
     @Scheduled(initialDelay=60000,fixedDelay=3600000)

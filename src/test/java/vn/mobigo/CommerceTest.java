@@ -1441,28 +1441,24 @@ class CommerceTest {
         String address="other@fixture.test";
         db.update("UPDATE accounts SET password_hash=? WHERE email=?",Accounts.hash("Local-test-01"),address);
         var req=new MockHttpServletRequest();
-        assertTrue(accounts.buyers("óther@fixture.test",false).isEmpty());
+        assertTrue(accounts.buyersForUpdate("óther@fixture.test").isEmpty());
         assertThrows(Problem.class,()->accounts.login(new Accounts.Credentials(null,"óther@fixture.test","Local-test-01"),req));
         assertEquals(address,accounts.login(new Accounts.Credentials(null,"OTHER@fixture.test","Local-test-01"),req).email());
     }
 
-    @Test void emailSignInIsSingleUseAndNeverElevatesToStaff() throws Exception {
-        String email="other@fixture.test";
+    @Test void googleSessionNeverElevatesToStaff() {
+        String email="customer@fixture.test";
+        var service=googleFixture(new GoogleIdentity.Identity("test-session",email,"Khách hàng",true));
         var req=new MockHttpServletRequest();
         String session=req.getSession().getId();
-        accounts.requestCode(new Accounts.EmailCode(EmailCodes.Purpose.LOGIN,email),req);
-        String code=capturedCode(EmailCodes.Purpose.LOGIN,email);
-        assertThrows(Problem.class,()->accounts.reset(new Accounts.Reset(email,code,"Change-123"),req));
-        var input=new Accounts.CodeLogin(email,code);
-        var user=accounts.emailLogin(input,req);
+        var user=googleLogin(service,req).user();
         assertEquals("BUYER",user.role());
         assertNotEquals(session,req.getSession().getId());
         assertEquals(user,accounts.current(req.getSession()));
-        assertThrows(Problem.class,()->accounts.emailLogin(input,new MockHttpServletRequest()));
         accounts.assign(new Accounts.Assignment(email,"SALES"),owner);
         assertThrows(Problem.class,()->accounts.current(req.getSession()));
-        assertTrue(accounts.buyers(email,false).isEmpty());
-        assertTrue(accounts.buyers(accounts.current(owner).email(),false).isEmpty());
+        assertTrue(accounts.buyersForUpdate(email).isEmpty());
+        assertTrue(accounts.buyersForUpdate(accounts.current(owner).email()).isEmpty());
     }
 
     private GoogleSignIn googleFixture(GoogleIdentity.Identity identity){

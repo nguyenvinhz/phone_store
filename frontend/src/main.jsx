@@ -136,7 +136,7 @@ function useEmailCode(purpose,email,fail){
     return ()=>clearInterval(timer)
   },[counting])
   async function send(e){
-    const input=(e.currentTarget.form||e.currentTarget).elements.email
+    const input=e.currentTarget.form.elements.email
     if(sending||remaining||(input&&!input.checkValidity()))return
     setSending(true);fail('')
     try{
@@ -145,17 +145,15 @@ function useEmailCode(purpose,email,fail){
     }catch(error){fail(error.message)}finally{setSending(false)}
   }
   function fields(busy){
-    const login=purpose==='LOGIN'
     return <>
-      <button type={login&&!sent[key]?'submit':'button'} className={login&&!sent[key]?'primary':'outline'}
-        onClick={login&&!sent[key]?undefined:send} disabled={busy||sending||counting}>
-        {sending?'Đang gửi…':remaining?'Gửi lại sau '+remaining+' giây':sent[key]?'Gửi lại mã xác thực':login?'Gửi mã đăng nhập':'Gửi mã xác thực'}</button>
-      {sent[key]&&<p role="status">{login?'Nếu email đã đăng ký tài khoản khách hàng, bạn sẽ nhận mã gồm 8 chữ số.':'Kiểm tra email để lấy mã gồm 8 chữ số.'} Mã có hiệu lực trong 10 phút.</p>}
-      {(!login||sent[key])&&<Field key={key} label="Mã xác thực email" name="code" inputMode="numeric" autoComplete="one-time-code" autoFocus={login}
-        pattern="[0-9]{8}" minLength={8} maxLength={8}/>}
+      <button type="button" className="outline" onClick={send} disabled={busy||sending||counting}>
+        {sending?'Đang gửi…':remaining?'Gửi lại sau '+remaining+' giây':sent[key]?'Gửi lại mã xác thực':'Gửi mã xác thực'}</button>
+      {sent[key]&&<p role="status">Kiểm tra email để lấy mã gồm 8 chữ số. Mã có hiệu lực trong 10 phút.</p>}
+      <Field key={key} label="Mã xác thực email" name="code" inputMode="numeric" autoComplete="one-time-code"
+        pattern="[0-9]{8}" minLength={8} maxLength={8}/>
     </>
   }
-  return {sending,fields,send,sent:!!sent[key],clear:()=>setSent({})}
+  return {sending,fields,clear:()=>setSent({})}
 }
 function Auth({required}){
   const {setAuth,signIn,home,notify}=useStore()
@@ -165,12 +163,11 @@ function Auth({required}){
   const [link,setLink]=useState(null)
   const [invalid,setInvalid]=useState('')
   const register=mode==='register',reset=mode==='reset',emailStep=register||reset
-  const otp=mode==='otp',login=mode==='login'||otp
-  const {sending,fields,send,sent,clear}=useEmailCode(otp?'LOGIN':register?'REGISTER':'RESET',email,fail)
+  const login=mode==='login'
+  const {sending,fields,clear}=useEmailCode(register?'REGISTER':'RESET',email,fail)
   function clearError(){setInvalid('');fail('')}
   function change(next){
-    switchMode(next);clearError();setLink(null)
-    if(!login||!['login','otp'].includes(next))setEmail('')
+    switchMode(next);clearError();setLink(null);setEmail('')
   }
   async function googleSignIn(credential){
     if(busy||sending)return
@@ -199,11 +196,9 @@ function Auth({required}){
     if(firstInvalid){firstInvalid.checkValidity();return}
     const data=formData(e)
     if(busy||sending)return
-    if(otp&&!sent){await send(e);return}
     setBusy(true);fail('')
     try{
       if(link)signIn(await api('auth/google/link',{ticket:link.ticket,password:data.password}))
-      else if(otp)signIn(await api('auth/email-login',data))
       else if(reset){
         await api('auth/reset',{email:data.email,code:data.code,newPassword:data.password})
         clear();change('login');notify('Đã đặt lại mật khẩu. Hãy đăng nhập bằng mật khẩu mới.')
@@ -214,24 +209,19 @@ function Auth({required}){
   return <Modal title={link?'Liên kết Google':register?'Tạo tài khoản':reset?'Quên mật khẩu':'Đăng nhập'} close={()=>{if(!busy&&!sending){setAuth(false);if(required)home()}}}>
     {required&&login&&<p>Đăng nhập để tiếp tục với tài khoản MobiGo.</p>}
     {(login||register)&&methods?.clientId&&<GoogleButton clientId={methods.clientId} busy={busy||sending} submit={googleSignIn}/>}
-    {login&&methods?.emailLogin&&<div className="signin-tabs" role="group" aria-label="Cách đăng nhập">
-      <button disabled={busy||sending} aria-pressed={!otp} onClick={()=>change('login')}>Mật khẩu</button>
-      <button disabled={busy||sending} aria-pressed={otp} onClick={()=>change('otp')}>Mã email</button>
-    </div>}
     <form className="stack signin-form" key={mode} noValidate onInvalid={fieldError} onChange={clearError} onSubmit={submit}>
     {link&&<p>Email <b>{link.email}</b> đã có tài khoản. Nhập mật khẩu MobiGo để liên kết Google và giữ nguyên đơn hàng của bạn.</p>}
-    {otp&&!sent&&<p>Dành cho khách hàng đã đăng ký. Nhân viên và quản trị viên dùng mật khẩu.</p>}
     {register&&<Field label="Họ và tên" name="name" autoComplete="name" minLength="2" maxLength="80"/>}
     {!link&&<Field label="Email" name="email" type="email" pattern=".+@.+\..+" autoComplete="email" maxLength="120" value={email}
       aria-invalid={invalid==='email'} aria-describedby={invalid==='email'?'email-error':undefined}
       readOnly={sending||busy} onChange={e=>setEmail(e.target.value)}/>}
     {invalid==='email'&&<p id="email-error" className="fail" role="alert">{error}</p>}
-    {(emailStep||otp)&&fields(busy)}
-    {!otp&&<PasswordField label={reset?'Mật khẩu mới':'Mật khẩu'} name="password" placeholder="Tối thiểu 8 ký tự" minLength="8" maxLength="128" autoComplete={emailStep?'new-password':'current-password'}/>}
+    {emailStep&&fields(busy)}
+    <PasswordField label={reset?'Mật khẩu mới':'Mật khẩu'} name="password" placeholder="Tối thiểu 8 ký tự" minLength="8" maxLength="128" autoComplete={emailStep?'new-password':'current-password'}/>
     {invalid!=='email'&&<Fail message={error}/>}
-    {(!otp||sent)&&<button className="primary" disabled={busy||sending}>{busy?'Đang xử lý…':link?'Liên kết và đăng nhập':register?'Đăng ký':reset?'Đặt lại mật khẩu':'Đăng nhập'}</button>}
+    <button className="primary" disabled={busy||sending}>{busy?'Đang xử lý…':link?'Liên kết và đăng nhập':register?'Đăng ký':reset?'Đặt lại mật khẩu':'Đăng nhập'}</button>
     {!login?<button type="button" className="link" disabled={busy||sending} onClick={()=>change('login')}>{link?'Quay lại đăng nhập':'Đã có tài khoản? Đăng nhập'}</button>:
-      <div className="signin-links">{!otp&&<button type="button" className="link" disabled={busy} onClick={()=>change('reset')}>Quên mật khẩu?</button>}
+      <div className="signin-links"><button type="button" className="link" disabled={busy} onClick={()=>change('reset')}>Quên mật khẩu?</button>
         <button type="button" className="link" disabled={busy||sending} onClick={()=>change('register')}>Chưa có tài khoản? Đăng ký</button></div>}
     </form></Modal>
 }

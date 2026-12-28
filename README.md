@@ -30,7 +30,7 @@ Mở [MobiGo trên máy](http://127.0.0.1:8080). Nếu trang đã chạy thì c�
 
 ## Đăng nhập
 
-Khách hàng đã đăng ký có thể chọn **Mật khẩu** hoặc **Mã email**. Mã có 8 chữ số, dùng một lần trong 10 phút. Tab mã email xuất hiện khi dịch vụ gửi thư đã được cấu hình. Nhân viên và chủ cửa hàng dùng mật khẩu.
+Đăng nhập bằng email và mật khẩu MobiGo. Mã xác thực email chỉ dùng khi đăng ký, tạo, đổi hoặc đặt lại mật khẩu.
 
 Để bật thêm Google, tạo [OAuth Client ID loại Web application](https://developers.google.com/identity/gsi/web/guides/get-google-api-clientid). Trong **Authorized JavaScript origins**, thêm `https://mobigo.duckdns.org` cho AWS. Khi chạy thử cục bộ, thêm `http://localhost` và `http://localhost:8080`, rồi mở ứng dụng bằng đúng địa chỉ này.
 
@@ -94,7 +94,7 @@ npm.cmd run test:fulfillment
 npm.cmd run test:overview
 ```
 
-Lệnh `test:browser` kiểm tra cả đăng nhập bằng mã email và mô phỏng phản hồi Google trong trình duyệt thử. Để kiểm tra riêng hai luồng này, dùng `node scripts/verify-signin.cjs` khi máy chủ thử đang chạy.
+Lệnh `test:browser` kiểm tra đăng nhập bằng mật khẩu và mô phỏng phản hồi Google trong trình duyệt thử. Để kiểm tra riêng phần đăng nhập, dùng `node scripts/verify-signin.cjs` khi máy chủ thử đang chạy.
 
 Lệnh `test:fulfillment` đăng nhập bằng năm vai trò và mở hai phiên khách hàng độc lập để kiểm tra đồng bộ đơn, tồn kho, hóa đơn, trả góp, bảo hành và thu hồi quyền. Máy chủ `test:server` ghi mã xác thực vào `.local/mail-capture` và tắt payOS. Các thao tác giao hàng và đối soát đều dùng dữ liệu thử.
 

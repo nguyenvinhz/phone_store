@@ -39,7 +39,7 @@ class GoogleIdentity {
             check(verifier.verify(token),INVALID);
             return verifiedClaims(token.getPayload(),nonce);
         }catch(IOException|GeneralSecurityException e){
-            throw new Problem(503,"Chưa kết nối được với Google. Hãy thử lại hoặc đăng nhập bằng email.");
+            throw new Problem(503,"Chưa kết nối được với Google. Hãy thử lại hoặc đăng nhập bằng mật khẩu.");
         }catch(IllegalArgumentException|NullPointerException|ClassCastException ex){
             throw new Problem(400,INVALID);
         }

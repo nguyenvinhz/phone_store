@@ -28,7 +28,7 @@ class GoogleSignIn {
         this.tx=tx;
     }
 
-    record Methods(boolean emailLogin,String clientId,boolean googleLinked,boolean passwordSet) {}
+    record Methods(String clientId,boolean googleLinked,boolean passwordSet) {}
     record Challenge(String nonce,Instant expires) {}
     record Credential(String credential) {}
     record Link(String ticket,String password) {}
@@ -38,9 +38,9 @@ class GoogleSignIn {
 
     @GetMapping("/methods")
     Methods methods(HttpSession s){
-        if(!(accounts.me(s) instanceof Accounts.User user))return new Methods(codes.enabled(),google.clientId(),false,true);
+        if(!(accounts.me(s) instanceof Accounts.User user))return new Methods(google.clientId(),false,true);
         var links=db.queryForList("SELECT password_set FROM google_identities WHERE account_id=?",Boolean.class,user.id());
-        return new Methods(codes.enabled(),google.clientId(),!links.isEmpty(),links.isEmpty()||links.getFirst());
+        return new Methods(google.clientId(),!links.isEmpty(),links.isEmpty()||links.getFirst());
     }
 
     private static String random(){return UUID.randomUUID().toString();}
@@ -78,7 +78,7 @@ class GoogleSignIn {
 
     private Result authenticate(GoogleIdentity.Identity identity,HttpServletRequest req){
         String email=identity.email();
-        var users=accounts.buyers(email,true);
+        var users=accounts.buyersForUpdate(email);
         var linked=db.queryForList("SELECT account_id FROM google_identities WHERE subject=?",Long.class,identity.subject());
         if(!linked.isEmpty()){
             check(!users.isEmpty()&&users.getFirst().id()==linked.getFirst(),CONFLICT);
@@ -117,7 +117,7 @@ class GoogleSignIn {
         enabled(session);
         var pending=(Pending)take(session,"googleLink");
         check(pending!=null&&pending.ticket.equals(input.ticket)&&Instant.now().isBefore(pending.expires),EXPIRED);
-        var users=accounts.buyers(pending.email,true);
+        var users=accounts.buyersForUpdate(pending.email);
         check(!users.isEmpty()&&users.getFirst().hash().startsWith(pending.version),CONFLICT);
         var user=users.getFirst();
         check(accounts.matches(input.password,user.hash()),"Mật khẩu chưa đúng. Chọn lại Google để thử lại.");

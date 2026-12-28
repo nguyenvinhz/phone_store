@@ -21,7 +21,7 @@ function loadGoogle(){
       clearTimeout(timer)
       script.remove()
       sdk=null
-      reject(new Error('Chưa tải được Google. Bạn vẫn có thể đăng nhập bằng email.'))
+      reject(new Error('Chưa tải được Google. Bạn vẫn có thể đăng nhập bằng mật khẩu.'))
     }
     const timer=setTimeout(failed,12000)
     script.src='https://accounts.google.com/gsi/client'
@@ -66,7 +66,7 @@ export function GoogleButton({clientId,busy,submit}){
     <div className="google-button" ref={target} inert={busy?'':undefined}/>
     {loading&&<small role="status">Đang tải Google…</small>}
     {error&&<><small role="alert">{error}</small><button className="link" disabled={busy} onClick={()=>attempt(i=>i+1)}>Thử lại Google</button></>}
-    <div className="sign-divider">hoặc dùng email</div>
+    <div className="sign-divider">hoặc dùng email và mật khẩu</div>
   </div>
 }
 
