@@ -42,6 +42,7 @@ class Seed implements ApplicationRunner {
             sampleOrders.restoreInstallmentActors();
             sampleOrders.seedExamples();
         }
+        StockClosing.baseline(db,live);
     }
 
     // Opening prices are independent of old reservations, simulated discounts and physical stock.

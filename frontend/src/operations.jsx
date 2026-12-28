@@ -74,12 +74,14 @@ function ImportForm({count,done,samples,training}){
         <input type="file" hidden ref={picker} accept=".xlsx" aria-label="Chọn file Excel" onChange={upload}/>
       </div>
     </div>
+    <details><summary>Hướng dẫn nhập Excel</summary>
     {training?<><p>Điền <b>F · Giá mẫu mới</b> hoặc <b>G · Tồn mẫu mới</b>. Nhập tổng số máy mẫu còn có thể đặt, trừ máy đã giữ. Ô trống giữ nguyên giá trị cũ.</p>
       <small>Chỉ áp dụng cho đơn mẫu. Kho thật và trạng thái mở bán không thay đổi.</small></>:<>
     <p>Điền <b>F · Giá bán mới</b> và <b>G · Tồn kho mới</b> bằng số nguyên. Nhập số máy còn có thể bán, trừ máy đã giữ. Điền 0 nếu hết hàng.</p>
     <small>Với tồn đầu kỳ, nhập cả hai cột để xác nhận số máy đã kiểm. Với máy đã kiểm kho, ô trống giữ nguyên giá trị cũ. Giữ nguyên các cột còn lại.</small>
     {samples&&<p className="sample-explanation">Cột L và M chứa giá và tồn kho mô phỏng. Hai cột này chỉ dùng để tham khảo, không tự ghi vào kho thật.</p>}
     </>}
+    </details>
     {busy&&!preview&&<p role="status">{busy}</p>}
     {!preview&&<Fail message={error}/>}
     {historyError&&<Fail message={historyError}/>}
@@ -111,7 +113,7 @@ function ImportForm({count,done,samples,training}){
 }
 
 const jobs={INVENTORY:'Kho hàng',SALES:'Bán hàng',SUPPORT:'Chăm sóc khách hàng'}
-const scopes={INVENTORY:'Xem kho, nhập giá và tồn kho qua Excel.',SALES:'Xử lý đơn hàng và giao nhận. Chủ cửa hàng duyệt trả hàng và hoàn tiền.',SUPPORT:'Tiếp nhận và xử lý hồ sơ bảo hành.'}
+const scopes={INVENTORY:'Nhập, xuất và xem lịch sử điều chỉnh kho. Nhập giá và tồn kho qua Excel.',SALES:'Xử lý đơn hàng, giao nhận và ghi chú nội bộ. Chủ cửa hàng duyệt trả hàng và hoàn tiền.',SUPPORT:'Tiếp nhận và xử lý hồ sơ bảo hành.'}
 
 export function StaffButton(){
   const [open,set]=useState(false)

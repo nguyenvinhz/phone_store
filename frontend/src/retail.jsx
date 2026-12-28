@@ -1,5 +1,6 @@
 import {useRef,useState} from 'react'
 import {SampleRecords,sampleLocations} from './samples'
+import {matchLocations} from './pickup'
 import {Clock3,MapPin,Plus,RefreshCw,ShieldCheck,Store,Search,Pencil,Power} from 'lucide-react'
 import {api,Busy,Empty,Fail,Field,formData,go,Heading,Modal,normalize,storeTime,useQuery,useStore} from './ui'
 
@@ -40,10 +41,6 @@ function PickupEditor({location,toggle,close,done,refresh}){
   </Modal>
 }
 
-function searchKey(text){
-  return normalize(text).replace(/[^a-z0-9]/g,'')
-}
-
 export function PickupDesk({manage=false}){
   const {notify,preferStore,home,user,store,samples}=useStore()
   const [realLocations,reload,error]=useQuery('pickup-locations?appointments=true'+(manage?'&manage=true':''))
@@ -51,13 +48,8 @@ export function PickupDesk({manage=false}){
   const [editor,edit]=useState(null),[query,search]=useState(''),[status,filter]=useState('all')
   const open=locations?.filter(p=>p.active).length||0
   const hasAreas=locations?.some(p=>p.appointment)
-  const terms=query.split(/\s+/).map(searchKey).filter(Boolean)
-  const visible=locations?.filter(point=>{
-    if(status==='sample'?!point.sample:status!=='all'&&(point.sample||point.active!==(status==='open')))return false
-    const index=searchKey(point.name+' '+point.address)
-    const aliases=index.replaceAll('hochiminh','hcm')
-    return terms.every(term=>index.includes(term)||aliases.includes(term))
-  })
+  const visible=locations&&matchLocations(locations,query).filter(point=>
+    status==='sample'?point.sample:status==='all'||(!point.sample&&point.active===(status==='open')))
   function reset(){filter('all');search('')}
   function done(message){
     if(!editor.location.id)reset()

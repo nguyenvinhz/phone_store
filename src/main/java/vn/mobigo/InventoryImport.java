@@ -185,5 +185,6 @@ class InventoryImport {
         if(store.live())db.batchUpdate("""
             INSERT INTO verified_offers(offer) VALUES(?) ON DUPLICATE KEY UPDATE verified_at=CURRENT_TIMESTAMP
             """,changes.stream().map(c->new Object[]{c.id}).toList());
+        StockClosing.offers(db,store.live(),changes.stream().map(Change::id).toList());
     }
 }

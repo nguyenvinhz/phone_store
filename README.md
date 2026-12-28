@@ -33,16 +33,26 @@ Mở [MobiGo trên máy](http://127.0.0.1:8080). Nếu trang đã chạy thì c�
 | Vai trò | Email mẫu | Nơi thao tác |
 | --- | --- | --- |
 | Khách hàng | buyer@mobigo.vn | Chọn điện thoại, đặt hàng, theo dõi đơn |
-| Chủ cửa hàng | admin@mobigo.vn | Tên tài khoản → Quản lý cửa hàng → Kho hàng, Mẫu máy, Đơn bán |
+| Chủ cửa hàng | admin@mobigo.vn | Tên tài khoản → Tổng quan, Kho hàng, Mẫu máy, Đơn bán |
 
 Mật khẩu ban đầu dùng chung của hai tài khoản demo được tạo ngẫu nhiên cho máy này, nằm trong [tệp tài khoản cục bộ](.local/demo.txt) hoặc dòng `mobigo.seed-password` của `.local/settings.properties`. Sau khi đổi mật khẩu, giá trị ban đầu không còn hiệu lực cho tài khoản đó. Người dùng cũng có thể tự đăng ký. Mở các hồ sơ trình duyệt khác nhau để đăng nhập đồng thời.
 
-1. Chọn iPhone 17 Pro Max và Galaxy S25 Ultra, thêm cả hai vào giỏ.
+1. Chọn màu trên thẻ iPhone 17 Pro Max hoặc mở **Xem nhanh** để đổi dung lượng. Xem giá và tình trạng còn hàng rồi thêm máy vào giỏ. Thêm một chiếc Galaxy S25 Ultra.
 2. Trong giỏ, chọn các máy muốn mua và áp dụng `MOBI200`. Đăng nhập khi thanh toán, chọn giao nhanh. Nếu chọn cả hai máy, kiểm tra một đơn có hai sản phẩm, một lần giảm 200.000 đồng và 50.000 đồng phí giao. Máy bỏ chọn vẫn còn trong giỏ sau khi đặt.
-3. Đăng nhập tài khoản chủ cửa hàng, vào **Đơn bán** để xác nhận, giao hàng và ghi nhận thu COD.
+3. Đăng nhập tài khoản chủ cửa hàng. Vào **Kho hàng → Máy đang giữ**, bấm số máy đang giữ của một phiên bản để kiểm tra các đơn liên quan. Trong **Đơn bán**, chọn **Cần xử lý** để xác nhận, giao hàng và ghi nhận thu COD. Dùng **Ghi chú** nếu cần bàn giao cho ca sau.
 4. Trở lại tài khoản khách để xem lịch sử, đánh giá hoặc yêu cầu trả hàng. Hãy dùng một đơn COD mới chưa xác nhận để thử hủy.
 
+Để điều chỉnh tồn, chọn **Kho hàng → Nhập / xuất** trên dòng phiên bản. Nhập số máy thay đổi và lý do, kiểm tra số dư mới trước khi lưu. File Excel dùng số dư cuối. Máy đang giữ đã được trừ khỏi tồn bán. Xem [quy trình kiểm kho và phân quyền](NGHIEP_VU.md#quản-lý-kho-đơn-bán-và-phân-quyền).
+
+Để thử nhận tại quầy, chọn **Nhận tại cửa hàng** khi thanh toán, tìm điểm nhận theo tên hoặc địa chỉ rồi đặt đơn. Phiếu xác nhận có mã đơn, hạn chuẩn bị và tổng tiền. Chọn **Theo dõi đơn hàng** để xem riêng đơn vừa đặt. Trong **Đơn bán**, lọc **Giữ tại quầy · Gần hết hạn trước**, xác nhận đơn rồi báo sẵn sàng nhận. Kiểm tra hạn nhận mới trong tài khoản khách và đối chiếu số tiền trên màn hình bàn giao của nhân viên.
+
 Giá, màu, ảnh minh họa, thông số và chính sách là dữ liệu mẫu. Mật khẩu trong `.local` chỉ áp dụng trên máy cá nhân.
+
+### Xem báo cáo quản trị
+
+Chủ cửa hàng chọn **Tổng quan** trong menu tài khoản hoặc thanh điều hướng quản trị (`#overview`). Chọn **Theo ngày** để xem một tháng, **Theo tháng** để xem một năm. Bấm chỉ số doanh thu, đơn đặt hoặc tồn kho để đổi biểu đồ. Chọn một cột để xem số liệu của kỳ đó và **Xem từng ngày** để mở tháng tương ứng. **Xuất CSV** tải toàn bộ kỳ đang xem.
+
+Xem [quy tắc ghi nhận doanh thu và số dư kho](NGHIEP_VU.md#tổng-quan-kinh-doanh).
 
 ## Thiết lập trên máy khác
 
@@ -71,6 +81,7 @@ Lệnh đầu build giao diện và chạy các bài JUnit với Spring Boot và
 ```powershell
 npm.cmd run test:browser
 npm.cmd run test:fulfillment
+npm.cmd run test:overview
 ```
 
 Lệnh `test:fulfillment` đăng nhập bằng năm vai trò và mở hai phiên khách hàng độc lập để kiểm tra đồng bộ đơn, tồn kho, hóa đơn, trả góp, bảo hành và thu hồi quyền. Máy chủ `test:server` ghi mã xác thực vào `.local/mail-capture` và tắt payOS. Các thao tác giao hàng và đối soát đều dùng dữ liệu thử.
@@ -82,6 +93,7 @@ Bộ thử trình duyệt dùng Chrome và Playwright Core. Máy hiện tại c�
 ## Cấu trúc
 
 - `frontend/src` chứa ứng dụng React, danh mục, giỏ hàng, thanh toán, tài khoản và giao diện vận hành.
+- `frontend/src/variants.jsx` dùng chung cho các màn hình chọn phiên bản. `frontend/src/pickup.jsx` chứa phần tìm điểm nhận và hiển thị hạn giữ máy.
 - `frontend/public` chứa logo và ảnh minh họa được tạo cho dự án, tải tại chỗ.
 - Phông Inter hỗ trợ tiếng Việt được đóng gói cùng giao diện bằng `@fontsource-variable/inter`. Giấy phép có trong `frontend/dist/inter-license.txt` sau khi build. `coupon.svg` minh họa ưu đãi trên trang chủ.
 - `store-hero.webp` và `phone-grid.webp` dùng ảnh minh họa tạo bằng ImageGen, với hai yêu cầu tương ứng là ảnh quảng bá điện thoại xanh indigo trên nền xanh đậm và lưới ảnh mặt trước, mặt sau của 12 điện thoại trên nền trắng.

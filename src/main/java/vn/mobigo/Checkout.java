@@ -20,6 +20,8 @@ class Checkout {
     private final Invoices invoices;
     private final int depositPercent;
     private final Storefront shop;
+    private static final int PICKUP_PREPARATION_HOURS=48;
+    static final int PICKUP_READY_HOURS=24;
     private static final SecureRandom random=new SecureRandom();
     Checkout(JdbcTemplate db, Accounts accounts,PayGateway gateway,Invoices invoices,Storefront shop,
              @Value("${mobigo.delivery-deposit-percent:10}") int depositPercent) {
@@ -56,7 +58,8 @@ class Checkout {
 
     @GetMapping("/store-policy")
     Map<String,Integer> policy() {
-        return Map.of("depositPercent",depositPercent,"pickupHoursAfterReady",24,"depositMinutes",15);
+        return Map.of("depositPercent",depositPercent,"pickupPreparationHours",PICKUP_PREPARATION_HOURS,
+            "pickupHoursAfterReady",PICKUP_READY_HOURS,"depositMinutes",15);
     }
 
     @PostMapping("/quote")
@@ -193,8 +196,9 @@ class Checkout {
         if(pickup!=null) db.update("INSERT INTO order_pickups(code,location_id,location_name,hours) VALUES(?,?,?,?)",
             code,pickup.id,pickup.name,pickup.hours);
         if(checkStock)db.update("INSERT INTO deposit_holds(code,expires) VALUES(?,NOW()+INTERVAL 48 HOUR)",code);
-        if(pickup!=null&&payment==Payment.COD&&depositPercent>0)
-            db.update("INSERT INTO pickup_holds(code,expires) VALUES(?,NOW()+INTERVAL 48 HOUR)",code);
+        // Only unpaid reservations may expire automatically, independent of the delivery deposit policy.
+        if(pickup!=null&&payment==Payment.COD)
+            db.update("INSERT INTO pickup_holds(code,expires) VALUES(?,TIMESTAMPADD(HOUR,?,NOW()))",code,PICKUP_PREPARATION_HOURS);
         if(payment==Payment.PAYOS&&p.deposit>0)
             db.update("INSERT INTO delivery_deposits(code,amount) VALUES(?,?)",code,p.deposit);
         if(invoice!=null) invoices.insert(code,invoice);
@@ -203,6 +207,7 @@ class Checkout {
                 l.qty,l.id,l.qty)!=1) throw new Problem(409,"Sản phẩm vừa hết hàng.");
             db.update("INSERT INTO order_lines VALUES(?,?,?,?,?)",code,l.id,l.label,l.price,l.qty);
         }
+        StockClosing.order(db,shop.live(),code);
         db.update("INSERT INTO order_events(code,status,actor,reason) VALUES(?,?,?,'')",code,status,buyer);
         return List.of(code);
     }

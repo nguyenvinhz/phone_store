@@ -1,0 +1,102 @@
+// Read-only browser checks for the isolated store, with one synthetic refund-only period.
+const fs=require('node:fs')
+const assert=require('node:assert/strict')
+const {chromium}=require(fs.existsSync('.local/package/index.js')?'../.local/package':'playwright-core')
+const base='http://127.0.0.1:8091/'
+const button=(root,name)=>root.getByRole('button',{name,exact:true})
+
+async function run(){
+  const browser=await chromium.launch({channel:'chrome',headless:true})
+  try{
+    const page=await browser.newPage({viewport:{width:1366,height:900},timezoneId:'America/New_York'})
+    const errors=[]
+    page.on('pageerror',e=>errors.push(e.message))
+    page.setDefaultTimeout(8000)
+    const api=path=>page.request.get(base+'api/'+path)
+    const health=await (await api('health')).json()
+    assert.equal(health.revision,'local')
+    assert.equal(health.payos,false)
+    assert.equal((await (await api('store')).json()).live,false)
+    assert.equal((await api('admin/overview')).status(),401)
+    const password=fs.readFileSync('.local/settings.properties','utf8').match(/seed-password=(.*)/)[1]
+    assert.ok((await page.request.post(base+'api/login',{data:{email:'admin@mobigo.vn',password},headers:{'X-MobiGo':'1'}})).ok())
+    await page.goto(base+'#management')
+    await page.getByRole('link',{name:'Tổng quan',exact:true}).click()
+    await page.locator('.report-detail').waitFor()
+    const report=await (await api('admin/overview')).json()
+    const [year,month,day]=report.today.split('-').map(Number)
+    const annual=await (await api('admin/overview?year='+year)).json()
+    const orders=(await (await api('orders?sales=true')).json()).filter(o=>!o.isInternal&&!o.isTrial)
+    const inventory=await (await api('inventory')).json()
+    const vietnam=new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Ho_Chi_Minh'})
+    for(const data of [report,annual]){
+      assert.equal(data.points.at(-1).stock,inventory.offers.reduce((n,o)=>n+o.stock,0))
+      for(const point of data.points){
+        const period=point.date.slice(0,data.monthly?7:10)
+        const matches=ms=>vietnam.format(Number(ms)).startsWith(period)
+        const event=(o,...states)=>o.events.some(e=>states.includes(e.status)&&matches(e.createdMs))
+        const sales=list=>list.reduce((n,o)=>n+o.subtotal-o.discount,0)
+        const delivered=orders.filter(o=>event(o,'DELIVERED'))
+        const returned=orders.filter(o=>o.received&&event(o,'REFUNDED'))
+        assert.equal(point.orders,orders.filter(o=>matches(o.createdMs)).length,period)
+        assert.equal(point.delivered,delivered.length,period)
+        assert.equal(point.cancelled,orders.filter(o=>event(o,'CANCELLED','UNDELIVERED')).length,period)
+        assert.equal(point.returns,returned.length,period)
+        assert.equal(point.revenue,sales(delivered)-sales(returned),period)
+      }
+    }
+    console.log('PASS reconciliation with sales and inventory for '+orders.length+' orders and '+inventory.offers.length+' variants')
+    assert.equal(report.points.length,day)
+    assert.equal(await page.locator('.report-table tbody tr').count(),day)
+    assert.equal(await page.getByLabel('Tháng báo cáo').inputValue(),String(month))
+    const chart=page.locator('.plot-bars')
+    await page.locator('.metric-tabs button').nth(1).click()
+    await chart.locator('button').first().click()
+    assert.equal(await page.getByLabel('Xem ngày',{exact:true}).inputValue(),'0')
+    assert.equal(await page.locator('.report-amount b').textContent(),await page.locator('.report-table tbody tr').last().locator('[data-column="orders"]').textContent())
+    await button(page,'Cách tính').click()
+    await page.getByRole('dialog').getByText(/Phí vận chuyển/).waitFor()
+    await page.keyboard.press('Escape')
+    const pending=page.waitForEvent('download')
+    await button(page,'Xuất CSV').click()
+    const download=await pending
+    const csv=fs.readFileSync(await download.path(),'utf8').split('\r\n')
+    assert.equal(csv.length,day+1)
+    assert.ok(csv[0].includes('Doanh thu thuần'))
+    assert.equal(csv.at(-1).split(',')[0],report.today)
+    assert.equal(csv.at(-1).split(',').at(-1),String(report.points.at(-1).stock))
+    await button(page,'Theo tháng').click()
+    await page.getByLabel('Xem tháng',{exact:true}).waitFor()
+    assert.equal(await chart.locator('button').count(),month)
+    await page.locator('.metric-tabs button').last().click()
+    await page.getByLabel('Xem tháng',{exact:true}).selectOption('0')
+    await button(page,'Xem từng ngày').click()
+    await page.getByLabel('Tháng báo cáo').waitFor()
+    assert.equal(await page.getByLabel('Tháng báo cáo').inputValue(),'1')
+    await page.getByLabel('Năm báo cáo').selectOption('2004')
+    await page.locator('.plot-empty').waitFor()
+    await page.getByLabel('Tháng báo cáo').selectOption('2')
+    await page.locator('.report-table tbody tr').nth(28).waitFor()
+    assert.equal(await page.locator('.report-table tbody tr').count(),29)
+    assert.equal(await page.locator('.report-amount b').innerText(),'Chưa ghi nhận')
+    await button(page,'Về kỳ hiện tại').click()
+    await page.locator('.plot-bars').waitFor()
+    await page.locator('.metric-tabs button').first().click()
+    for(const width of [320,360,390,540,650,768,940,1024,1440]){
+      await page.setViewportSize({width,height:880})
+      await page.evaluate(()=>document.fonts.ready)
+      const fits=await page.evaluate(()=>[document.documentElement,...document.querySelectorAll('.report-main,.report-chart,.report-detail,.admin-header .navbar')].every(e=>e.scrollWidth<=e.clientWidth+1))
+      assert.ok(fits,'overflow at '+width)
+    }
+    await page.route('**/api/admin/overview*',r=>r.fulfill({json:{
+      today:report.today,start:year+'-01-01',end:year+'-01-01',monthly:false,
+      points:[{date:year+'-01-01',orders:0,delivered:0,cancelled:0,returns:1,stock:0,sales:0,refunded:1000000,revenue:-1000000}]
+    }}))
+    await button(page,'Tải lại số liệu').click()
+    await page.locator('.plot-bars [data-loss=true]').waitFor()
+    assert.equal(await page.locator('.report-amount b').innerText(),'-1.000.000₫')
+    assert.deepEqual(errors,[])
+    console.log('PASS admin overview, daily/monthly drilldown, CSV, missing stock, leap day, refund, 9 viewport sizes')
+  }finally{await browser.close()}
+}
+run().catch(error=>{console.error(error.stack);process.exitCode=1})

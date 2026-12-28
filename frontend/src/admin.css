@@ -1,0 +1,211 @@
+/* Shared navigation for inventory and sales */
+.admin-header .navbar {height:68px;flex-wrap:nowrap;gap:44px}
+.admin-header nav {flex:1;gap:10px}
+.admin-header .account {margin-left:auto}
+.admin-header .navbar .navitem {display:flex;gap:9px;min-height:40px;padding:0 15px;border-radius:9px;color:#d1e8e6}
+.admin-header .navitem span:last-child {display:inline}
+.admin-header .navbar .navitem[aria-current],.admin-header .navbar .navitem:hover {background:#195054;color:var(--mint)}
+.admin-header .navitem svg {width:19px;height:19px}
+.admin-header+main h1 {font-size:clamp(21px,2.25vw,29px);letter-spacing:-.04em}
+.admin-header+main .heading {margin:0 0 16px}
+.admin-header+main .heading .icon {border-radius:10px}
+.retail-admin-links {gap:8px}
+.retail-admin-links button,.retail-admin-links a {font-size:13px;min-height:37px;padding:0 14px}
+.warehouse .inventory-panel {gap:14px;padding:20px 22px;border-color:var(--border);scroll-margin-top:84px}
+.inventory-tabs .choices {gap:4px}
+.inventory-tabs .choice {font-size:15px;border:0;background:none;border-radius:8px;color:var(--gray)}
+.inventory-tabs .choice.selected {background:var(--tint);color:var(--orange)}
+.inventory-tabs .primary {min-height:38px}
+.inventory-panel .stock-sheet {display:flex;flex-wrap:wrap;gap:10px 22px;align-items:center;padding:12px 0;margin:0;border-width:1px 0;border-radius:0;background:none;border-color:var(--border)}
+.stock-sheet>.row {gap:16px}
+.inventory-panel .stock-sheet .sheet-icon {display:none}
+.inventory-panel .stock-sheet h3 {font-size:14px}
+.inventory-panel .stock-sheet details {font-size:13px;margin:0}
+.stock-sheet details[open],.stock-sheet .sheet-mode {width:100%}
+.stock-sheet details[open] p {margin:7px 0}
+.stock-sheet .sheet-actions {gap:8px}
+.sheet-actions button {min-height:36px;font-size:13px;padding:0 12px}
+.sheet-actions .primary {background:var(--tint);color:var(--orange)}
+.sheet-actions .primary:hover {color:white}
+.stock-metrics {display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
+.stock-metrics button {display:grid;grid-template-columns:auto 1fr auto;align-items:center;text-align:left;gap:10px;background:#f6f9f9;border:1px solid transparent;border-radius:12px;padding:17px 16px;font-size:14px;font-weight:550}
+.stock-metrics b {font-size:23px;letter-spacing:-.04em;font-weight:680}
+.stock-metrics svg {color:var(--orange)}
+.stock-metrics [data-filter=low] svg {color:#a26406}
+.stock-metrics [data-filter=out] svg {color:#bd3859}
+.stock-metrics button:hover {border-color:#7cbdb0}
+.stock-metrics button[aria-pressed=true] {background:var(--deep);color:white}
+.stock-metrics button[aria-pressed=true] svg {color:var(--mint)}
+.stock-filter,.selling .orderfilter {display:grid;grid-template-columns:minmax(240px,1fr) repeat(3,minmax(136px,16%));gap:10px}
+.stock-filter input,.stock-filter select,.selling .orderfilter :is(input,select) {font-size:14px;min-width:0;max-width:none;width:100%;height:44px}
+.stock-result {margin:-2px 0;min-height:20px;font-size:13px}
+.stock-result .link {flex:none}
+.stock-table {max-height:72vh;border-radius:10px;scroll-padding-top:44px}
+.stock-table th {position:sticky;top:0;background:#edf4f2;z-index:1;font-size:13px;color:#415e5d}
+.stock-table :is(th,td) {padding:11px 14px;font-variant-numeric:tabular-nums}
+.stock-table td:first-child {white-space:normal;width:32%}
+.stock-table :is(th,td):is(:nth-child(3),:nth-child(4)) {text-align:center}
+.stock-table :is(th,td):last-child {text-align:right}
+.stock-table tr:hover {background:#f7fbfa}
+.stock-table .badge,.sale-state .badge {font-size:12px;font-weight:620;line-height:1.4}
+.stock-table .inventory-available,.sale-state .badge {background:#e4f7ef;color:#09684c}
+.stock-table .inventory-low,.stock-table .inventory-opening {background:#fff3d9;color:#874908}
+.stock-table .inventory-out {background:#ffe9ef;color:#94294b}
+.stock-table .inventory-hidden {background:#edf0f6;color:#505b71}
+.stock-item,.stock-actions {display:flex;gap:12px;align-items:center;min-width:0}
+.stock-item .phone {width:43px;height:43px}
+.stock-item b {font-size:14px;font-weight:620}
+.stock-item small,.sale small,.movement small {display:block;margin-top:3px;font-size:12.5px;line-height:1.5}
+.stock-actions {gap:6px;justify-content:flex-end}
+.stock-actions .outline {min-height:34px;padding-inline:11px;font-size:13px;gap:6px;border-radius:8px}
+.stock-actions .icon {color:#4b6868;border-radius:9px}
+.held-link {display:inline-block;padding:5px 10px;color:var(--orange);background:var(--tint);border-radius:8px;text-decoration:underline;font-weight:650}
+dialog:has(.movement) {width:min(94vw,780px)}
+.movement {display:grid;grid-template-columns:1fr 1fr;gap:25px;border-top:1px solid var(--border);padding-top:18px;margin-top:16px}
+.movement form {gap:14px}
+.movement-type {background:var(--paper);border-radius:10px;display:flex;padding:4px}
+.movement-type button {display:flex;align-items:center;justify-content:center;gap:7px;font-size:14px;min-height:38px;flex:1;font-weight:600}
+.movement-type button[aria-pressed=true] {color:white;background:var(--deep);border-radius:8px}
+.movement-preview {display:grid;gap:4px;padding:14px;background:var(--tint);border-radius:10px;font-size:14px}
+.movement-preview span {display:flex;align-items:center;justify-content:space-between}
+.movement-preview b {font-size:19px;color:var(--orange)}
+.movement-log {max-height:340px;overflow:auto;overflow-wrap:anywhere;font-size:14px;margin-top:15px}
+.movement .movement-log {border-left:1px solid var(--border);padding:0 8px 0 22px;max-height:400px;margin:0}
+.movement-log h3 {font-size:16px}
+.movement-log>div {border-top:1px solid var(--border);padding:12px 0}
+.movement-log p {line-height:1.5;margin:5px 0}
+.movement-log small {display:block;line-height:1.5;margin-bottom:8px}
+
+/* Order queue */
+.order-desk.selling {max-width:none;gap:12px}
+.selling>.order-list-heading:first-child {margin-top:-4px}
+.selling .sale-period {margin-left:auto;max-width:48%;width:auto;padding:0 10px;height:36px;font-size:13px}
+.selling .sales-summary {padding:18px 10px}
+.selling .order-queues button {display:flex;align-items:center;gap:10px;padding:13px 16px;border-radius:12px}
+.selling .order-queues b {margin-left:auto;font-size:18px}
+.selling .order-methods>.row {gap:8px}
+.selling .order-methods .choice {min-height:36px;border-radius:9px}
+.selling .work-due {margin-left:auto;order:1;color:#804310;background:#ffefd5;border-color:#f0d6a7}
+.selling .work-due[aria-pressed=true] {background:#89430f;border-color:#89430f;color:white}
+.selling .order.sale {display:grid;grid-template-columns:minmax(0,1fr);padding:17px 20px 12px;gap:12px;border:1px solid var(--border);border-radius:14px}
+.selling .sale:has(.sale-detail) {border-color:#91c7bc}
+.sale-head {display:grid;grid-template-columns:1.06fr 1fr 1.8fr 1.02fr 1.02fr;align-items:center;gap:20px;font-size:14px}
+.sale-head>div {min-width:0}
+.sale-number b {letter-spacing:.018em;color:var(--orange)}
+.sale-contact b,.sale-head .stock-item b {font-weight:600}
+.sale-money b {font-size:15px;letter-spacing:-.02em}
+.sale-money,.sale-state {text-align:right}
+.sale-state .badge {white-space:normal}
+.sale-state .trial-tag {display:block;width:fit-content;margin:4px 0 0 auto}
+.sale:is([data-state=NEW],[data-state=AWAITING_STOCK]) .badge {color:#874208;background:#fff1d6}
+.sale:is([data-state=RETURN_REQUESTED],[data-state=CANCEL_REQUESTED],[data-state=UNDELIVERED]) .badge {color:#9c304c;background:#fff0f3}
+.sale:is([data-state=SHIPPING],[data-state=CONFIRMED]) .badge {color:#304b9e;background:#ebf0fe}
+.sale:is([data-state=CANCELLED],[data-state=REJECTED],[data-state=REFUNDED]) .badge {color:#4f6269;background:#eef2f3}
+.sale-tools,.sale-tools .link,.sale-tools>small,.sale-actions {display:flex;align-items:center;gap:8px}
+.sale-tools {flex-wrap:wrap;gap:6px 18px;padding-top:10px;border-top:1px solid #e7eeed}
+.sale-tools>small {margin:0;gap:6px}
+.sale-tools .link {font-size:13px;gap:6px;min-height:32px}
+.sale-tools [aria-expanded=true] svg {transform:rotate(180deg)}
+.sale-actions {margin-left:auto;flex-wrap:wrap}
+.sale-actions button {font-size:13px;min-height:35px;padding:6px 14px;border-radius:8px;white-space:normal}
+.sale-actions .outline {color:#516768}
+.sale-detail {display:grid;grid-template-columns:1fr 1fr;gap:26px;border-top:1px solid var(--border);padding-top:12px;font-size:14px;line-height:1.6}
+.sale-detail .cartline:first-child {border-top:0}
+.sale-detail p {margin:5px 0}
+.sale-detail .order-history {margin-bottom:0}
+.sale .note-preview {margin:0;background:#f5f8f7;color:#425756;line-height:1.5;font-size:13px;padding:9px 14px;border-radius:8px}
+@media(max-width:1050px){
+  .stock-metrics button {padding:13px;gap:6px}
+  .stock-metrics button svg {display:none}
+  .stock-metrics button {grid-template-columns:1fr auto}
+  .stock-table :is(th,td) {padding:10px 7px}
+  .selling .order-queues button {padding:12px 10px;gap:6px}
+  .selling .order-queues svg {display:none}
+  .stock-filter,.selling .orderfilter {grid-template-columns:minmax(180px,1fr) repeat(3,minmax(125px,18%))}
+  .sale-head {grid-template-columns:1fr 1fr 1.6fr 1fr;gap:14px}
+  .sale-head .stock-item {grid-area:1/3/3/4}
+  .sale-state {grid-column:4}
+  .sale-money {grid-area:1/4}
+  .sale-number,.sale-contact {grid-row:1/3}
+}
+@media(max-width:880px){
+  .admin-header .navbar {gap:18px}
+  .selling .order-queues {display:flex;overflow:auto}
+  .selling .order-queues button {flex:none;gap:10px}
+  .stock-filter,.selling .orderfilter {grid-template-columns:repeat(3,minmax(0,1fr))}
+  .stock-filter .desk-search,.selling .desk-search {grid-column:1/-1}
+  .stock-table {max-height:none;border-radius:0;overflow:visible}
+  .stock-table :is(table,tbody) {display:block;white-space:normal}
+  .stock-table thead {display:none}
+  .stock-table tr {display:grid;grid-template-columns:1fr 1fr auto;align-items:center;gap:12px;border-top:1px solid var(--border);padding:16px 0}
+  .stock-table tr td {border:none;padding:0}
+  .stock-table tr td:first-child {grid-column:1/3;width:auto}
+  .stock-table tr td:nth-child(2) {text-align:right;font-weight:600}
+  .stock-table tr td[data-label] {text-align:left}
+  .stock-table td[data-label]:before {content:attr(data-label);display:block;color:var(--gray);font-size:12px;margin-bottom:3px}
+  .stock-table tr td:nth-child(5) {justify-self:end}
+  .stock-table tr td:last-child {grid-column:1/-1}
+  .stock-actions .outline {flex:1}
+  .stock-actions .icon {border:1px solid var(--border);width:44px}
+  .stock-actions:empty {display:none}
+  .sale-head {grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+  .sale-head .sale-number {grid-area:1/1}
+  .sale-head .sale-state {grid-area:1/2}
+  .sale-head .sale-contact {grid-area:2/1}
+  .sale-head .sale-money {grid-area:2/2}
+  .sale-head .stock-item {grid-area:3/1/4/-1}
+  .sale-detail {grid-template-columns:1fr;gap:8px}
+  .sale-actions {flex:1 0 100%;margin-top:4px}
+  .sale-actions button {flex:auto;min-height:40px}
+  .movement {grid-template-columns:1fr}
+  .movement .movement-log {border:0;padding:0}
+}
+@media(max-width:650px){
+  .admin-header .navbar {height:58px;padding:0;gap:8px}
+  .admin-header nav {justify-content:flex-end;gap:4px}
+  .admin-header .account {margin:0 0 0 5px}
+  .admin-header .navbar .navitem {padding:0 9px;font-size:13px;min-height:34px}
+  .admin-header .navitem>span:first-child {display:none}
+  .admin-header .word {font-size:21px}
+  .admin-header .word img {width:27px}
+  .warehouse .retail-admin-links {flex-wrap:nowrap;overflow:auto;padding:2px 0;scrollbar-width:thin}
+  .warehouse .inventory-panel {padding:14px;gap:12px}
+  .inventory-tabs .choice,.inventory-tabs .primary {font-size:13px;min-height:36px;padding:0 10px}
+  .inventory-tabs,.inventory-tabs .choices {gap:4px}
+  .stock-metrics {grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
+  .stock-metrics button {padding:10px;font-size:12px}
+  .stock-metrics b {font-size:18px}
+  .stock-sheet>.row {gap:9px;width:100%}
+  .stock-sheet>.row>.row:first-child {display:none}
+  .stock-sheet .sheet-actions {width:100%}
+  .stock-sheet .sheet-actions button {flex:1;padding:0 8px}
+  .inventory-panel .stock-sheet {gap:9px 14px}
+  .inventory-panel .stock-sheet summary {font-size:12px}
+  .stock-filter,.selling .orderfilter {gap:7px;grid-template-columns:repeat(2,minmax(0,1fr))}
+  .stock-filter select,.selling .orderfilter select {font-size:13px;height:39px;padding:0 8px}
+  .stock-filter select:last-child,.selling .orderfilter select:last-child {grid-column:1/-1}
+  .stock-table tr {grid-template-columns:repeat(2,minmax(0,1fr)) auto;gap:11px}
+  .stock-table tr td:first-child {grid-column:1/-1}
+  .stock-table tr td:nth-child(2) {grid-area:2/1/3/3;text-align:left}
+  .stock-table tr td:nth-child(5) {grid-area:2/3}
+  .stock-table tr td:last-child {grid-column:3}
+  .stock-actions .outline {padding:0 9px;font-size:12px;min-height:38px}
+  .stock-actions .outline svg {display:none}
+  .stock-actions .icon {width:38px;height:38px}
+  .stock-result {gap:5px;flex-wrap:wrap}
+  .stock-result small {font-size:12px}
+  .selling .order-methods>.row {display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
+  .selling .order-methods .choice {font-size:12px;padding:5px 7px;margin-left:0;white-space:normal}
+  .selling .sales-summary {padding:13px}
+  .selling .order.sale {padding:14px}
+  .sale-head {gap:12px 8px}
+  .sale-number b {font-size:13px;letter-spacing:0}
+  .sale-tools {gap:5px 13px;justify-content:space-between}
+  .sale-tools>small,.sale-tools .link {font-size:12px;gap:4px}
+}
+@media(max-width:365px){
+  .admin-header .word img {display:none}
+  .admin-header .navbar .navitem {padding:0 6px}
+  .stock-table tr td:last-child {grid-column:1/-1}
+  .inventory-tabs .choice,.inventory-tabs .primary {padding:0 7px}
+}

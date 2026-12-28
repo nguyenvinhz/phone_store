@@ -147,9 +147,9 @@ export function SharedOrders(props){
   const {samples}=useStore()
   return samples?<TrainingOrders {...props}/>:props.realOrders
 }
-function TrainingOrders({sales,realOrders,realCount}){
+function TrainingOrders({sales,realOrders,realCount,preferReal}){
   const {samples,refresh,notify}=useStore()
-  const [showTrial,switchTab]=useState(samples||!realOrders)
+  const [showTrial,switchTab]=useState(!preferReal&&(samples||!realOrders))
   const [orders,reload,error]=useQuery('sample-orders?sales='+sales,samples||showTrial?10000:0)
   const [query,search]=useState(''),[filter,setFilter]=useState('')
   const [confirm,select]=useState(null),[busy,setBusy]=useState(false),[problem,fail]=useState('')

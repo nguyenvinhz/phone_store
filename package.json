@@ -7,6 +7,7 @@
     "test": "node scripts/start.mjs --test",
     "test:server": "node scripts/start.mjs --test-server",
     "test:browser": "node scripts/verify-storefront.cjs && node scripts/e2e.cjs",
+    "test:overview": "node scripts/verify-overview.cjs",
     "test:fulfillment": "node scripts/verify-fulfillment.cjs",
     "db:stop": "node scripts/database.mjs --stop"
   }

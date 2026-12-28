@@ -12,6 +12,13 @@ import static vn.mobigo.Problem.*;
 @RestController
 @RequestMapping("/api/orders")
 class Orders {
+    // Stock has already been deducted. Shipping is no longer on the shop floor.
+    static final String HELD="""
+        (t.status IN ('INTERNAL_NEW','INTERNAL_CHECK','AWAITING_STOCK','DEPOSIT_READY','AWAITING_PAYMENT',
+                      'NEW','CONFIRMED','READY_FOR_PICKUP','CANCEL_REQUESTED')
+         AND (x.code IS NULL OR x.allocated)
+         AND (? OR EXISTS(SELECT 1 FROM live_orders lo WHERE lo.code=t.code)))
+        """;
     private final JdbcTemplate db;
     private final Accounts accounts;
     private final Warranties warranties;
@@ -28,6 +35,18 @@ class Orders {
     @GetMapping
     @Transactional(readOnly=true)
     List<Map<String,Object>> list(@RequestParam(defaultValue="false") boolean sales,HttpSession session) {
+        return find(sales,null,session);
+    }
+
+    @GetMapping("/{code}")
+    @Transactional(readOnly=true)
+    Map<String,Object> receipt(@PathVariable String code,HttpSession session) {
+        var rows=find(false,code,session);
+        if(rows.isEmpty())throw new Problem(404,"Không tìm thấy đơn hàng.");
+        return rows.getFirst();
+    }
+
+    private List<Map<String,Object>> find(boolean sales,String code,HttpSession session) {
         var user=accounts.current(session);
         if(sales) allow(user.sales());
         var rows=db.queryForList("""
@@ -38,6 +57,7 @@ class Orders {
                 EXISTS(SELECT 1 FROM warranty_cases wc WHERE wc.code=t.code AND wc.status IN (%s)) AS openWarranty,
                 w.code IS NOT NULL AS isInternal,a.location_id IS NOT NULL AS appointment,
                 x.code IS NOT NULL AS isTrial,IFNULL(x.allocated,0) AS allocated,
+                %s AS holdsStock,
                 CASE WHEN w.code IS NOT NULL THEN 'INTERNAL'
                      WHEN t.status IN ('AWAITING_STOCK','DEPOSIT_READY') THEN 'RESERVED'
                      WHEN x.deposit_confirmed THEN 'DEPOSIT_PAID'
@@ -50,8 +70,10 @@ class Orders {
                 IF(?,NULL,p.amount) AS paymentTotal,t.buyer AS buyerId,
                 k.location_name AS pickupName,k.hours AS pickupHours,
                 UNIX_TIMESTAMP(COALESCE(h.expires,dh.expires))*1000 AS pickupExpires,
+                TIMESTAMPDIFF(SECOND,NOW(),h.expires) AS pickupSecondsLeft,
                 COALESCE(d.amount,0) AS deposit,IF(p.state='PAID' OR x.deposit_confirmed,COALESCE(d.amount,0),0) AS depositPaid,
-                b.code IS NOT NULL AS invoiceRequested,b.source IS NOT NULL AS invoiceIssued
+                b.code IS NOT NULL AS invoiceRequested,b.source IS NOT NULL AS invoiceIssued,
+                sh.carrier,sh.tracking,UNIX_TIMESTAMP(sh.dispatched)*1000 AS dispatchedMs
             FROM orders t
             LEFT JOIN payos_payments p ON p.buyer=t.buyer AND p.token=t.token
             LEFT JOIN order_pickups k ON k.code=t.code
@@ -62,8 +84,10 @@ class Orders {
             LEFT JOIN delivery_deposits d ON d.code=t.code
             LEFT JOIN installment_requests f ON f.order_code=t.code
             LEFT JOIN order_invoices b ON b.code=t.code
-            WHERE (? OR (t.buyer=? AND w.code IS NULL)) AND %s ORDER BY t.created DESC,t.code
-            """.formatted(Warranties.OPEN,shop.orderScope("t")),shop.live(),sales,sales,user.id());
+            LEFT JOIN order_shipments sh ON sh.code=t.code
+            WHERE (? OR (t.buyer=? AND w.code IS NULL)) AND (? IS NULL OR t.code=?) AND %s
+            ORDER BY t.created DESC,t.code
+            """.formatted(Warranties.OPEN,HELD,shop.orderScope("t")),!shop.live(),shop.live(),sales,sales,user.id(),code,code);
         if(rows.isEmpty()) return rows;
         var codes=rows.stream().map(row->row.get("code")).toArray();
         String keys=String.join(",",Collections.nCopies(codes.length,"?"));
@@ -75,6 +99,10 @@ class Orders {
         var events=db.queryForList("SELECT code,status,reason,created,UNIX_TIMESTAMP(created)*1000 AS createdMs FROM order_events WHERE code IN ("+keys+") ORDER BY id",codes);
         var itemsByOrder=byOrder(lines);
         var historyByOrder=byOrder(events);
+        var notesByOrder=sales?byOrder(db.queryForList("""
+            SELECT n.code,n.id,n.body,a.name AS operatorName,UNIX_TIMESTAMP(n.created_at)*1000 AS createdMs
+            FROM order_staff_notes n JOIN accounts a ON a.id=n.operator_id WHERE n.code IN (
+            """+keys+") ORDER BY n.id DESC",codes)):Map.<String,List<Map<String,Object>>>of();
         for(var row:rows) {
             boolean due=Set.of("UNDELIVERED","CANCEL_REQUESTED").contains(row.get("status")) &&
                 Set.of("PAID","INSTALLMENT","DEPOSIT_PAID").contains(row.get("payment"));
@@ -84,12 +112,27 @@ class Orders {
             row.put("refundAmount",due&&depositPaid>0?depositPaid:total);
             row.put("balance",total-depositPaid);
             boolean own=((Number)row.remove("buyerId")).longValue()==user.id();
+            if(sales&&!own)row.put("staffNotes",notesByOrder.getOrDefault(row.get("code"),List.of()));
+            if(!sales)row.remove("holdsStock");
             row.put("canRecordRefund",due && sales && user.admin() && !own);
             row.put("canProcess",sales && (!own||"INTERNAL".equals(row.get("payment"))) && (user.admin() || !"RETURN_REQUESTED".equals(row.get("status"))));
             row.put("items",itemsByOrder.getOrDefault(row.get("code"),List.of()));
             row.put("events",historyByOrder.getOrDefault(row.get("code"),List.of()));
         }
         return rows;
+    }
+    record Note(String body) {}
+    @PostMapping("/{code}/notes")
+    @Transactional
+    void note(@PathVariable String code,@RequestBody Note input,HttpSession session){
+        var operator=accounts.current(session);
+        allow(operator.sales());
+        shop.requireOrder(code);
+        var buyers=db.queryForList("SELECT buyer FROM orders WHERE code=?",Long.class,code);
+        if(buyers.isEmpty())throw new Problem(404,"Không tìm thấy đơn hàng.");
+        allow(operator.id()!=buyers.getFirst());
+        db.update("INSERT INTO order_staff_notes(code,operator_id,body) VALUES(?,?,?)",
+            code,operator.id(),clean(input.body,3,500,"Ghi chú nội bộ"));
     }
     static Map<String,List<Map<String,Object>>> byOrder(List<Map<String,Object>> rows) {
         var grouped=new HashMap<String,List<Map<String,Object>>>();
@@ -105,7 +148,30 @@ class Orders {
         "CONFIRMED",Set.of("SHIPPING","CANCELLED"),
         "SHIPPING",Set.of("DELIVERED","UNDELIVERED"),
         "RETURN_REQUESTED",Set.of("REFUNDED","REJECTED"));
-    record Change(String status,String reason) {}
+    record Dispatch(boolean inHouse,String carrier,String tracking,List<Long> packed) {}
+    record Change(String status,String reason,Dispatch dispatch) {
+        Change(String status,String reason){this(status,reason,null);}
+    }
+
+    // The order is locked by transition. A handoff and its status event commit together.
+    private void dispatch(String code,Dispatch d){
+        check(d!=null&&d.packed!=null,"Kiểm tra từng phiên bản trước khi giao hàng.");
+        var expected=db.queryForList("SELECT offer FROM order_lines WHERE code=?",Long.class,code);
+        check(!expected.isEmpty()&&expected.size()==d.packed.size()&&new HashSet<>(d.packed).containsAll(expected),
+            "Danh sách đóng gói chưa khớp đơn hàng. Vui lòng kiểm tra lại.");
+        String carrier=d.inHouse?"MobiGo":clean(d.carrier,2,64,"Đơn vị vận chuyển").replaceAll("\\s+"," ");
+        String tracking=d.inHouse?code:clean(d.tracking,3,48,"Mã vận đơn");
+        if(!d.inHouse){
+            check(!carrier.equalsIgnoreCase("MobiGo")&&carrier.matches("[\\p{L}\\p{N}][\\p{L}\\p{M}\\p{N} .&+()/-]*"),
+                "Nhập tên đơn vị vận chuyển hoặc chọn MobiGo tự giao.");
+            check(tracking.matches("[a-zA-Z0-9][a-zA-Z0-9_.-]{2,47}"),"Mã vận đơn chỉ gồm chữ, số, dấu chấm, gạch dưới hoặc gạch ngang.");
+        }
+        try{
+            db.update("INSERT INTO order_shipments(code,carrier,tracking) VALUES(?,?,?)",code,carrier,tracking);
+        }catch(org.springframework.dao.DuplicateKeyException duplicate){
+            throw new Problem(409,"Mã vận đơn đã được sử dụng. Vui lòng kiểm tra lại.");
+        }
+    }
     record State(long buyer,String status,boolean withinWeek,boolean pickup,boolean installment,boolean deposit,boolean expiredHold,boolean trial,boolean confirmedDeposit) {}
     @PostMapping("/{code}")
     @Transactional
@@ -162,8 +228,12 @@ class Orders {
             throw new Problem(409,"Lượt giữ máy đã hết hạn.");
         if(canReturn && warranties.hasOpenCases(code))
             throw new Problem(409,"Đơn đang có hồ sơ bảo hành. Vui lòng đóng hồ sơ trước khi yêu cầu trả hàng.");
-        boolean required=Set.of("CANCELLED","CANCEL_REQUESTED","RETURN_REQUESTED","REJECTED","UNDELIVERED","REFUNDED").contains(next);
+        boolean earlyCancel=canCancel&&!t.status.equals("READY_FOR_PICKUP");
+        boolean required=!earlyCancel&&Set.of("CANCELLED","CANCEL_REQUESTED","RETURN_REQUESTED","REJECTED","UNDELIVERED","REFUNDED").contains(next);
         String reason=clean(c.reason,required?3:0,300,"Lý do hoặc mã đối soát");
+        if(earlyCancel&&reason.isEmpty())reason="Khách hủy trước khi xác nhận";
+        if(next.equals("SHIPPING")&&!t.trial)dispatch(code,c.dispatch);
+        else check(c.dispatch==null,"Không thể bàn giao vận chuyển ở bước này.");
         if(trialPayment){
             shop.requireOpen(true);
             if(next.equals("AWAITING_PAYMENT")){
@@ -193,7 +263,8 @@ class Orders {
         if(paymentRefund&&!t.trial)check(reason.matches("[a-zA-Z0-9][a-zA-Z0-9_./-]{2,63}"),
             "Nhập mã đối soát nội bộ từ 3 đến 64 ký tự, không chứa khoảng trắng.");
         db.update("UPDATE orders SET status=?,delivered=IF(?='DELIVERED',NOW(),delivered) WHERE code=?",next,next,code);
-        if(next.equals("READY_FOR_PICKUP"))db.update("UPDATE pickup_holds SET expires=NOW()+INTERVAL 24 HOUR WHERE code=?",code);
+        if(next.equals("READY_FOR_PICKUP"))db.update("UPDATE pickup_holds SET expires=TIMESTAMPADD(HOUR,?,NOW()) WHERE code=?",
+            Checkout.PICKUP_READY_HOURS,code);
         // Customer returns require a quality inspection before manual resale.
         if(next.equals("CANCELLED")||next.equals("UNDELIVERED")||next.equals("INTERNAL_DONE")||cancelRefund||
             t.trial&&next.equals("REFUNDED"))shop.restock(code);

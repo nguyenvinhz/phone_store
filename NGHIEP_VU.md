@@ -30,7 +30,7 @@ MobiGo bán điện thoại trực tiếp. Chủ cửa hàng quản lý danh m�
 | Khách đã đăng nhập | Đặt hàng, thanh toán và quản lý thông tin cùng đơn mua của chính mình |
 | Chủ cửa hàng | Thêm hoặc ẩn mẫu máy, đăng bán phiên bản, chỉnh giá và kho, xử lý đơn bán và xác nhận hoàn tiền bên ngoài |
 
-Mọi quyền quản trị yêu cầu tài khoản chủ có mã 1 và vai trò ADMIN. Đăng ký công khai chỉ tạo khách mua hàng. Không có API đăng ký hay duyệt người bán. Hai tài khoản bán hàng mẫu cũ bị chặn đăng nhập. Những tài khoản khác từng có quyền bán chỉ còn quyền mua hàng. Phiên dùng cookie HttpOnly, SameSite=Lax. Thay đổi mật khẩu làm mất hiệu lực phiên cũ ở lần gọi tiếp theo.
+Chủ cửa hàng có mã 1 và vai trò ADMIN. Nhân viên chỉ được dùng chức năng thuộc vai trò chủ cửa hàng đã cấp. Đăng ký công khai chỉ tạo khách mua hàng. Không có API đăng ký hay duyệt người bán. Hai tài khoản bán hàng mẫu cũ bị chặn đăng nhập. Những tài khoản khác từng có quyền bán chỉ còn quyền mua hàng. Phiên dùng cookie HttpOnly, SameSite=Lax. Thay đổi mật khẩu làm mất hiệu lực phiên cũ ở lần gọi tiếp theo.
 
 Khi cập nhật dữ liệu cũ, mỗi tổ hợp mẫu máy, dung lượng và màu của kho mẫu được chuyển sang kho chủ một lần. Ưu tiên phiên bản đang bán, còn hàng, giá thấp hơn rồi mã nhỏ hơn. Bỏ qua tổ hợp đã có ở kho chủ, kể cả bản đã ẩn. Không cộng tồn kho trùng. Các dòng cũ được giữ để tra cứu lịch sử và đối soát. Giỏ cũ tham chiếu phiên bản đã ngừng bán cần xóa dòng đó rồi chọn lại.
 
@@ -40,12 +40,17 @@ Khi cập nhật dữ liệu cũ, mỗi tổ hợp mẫu máy, dung lượng và
 - Chủ cửa hàng có thể chỉnh thông số và ảnh của mẫu máy, tìm phiên bản theo tên, màu và dung lượng, lọc phiên bản sắp hết hoặc hết hàng. Ngưỡng sắp hết là từ 1 đến 3 máy. Tên và đơn giá trên đơn đã đặt được lưu theo thời điểm mua.
 - Giá hiển thị ưu tiên lựa chọn còn hàng rẻ nhất trong phạm vi lọc. Giá niêm yết không nhỏ hơn giá bán. Tiền dùng số nguyên đồng. Một mẫu có thể tạm hết hàng.
 - Khi tìm theo màu và dung lượng, cả hai tiêu chí phải khớp cùng một phiên bản. Gợi ý tìm kiếm, bảng so sánh và liên kết chia sẻ dẫn đến phiên bản tương ứng. Có thể so sánh tối đa ba mẫu và chỉ xem những thông số khác nhau.
+- Trên thẻ sản phẩm, các ô màu thuộc cùng dung lượng và thỏa bộ lọc. Chọn màu sẽ đổi giá, tồn, liên kết chi tiết và phiên bản dùng cho giỏ, yêu thích, so sánh. Ô gạch chéo là phiên bản chưa thể mua. Màu chỉ mang tính minh họa, tên màu theo danh mục.
+- **Xem nhanh**, trang chi tiết và giỏ dùng chung cách chọn phiên bản. Khi đổi dung lượng, hệ thống ưu tiên giữ màu cũ nếu còn máy, sau đó chọn màu còn hàng giá thấp nhất. Có thể xem màu đã hết hàng. Mục **Đã xem gần đây** lưu phiên bản cuối khách xem trên trang chi tiết của từng dòng máy.
 - Chọn **Chọn thêm máy** để tìm mẫu thứ hai ngay tại trang sản phẩm. Trong bảng so sánh, dùng **Thêm máy** để chọn mẫu thứ ba. Chọn phiên bản khác của cùng mẫu sẽ cập nhật cột hiện có.
 - **Yêu thích** lưu từng phiên bản riêng, hiển thị đúng màu, dung lượng, giá và tồn kho theo danh mục hiện tại. Ảnh minh họa dùng chung cho dòng máy. Danh sách cũ chỉ có mã dòng máy nên lần đầu mở sẽ lưu phiên bản mặc định đang hiển thị.
 - Đăng nhập, đăng ký và quên mật khẩu hiển thị lỗi email bằng tiếng Việt. Khi email trống hoặc sai định dạng, trình duyệt không gửi yêu cầu lấy mã.
 - Người mua có thể chọn từng dòng hoặc tất cả trong giỏ. Tạm tính, điều kiện áp mã MOBI200 và hình thức đặt chỉ dựa trên các dòng đã chọn. Giảm giá trong giỏ là dự kiến. Máy chủ xác nhận lại khi báo giá và đặt hàng. **Mua ngay** chỉ mua phiên bản đang xem và giữ nguyên giỏ.
+- Chọn ô dung lượng và màu trong giỏ để đổi phiên bản. Giỏ giữ số lượng và lựa chọn mua. Hai dòng trùng phiên bản chỉ gộp khi cùng được chọn hoặc cùng được bỏ chọn và tổng số máy không vượt tồn kho, tối đa 10 máy. Nếu vượt giới hạn, người mua tự điều chỉnh trước khi gộp.
+- Trong bước thanh toán, người mua có thể nhập địa chỉ khác cho riêng đơn đang đặt. Chỉ nút **Lưu làm địa chỉ mặc định** mới thay đổi địa chỉ hồ sơ. Tóm tắt hiển thị phí giao, khoản cần trả ngay hoặc cọc sau kiểm hàng và số tiền còn lại khi nhận máy.
 - Giỏ, lựa chọn áp mã và danh sách yêu thích lưu riêng theo người dùng trên trình duyệt. Khi đăng nhập giữa bước đặt hàng, các máy có sẵn trong tài khoản được giữ ngoài lựa chọn mua của khách. Nếu cùng phiên bản được chọn đã có trong giỏ tài khoản, khách quay lại giỏ để kiểm tra số lượng sau khi gộp. Chưa đồng bộ giữa thiết bị.
 - Mua lại từ lịch sử thêm những phiên bản còn hàng theo giá và giới hạn kho hiện tại. Người mua xem số lượng thêm được trong giỏ trước khi đặt đơn. Khi giá hoặc tồn thay đổi trong lúc thanh toán, khách có thể cập nhật báo giá ngay trên trang và giữ thông tin giao hàng đã nhập.
+- Sau khi cập nhật, nếu đơn giá thay đổi, khách xem giá cũ và giá mới rồi chọn **Đồng ý giá mới**. Khi thiếu hàng, khách có thể giảm về số lượng còn bán, đổi sang phiên bản đủ hàng hoặc bỏ chọn dòng đó nếu đơn có nhiều phiên bản. **Để lại trong giỏ** giữ nguyên số lượng đã lưu. Với **Mua ngay**, thay đổi số lượng hoặc phiên bản chỉ cập nhật lượt mua hiện tại. Nếu tiền hàng sau điều chỉnh dưới 10 triệu đồng, khách cần gỡ mã MOBI200 hoặc chọn thêm máy.
 - Thêm vào giỏ và báo giá chưa giữ hàng. Giới hạn 40 dòng, 1–10 máy mỗi phiên bản. Không cho phép lặp cùng phiên bản trong yêu cầu, mua bằng tài khoản chủ, sửa giá hoặc mua máy bị ẩn.
 
 ## Báo giá và đặt đơn
@@ -60,13 +65,19 @@ Máy chủ xác nhận lại người mua, điện thoại, địa chỉ, giá v
 
 Nếu mất phản hồi, trang thanh toán tra cứu các mã đơn của chính người mua theo UUID. Tải lại trong cùng thẻ vẫn khôi phục được lượt vừa gửi. Trình duyệt chỉ lưu mã lượt và danh sách mã hàng kèm số lượng đã chọn, không lưu biểu mẫu giao hàng trong dữ liệu khôi phục. Nếu tìm thấy đơn, trang chuyển sang lịch sử để khách kiểm tra và tiếp tục payOS nếu cần. Chỉ xóa các dòng đã mua khi mã hàng và số lượng được chọn vẫn khớp với yêu cầu đã gửi. Các dòng bỏ chọn được giữ lại. Khi đổi thiết bị hoặc đóng thẻ, hãy xem lịch sử trước khi mua lại.
 
+Sau khi đặt đơn trả tiền khi nhận, khách xem phiếu xác nhận với từng phiên bản, số lượng, giá theo đơn, giảm giá, phí giao và tổng tiền. Máy chủ chỉ trả phiếu cho đúng người mua. Chọn **Theo dõi đơn hàng** để mở lịch sử đã lọc theo mã vừa đặt. Nếu chưa tải được chi tiết, hãy tải lại phiếu hoặc xem lịch sử đơn.
+
+Nếu chưa nhận phản hồi đặt hàng, trình duyệt tạm ẩn biểu mẫu để kiểm tra mã lượt mua. Khi máy chủ chưa ghi nhận đơn, biểu mẫu hiện lại với thông tin đã nhập, kể cả ghi chú và yêu cầu hóa đơn, miễn là khách vẫn ở trang thanh toán và chưa tải lại trang.
+
 ### Nhận tại cửa hàng
 
 - Chủ cửa hàng vào **Quản lý cửa hàng → Điểm nhận hàng** để thêm hoặc sửa tên, địa chỉ và giờ mở cửa. Chọn **Mở điểm nhận** hoặc **Đóng điểm nhận** trên từng thẻ để thay đổi nơi nhận đơn mới. Có thể tìm theo địa chỉ, tên và lọc theo trạng thái.
 - Khách xem các điểm đang nhận đơn ở **Cửa hàng** cuối trang. Khi thanh toán, chọn **Nhận tại cửa hàng**, chọn địa chỉ và kiểm tra giờ nhận. Đóng một điểm không hủy lượt giữ đã tạo ở đó.
+- Tại bước thanh toán có thể tìm điểm nhận theo tên hoặc địa chỉ không dấu. Nếu kết quả tìm kiếm không còn điểm đã chọn, khách cần chọn lại trước khi đặt.
 - Cơ sở dữ liệu demo mới có ba điểm mô phỏng tại Bến Thành, Hoàn Kiếm và Hải Châu. Các điểm này chỉ dùng để thử đặt hàng. Khi khởi động lại, ứng dụng giữ nguyên mọi chỉnh sửa và trạng thái của quản trị viên. Với cơ sở dữ liệu đã có sẵn, quản trị viên tự thêm điểm nhận.
 - Báo giá và đặt đơn kiểm tra phiên bản thông tin điểm nhận. Nếu địa chỉ hoặc giờ mở cửa thay đổi trong lúc thanh toán, khách cần xác nhận lại. Tên, địa chỉ và giờ của đơn cũ được giữ theo thời điểm đặt.
-- MobiGo quản lý kho chung. Lượt giữ máy chờ chuẩn bị có hạn 48 giờ. Khi máy đã được chuẩn bị, chủ cửa hàng báo **Sẵn sàng nhận tại cửa hàng** và hệ thống giữ máy thêm 24 giờ. Khách mang mã đơn đến nhận và thanh toán tại quầy.
+- MobiGo quản lý kho chung. Với đơn mới thanh toán tại quầy, thời hạn chuẩn bị là 48 giờ từ lúc tạo đơn, kể cả khi cửa hàng không yêu cầu cọc cho đơn giao tận nhà. Xác nhận đơn không gia hạn giữ máy. Khi báo **Sẵn sàng nhận tại cửa hàng**, thời hạn nhận máy là 24 giờ tính từ lúc báo. Đơn đã trả trước qua payOS không tự hủy theo hai mốc này.
+- Khách và nhân viên thấy thời hạn theo giờ Việt Nam. Bộ lọc **Giữ tại quầy · Gần hết hạn trước** sắp xếp các lượt còn hiệu lực theo hạn gần nhất. Khi máy sẵn sàng, khách mang mã đơn và số điện thoại đến quầy, nhân viên đối chiếu số tiền trước khi bàn giao.
 - Khách có thể hủy lượt giữ máy đang chờ xác nhận hoặc đã sẵn sàng. Lượt hết hạn tự hủy và trả lại tồn đúng một lần.
 
 ## Trả góp và hóa đơn điện tử
@@ -88,9 +99,9 @@ Nếu mất phản hồi, trang thanh toán tra cứu các mã đơn của chín
 | --- | --- | --- | --- |
 | Chờ thanh toán | Hệ thống | Chữ ký, mã, số tiền và liên kết payOS hợp lệ | Chuyển đơn sang chờ xác nhận, giữ nguyên tồn |
 | Chờ thanh toán | Hệ thống | Chưa mở được liên kết sau 15 phút hoặc payOS xác nhận đã hủy, hết hạn, thất bại và số đã thu bằng 0 | Hủy đơn và hoàn kho đúng một lần |
-| Chờ xác nhận | Khách hoặc chủ cửa hàng | Hủy đơn trả tại quầy hoặc yêu cầu hủy và hoàn cọc | Đơn trả tại quầy hoàn kho khi hủy. Đơn cọc chờ xác nhận hoàn tiền |
-| Chờ xác nhận | Chủ cửa hàng | Xác nhận | Giữ số lượng đã trừ |
-| Đã xác nhận | Chủ cửa hàng | Bắt đầu giao, báo sẵn sàng nhận hoặc xử lý hủy | Khách có thể yêu cầu hoàn cọc trước khi bắt đầu giao |
+| Chờ xác nhận | Khách hoặc cửa hàng | Hủy đơn chưa thanh toán hoặc yêu cầu hủy và hoàn cọc | Khách có thể bỏ trống lý do khi hủy sớm. Nhân viên phải ghi lý do. Đơn cọc chờ xác nhận hoàn tiền |
+| Chờ xác nhận | Chủ cửa hàng hoặc nhân viên bán hàng | Xác nhận | Giữ số lượng đã trừ |
+| Đã xác nhận | Chủ cửa hàng hoặc nhân viên bán hàng | Kiểm tra từng phiên bản, bàn giao vận chuyển hoặc báo sẵn sàng nhận tại quầy | Khách có thể yêu cầu hoàn cọc trước khi bắt đầu giao |
 | Chờ hoàn cọc | Chủ cửa hàng | Xác nhận đã hoàn đúng khoản cọc, kèm mã đối soát | Hoàn kho đúng một lần |
 | Đang giao | Chủ cửa hàng | Xác nhận bàn giao và đã thu số tiền còn lại | Đơn đã đối soát đủ qua đối tác không có số dư phải thu |
 | Đang giao | Chủ cửa hàng | Xác nhận giao thất bại và đã nhận lại máy | Hoàn kho, không thu COD |
@@ -100,12 +111,20 @@ Nếu mất phản hồi, trang thanh toán tra cứu các mã đơn của chín
 
 Mỗi bước có lịch sử thời gian, người thực hiện và lý do nếu cần. Trang đơn mua hiển thị tiến trình theo hình thức giao hoặc nhận tại quầy. Khi đã nhận máy, khách thấy hạn yêu cầu trả hàng theo giờ Việt Nam và lý do tạm ngừng nhận yêu cầu nếu hồ sơ bảo hành còn mở. Khách đã nhận được hàng mới có thể đánh giá, mỗi dòng một lần.
 
+### Đóng gói và bàn giao
+
+Trong **Đơn bán**, chọn **Chuẩn bị hàng** rồi **Bắt đầu giao**. Đối chiếu đúng người nhận, địa chỉ, ghi chú, màu, dung lượng và số lượng của từng dòng. Chọn MobiGo tự giao để sử dụng mã đơn làm mã giao hàng, hoặc nhập tên đối tác và mã vận đơn. Một mã vận đơn chỉ dùng một lần cho mỗi đơn vị vận chuyển. Khi xác nhận, máy chủ kiểm tra quyền, trạng thái và danh sách máy trước khi lưu vận đơn, thời điểm bàn giao và trạng thái trong cùng giao dịch. Đơn nhận tại quầy và đơn thử nghiệm không tạo vận đơn.
+
+Khách và cửa hàng có thể tìm đơn bằng mã vận đơn. Khoảng ngày nhận dự kiến tính từ thời điểm cửa hàng xác nhận đơn, theo giờ Việt Nam. Nhân viên cập nhật trạng thái giao hàng thủ công. Việc lưu vận đơn không gọi dịch vụ của hãng vận chuyển.
+
+Màn hình **Đơn bán** cộng các khoản thu theo bộ lọc hiện tại và loại trừ đơn thử nghiệm, đơn nội bộ. Tiền chờ thu chỉ tính đơn đang giao hoặc sẵn sàng nhận, trừ phần đã cọc. Đơn đã thanh toán đủ qua đối tác không phải thu thêm. Các khoản hoàn cần đối soát được trình bày riêng.
+
 ### Đối chiếu với hai báo cáo TMĐT
 
 | Tài liệu tham khảo | Cách áp dụng vào cửa hàng điện thoại |
 | --- | --- |
-| OneShop, mục 3.1, 3.2, 4.5 và 5.1 | Tìm đúng phiên bản, chọn dòng trong giỏ, xem điều kiện và số tiền được giảm, tra cứu tiến trình và điều kiện trả hàng. MobiGo có một người bán nên chỉ tính ưu đãi một lần cho đơn. |
-| Website bán đồ công nghệ, mục 2.3, 4.3 và 4.6 | Đặt bảng so sánh, yêu thích và tư vấn gần sản phẩm. Khi đặt đơn, người mua chọn nơi nhận, kiểm tra lại chi phí và theo dõi bảo hành theo máy. |
+| OneShop, mục 3.1, 3.2, 4.1–4.6 và 5.1 | Chọn dòng trong giỏ, kiểm tra ưu đãi, phân loại đơn, kiểm tra đóng gói, ghi nhận bên giao và tra cứu tiến trình. MobiGo có một người bán nên chỉ tính ưu đãi một lần cho đơn. |
+| Website bán đồ công nghệ, mục 2.3, 4.3, 4.6 và 4.7 | So sánh, lưu phiên bản yêu thích, đổi thông tin nhận hàng, xem chi phí trước khi chốt, hủy đơn trước xác nhận và theo dõi bảo hành theo máy. |
 
 Bộ lọc **Cần đối soát hoàn tiền** hiển thị đơn đang chờ hoàn cọc và đơn đã thanh toán trước bị giao thất bại. Quản trị viên kiểm tra giao dịch gốc, số tiền cần hoàn và chứng từ hoàn bên ngoài trước khi ghi mã nội bộ. Mã xuất hiện trong lịch sử đơn nên không chứa dữ liệu cá nhân hoặc ngân hàng.
 
@@ -129,20 +148,50 @@ Chủ cửa hàng xác minh thiết bị và điều kiện bảo hành lúc ti�
 
 Chủ cửa hàng đối soát đơn giao thu số dư, cọc thiếu, thừa hoặc đến muộn và khoản hoàn tiền thực hiện ngoài website. Công ty tài chính, ngân hàng, đơn vị vận chuyển và dịch vụ phát hành hóa đơn vẫn do cửa hàng làm việc trực tiếp.
 
-## Nhập kho bằng Excel và phân quyền
+## Tổng quan kinh doanh
+
+Chỉ chủ cửa hàng được mở **Tổng quan**. Chọn tháng để xem từng ngày hoặc chọn năm để xem từng tháng. Báo cáo dùng giờ Việt Nam. Kỳ hiện tại tính đến lúc cập nhật và tự làm mới sau 30 giây khi trang đang mở.
+
+| Chỉ số | Cách ghi nhận |
+| --- | --- |
+| Doanh thu thuần | Cộng tiền hàng sau giảm giá vào ngày giao hoặc bàn giao tại quầy. Trừ tiền hàng vào ngày xác nhận hoàn của đơn đã giao. Loại phí vận chuyển. Giá trị có thể âm khi tiền hoàn vượt tiền hàng giao trong kỳ. |
+| Đơn đặt mới | Đếm một lần theo ngày tạo, kể cả đơn hủy sau đó. Các cột giao thành công, hủy hoặc giao lỗi, trả hàng tính theo ngày phát sinh từng sự kiện. |
+| Tồn cuối kỳ | Số máy còn trong kho sau khi trừ máy đang giữ, gồm cả phiên bản ẩn. Dùng số dư cuối ngày cuối cùng của kỳ, hoặc hiện tại đối với kỳ đang diễn ra. Không cộng số dư các ngày lại. |
+
+Số liệu bán hàng bao gồm đơn cũ thuộc phạm vi cửa hàng đang quản lý. Đơn nội bộ, đơn thử nghiệm và đơn mẫu không tính vào doanh thu hoặc số đơn. Thu cọc, hoàn cọc và hoàn tiền đơn chưa giao không làm phát sinh doanh thu bán máy. Mục **Đơn bán** theo dõi khoản thu khi giao trên các đơn đã lọc theo ngày đặt nên số tiền có thể khác báo cáo doanh thu.
+
+Số dư kho được ghi từ lúc khởi động phiên bản có báo cáo. Mỗi lần nhập, xuất, sửa tồn, nhập Excel, đặt máy hoặc hoàn kho, hệ thống cập nhật số dư của phiên bản trong cùng giao dịch. Ngày không biến động giữ số dư gần nhất. Kho bán thật chỉ tính tồn đầu kỳ hoặc số máy đã kiểm, tách riêng kho mô phỏng và hạn mức đặt trực tuyến. Các kỳ trước khi bắt đầu theo dõi hiển thị dấu gạch ngang ở cột tồn và để trống khi xuất CSV.
+
+## Quản lý kho, đơn bán và phân quyền
 
 Chủ cửa hàng vào **Quản lý cửa hàng → Nhân viên** để cấp, đổi hoặc thu hồi một vai trò theo email tài khoản đã đăng ký. Quyền được kiểm tra lại ở mỗi yêu cầu. Tải lại trang để cập nhật menu.
 
 | Vai trò | Công việc |
 | --- | --- |
-| Kho hàng | Xem kho và nhập giá bán, số máy có thể bán qua Excel |
-| Bán hàng | Xác nhận, giao và bàn giao máy, xử lý hủy hoặc giao không thành công |
+| Kho hàng | Xem tồn, nhập hoặc xuất máy, tra lịch sử điều chỉnh, nhập giá và tồn qua Excel |
+| Bán hàng | Xác nhận, giao và bàn giao máy, ghi chú nội bộ, xử lý hủy hoặc giao không thành công |
 | Chăm sóc khách hàng | Xử lý hồ sơ bảo hành |
 | Chủ cửa hàng | Toàn quyền, bao gồm phân quyền, xử lý trả hàng và xác nhận hoàn tiền |
 
 Máy chủ kiểm tra quyền khi nhận từng yêu cầu. Trang đang mở tự kiểm tra lại vai trò sau mỗi 10 giây và khi nhân viên quay lại tab. Nếu mất quyền ở màn hình làm việc, nhân viên được đưa về mục đơn mua của mình.
 
 Nhân viên không được duyệt đơn hoặc bảo hành của chính mình. Chỉ chủ cửa hàng được sửa thông tin kinh doanh, điểm nhận, mẫu máy, cấu hình hiển thị và quản lý hóa đơn, trả góp, thu cũ.
+
+### Kiểm kho và điều chỉnh số máy
+
+- Trong **Kho hàng**, tìm theo tên, hãng, màu, dung lượng hoặc nhập dấu # kèm mã phiên bản. Chọn **Sắp hết** để xem các phiên bản đang bán còn từ 1 đến 3 máy.
+- **Có thể bán** là số dư sau khi trừ đơn đã giữ máy. **Đang giữ** đếm số máy còn dành cho đơn chưa bàn giao, kể cả máy chờ kiểm nội bộ và máy chờ hoàn cọc. Máy đã giao cho đơn vị vận chuyển ra khỏi số đang giữ. Hủy hợp lệ trả máy về tồn bán. Không xuất thủ công lần nữa khi giao hàng.
+- Chủ cửa hàng bấm số máy ở cột **Đang giữ** để xem các đơn liên quan. Nhân viên kho chỉ thấy số lượng. Trong **Đơn bán**, mở **Chi tiết** rồi **Xem kho** để kiểm tra từng phiên bản.
+- Chọn **Nhập / xuất**, chọn chiều điều chỉnh, nhập số nguyên dương và lý do từ 3 đến 250 ký tự. Kiểm tra số dư dự kiến trước khi lưu. Số dư mới phải nằm trong khoảng 0–100.000 máy. Nếu có giao dịch khác đã đổi kho, tải lại và đối chiếu trước khi thực hiện lại. Khi bán thật, phải xác nhận giá và tồn ban đầu trước khi điều chỉnh từng lần.
+- Lịch sử hiển thị tối đa 30 thay đổi tồn thủ công gần nhất của phiên bản, gồm lượt nhập Excel có thay đổi số lượng, đăng bán, sửa tồn và nhập hoặc xuất lẻ. Hệ thống lưu người thực hiện, thời điểm và số lượng trước, sau. Các lần sửa trực tiếp trước khi có nhật ký không được dựng lại.
+
+### Xử lý đơn và bàn giao giữa các ca
+
+- Chọn **Cần xử lý** để lọc đơn mà tài khoản hiện tại có thể xử lý tiếp. Đơn đang chờ khách thanh toán không nằm trong nhóm này. Kết hợp cách nhận, trạng thái, thanh toán, tìm kiếm và sắp xếp. Lọc **Giữ tại quầy** luôn ưu tiên hạn gần nhất. Bộ lọc ngày tính theo ngày tạo đơn tại Việt Nam, gồm cả hôm nay. Số tiền tổng hợp dùng cùng bộ lọc, kể cả khi thu tiền vào ngày khác.
+- Trước khi **Xác nhận đơn**, đối chiếu người nhận, địa chỉ, số lượng từng phiên bản, ghi chú bàn giao gần nhất và số tiền cần thu khi giao máy.
+- Dùng **Ghi chú** để bàn giao công việc cho ca sau. Nội dung dài 3–500 ký tự, lưu kèm người viết và thời điểm. Chỉ chủ cửa hàng và nhân viên bán hàng được xem hoặc thêm ghi chú trên đơn của người khác. Lịch sử gửi khách tách riêng, nên lý do đổi trạng thái vẫn phải phù hợp để khách đọc.
+
+### Cập nhật nhiều phiên bản qua Excel
 
 1. Chọn **Tải file Excel** tại trang quản lý để lấy toàn bộ phiên bản mới nhất.
 2. Chỉ nhập số nguyên vào F (giá bán 100.000–500.000.000 đồng) và G (số máy có thể bán 0–100.000, đã trừ lượt giữ máy). Đây là số dư cuối, không phải số cộng thêm. Chưa kiểm kho lần nào thì phải điền cả hai. Ô trống giữ nguyên giá trị đã kiểm. Cột giá tham khảo không tự chuyển thành giá bán.

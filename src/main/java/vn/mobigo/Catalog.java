@@ -75,7 +75,7 @@ class Catalog {
                 SELECT id,name,brand,image,screen,cpu,camera,system_name AS os,active FROM models ORDER BY id
                 """),
             "offers",db.queryForList("""
-                SELECT o.id,o.model,o.color,o.storage,o.price,o.original,o.stock,o.active,o.version,m.name,
+                SELECT o.id,o.model,o.color,o.storage,o.price,o.original,o.stock,o.active,o.version,m.name,COALESCE(h.units,0) AS reserved,
                     (? AND v.offer IS NULL AND s0.offer IS NULL) AS unverified,(s0.offer IS NOT NULL AND v.offer IS NULL) AS openingStock,r.reference_price AS referencePrice,e.preowned,
                     IF(v.offer IS NULL AND s0.offer IS NULL,p.price,NULL) AS listingPrice,
                     IF(v.offer IS NULL AND s0.offer IS NULL,i.available,NULL) AS onlineStock,IF(v.offer IS NULL AND s0.offer IS NULL,i.capacity,NULL) AS onlineCapacity,
@@ -86,8 +86,12 @@ class Catalog {
                 LEFT JOIN sample_stock_revisions rev ON rev.offer=b.offer
                 LEFT JOIN listing_prices p ON p.offer=o.id AND ? LEFT JOIN online_inventory i ON i.offer=p.offer
                 LEFT JOIN verified_offers v ON v.offer=o.id LEFT JOIN opening_stock s0 ON s0.offer=o.id LEFT JOIN offer_references r ON r.offer=o.id
+                LEFT JOIN (
+                    SELECT l.offer,SUM(l.qty) AS units FROM order_lines l JOIN orders t ON t.code=l.code
+                    LEFT JOIN trial_orders x ON x.code=t.code WHERE %s GROUP BY l.offer
+                ) h ON h.offer=o.id
                 LEFT JOIN model_editions e ON e.model=m.id WHERE o.seller=? ORDER BY o.id DESC
-                """,shop.live(),samples,samples,shop.release(),Accounts.OWNER));
+                """.formatted(Orders.HELD),shop.live(),samples,samples,shop.release(),!shop.live(),Accounts.OWNER));
     }
     record OnlineLimit(int version,int capacity,long price,boolean active){}
     @PostMapping("/inventory/{offer}/online")
@@ -151,6 +155,7 @@ class Catalog {
         check(o.price>=100000 && o.price<=o.original && o.original<=500000000,
                 "Giá từ 100.000 đến 500 triệu đồng và không vượt giá niêm yết.");
         check(o.stock>=0 && o.stock<=100000,"Tồn kho phải từ 0 đến 100.000.");
+        long id;
         if(o.id==null) {
             check(Set.of(64,128,256,512,1024,2048).contains(o.storage),"Dung lượng không hợp lệ.");
             check(db.update("""
@@ -158,19 +163,25 @@ class Catalog {
                 SELECT id,?,?,?,?,?,?,? FROM models WHERE id=? AND active
                 """,u.id(),clean(o.color,2,45,"Màu"),o.storage,o.price,o.original,o.stock,o.active,o.model)==1,
                 "Mẫu máy không còn kinh doanh.");
+            id=db.queryForObject("SELECT LAST_INSERT_ID()",Long.class);
+            StockJournal.recordChange(db,id,u.id(),"CREATE",0,o.stock,"Đăng bán phiên bản");
         } else {
-            int n=db.update("""
+            id=o.id;
+            var before=db.queryForList("SELECT stock FROM offers WHERE id=? AND seller=? AND version=? FOR UPDATE",
+                Integer.class,id,u.id(),o.version);
+            if(before.isEmpty())throw new Problem(409,"Phiên bản không hợp lệ hoặc tồn kho vừa thay đổi. Hãy tải lại kho.");
+            db.update("""
                 UPDATE offers SET price=?,original=?,stock=?,active=?,version=version+1
                 WHERE id=? AND seller=? AND version=?
                 """,o.price,o.original,o.stock,o.active,o.id,u.id(),o.version);
-            if(n==0) throw new Problem(409,"Phiên bản không hợp lệ hoặc tồn kho vừa thay đổi. Hãy tải lại kho.");
+            if(before.getFirst()!=o.stock)StockJournal.recordChange(db,id,u.id(),"COUNT",before.getFirst(),o.stock,"Cập nhật tồn tại màn hình sửa phiên bản");
         }
         if(shop.live()){
-            long id=o.id==null?db.queryForObject("SELECT LAST_INSERT_ID()",Long.class):o.id;
             db.update("""
                 INSERT INTO verified_offers(offer) VALUES(?)
                 ON DUPLICATE KEY UPDATE verified_at=CURRENT_TIMESTAMP
                 """,id);
         }
+        StockClosing.offers(db,shop.live(),List.of(id));
     }
 }

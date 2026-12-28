@@ -100,6 +100,134 @@ class CommerceTest {
         second=offer(1,9000000,3);
     }
     @Autowired InventoryImport imports;
+    @Autowired StockJournal journal;
+    @Autowired Overview overview;
+
+    @Test void overviewSplitsBookingDeliveryAndReturnAcrossVietnamMonths() throws Exception {
+        assertEquals(403,assertThrows(Problem.class,()->overview.report(null,null,buyer)).status);
+        accounts.assign(new Accounts.Assignment("other@fixture.test","SALES"),owner);
+        assertEquals(403,assertThrows(Problem.class,()->overview.report(2004,1,other)).status);
+        assertThrows(Problem.class,()->overview.report(2004,13,owner));
+        assertThrows(Problem.class,()->overview.report(2999,1,owner));
+        String code=buy();
+        deliver(code);
+        orders.transition(code,new Orders.Change("RETURN_REQUESTED","Sai màu"),buyer);
+        move(code,"REFUNDED");
+        long midnight=java.time.Instant.parse("2004-01-31T17:00:00Z").getEpochSecond();
+        db.update("UPDATE orders SET discount=200000,shipping=50000,created=FROM_UNIXTIME(?),delivered=FROM_UNIXTIME(?) WHERE code=?",
+            midnight-1,midnight,code);
+        db.update("UPDATE order_events SET created=FROM_UNIXTIME(?) WHERE code=? AND status='REFUNDED'",midnight+29*86400,code);
+        var february=overview.report(2004,2,owner).points();
+        assertEquals(29,february.size());
+        assertEquals(9800000,february.getFirst().revenue());
+        assertEquals(1,february.getFirst().delivered());
+        assertEquals(0,february.getFirst().orders());
+        var year=overview.report(2004,null,owner).points();
+        assertEquals(12,year.size());
+        assertEquals(1,year.getFirst().orders());
+        assertEquals(0,year.getFirst().revenue());
+        assertEquals(9800000,year.get(1).sales());
+        assertEquals(1,year.get(2).returns());
+        assertEquals(-9800000,year.get(2).revenue());
+        assertEquals(0,year.stream().mapToLong(Overview.Point::revenue).sum());
+        db.update("INSERT INTO trial_orders(code,allocated,deposit_confirmed) VALUES(?,false,false)",code);
+        assertEquals(0,overview.report(2004,null,owner).points().get(1).delivered());
+        db.update("DELETE FROM trial_orders WHERE code=?",code);
+        db.update("INSERT INTO internal_orders(code) VALUES(?)",code);
+        assertEquals(0,overview.report(2004,null,owner).points().getFirst().orders());
+    }
+
+    @Test void overviewCarriesOnlyKnownClosingStockIncludingDaysWithoutOrders(){
+        db.update("""
+            INSERT INTO inventory_daily(live,offer,stock_day,units) VALUES
+              (false,?,'2004-02-02',2),(false,?,'2004-02-02',6),(false,?,'2004-02-29',1),
+              (false,?,'2004-04-01',0),(true,?,'2004-02-29',500)
+            """,first,second,first,second,first);
+        var months=overview.report(2004,null,owner).points();
+        assertNull(months.getFirst().stock());
+        assertEquals(7L,months.get(1).stock());
+        assertEquals(7L,months.get(2).stock());
+        assertEquals(1L,months.get(3).stock());
+        var feb=overview.report(2004,2,owner).points();
+        assertNull(feb.getFirst().stock());
+        assertEquals(8L,feb.get(27).stock());
+        assertEquals(7L,feb.getLast().stock());
+        assertEquals(7L,overview.report(2004,3,owner).points().getLast().stock());
+        assertEquals(1L,overview.report(2004,4,owner).points().getFirst().stock());
+    }
+    @Test void overviewTracksReceiptsExcelSalesAndCancellationsWithoutDoubleCounting() throws Exception {
+        StockClosing.baseline(db,false);
+        long total=db.queryForObject("SELECT SUM(stock) FROM offers WHERE seller=1",Long.class);
+        var start=overview.report(null,null,owner).points().getLast();
+        assertEquals(total,start.stock());
+        journal.adjust(first,new StockJournal.Adjustment(0,1,"Nhập kiểm thử"),owner);
+        assertEquals(total+1,overview.report(null,null,owner).points().getLast().stock());
+        imports.apply(new InventoryImport.Sheet(List.of(row(2,first,"","7")),true),owner);
+        assertEquals(total+5,overview.report(null,null,owner).points().getLast().stock());
+        String code=buy();
+        assertEquals(total+4,overview.report(null,null,owner).points().getLast().stock());
+        orders.transition(code,new Orders.Change("CANCELLED",""),buyer);
+        var end=overview.report(null,null,owner).points().getLast();
+        assertEquals(total+5,end.stock());
+        assertEquals(start.orders()+1,end.orders());
+        assertEquals(start.cancelled()+1,end.cancelled());
+        assertEquals(start.revenue(),end.revenue());
+    }
+
+    @SuppressWarnings("unchecked")
+    int reserved(long id){
+        var inventory=(Map<String,List<Map<String,Object>>>)catalog.inventory(owner);
+        return inventory.get("offers").stream().filter(row->row.get("id").equals(id))
+            .mapToInt(row->((Number)row.get("reserved")).intValue()).findFirst().orElseThrow();
+    }
+    @Test void adjustmentsRespectPermissionsVersionsAndAvailableUnits(){
+        var receive=new StockJournal.Adjustment(0,5,"Nhập lô mới");
+        assertThrows(Problem.class,()->journal.adjust(first,receive,buyer));
+        assertThrows(Problem.class,()->journal.history(first,buyer));
+        assertThrows(Problem.class,()->new StockJournal(db,accounts,new Storefront(db,accounts,true)).adjust(first,receive,owner));
+        accounts.assign(new Accounts.Assignment("other@fixture.test","INVENTORY"),owner);
+        journal.adjust(first,receive,other);
+        assertEquals(409,assertThrows(Problem.class,()->journal.adjust(first,receive,other)).status);
+        for(int delta:List.of(-8,0,100000))
+            assertThrows(Problem.class,()->journal.adjust(first,new StockJournal.Adjustment(1,delta,"Kiểm kê"),other));
+        assertThrows(Problem.class,()->journal.adjust(first,new StockJournal.Adjustment(1,-1," "),owner));
+        assertEquals(7,stock(first));
+        journal.adjust(first,new StockJournal.Adjustment(1,-2,"Máy trưng bày"),owner);
+        assertEquals(5,stock(first));
+        var log=journal.history(first,other);
+        assertEquals(List.of("OUT","IN"),log.stream().map(x->x.get("kind")).toList());
+        assertEquals("Khách khác",log.getLast().get("operatorName"));
+        imports.apply(new InventoryImport.Sheet(List.of(row(2,first,"","8")),true),owner);
+        assertEquals(8,stock(first));
+        assertTrue(journal.history(first,owner).stream().anyMatch(x->"EXCEL".equals(x.get("kind"))));
+    }
+    @Test void onlyUnshippedOrdersHoldUnitsAndNotesStayInternal() throws Exception {
+        String code=buy();
+        assertEquals(1,reserved(first));
+        assertEquals(1,stock(first));
+        var note=new Orders.Note("Khách hẹn giao buổi sáng");
+        assertThrows(Problem.class,()->orders.note(code,note,buyer));
+        assertEquals(404,assertThrows(Problem.class,()->orders.note("missing",note,owner)).status);
+        accounts.assign(new Accounts.Assignment("other@fixture.test","SALES"),owner);
+        assertThrows(Problem.class,()->orders.note(code,new Orders.Note(" "),other));
+        orders.note(code,note,other);
+        var desk=ticket(orders,owner,true,code);
+        assertTrue(desk.get("staffNotes").toString().contains(note.body()));
+        var receipt=orders.receipt(code,buyer);
+        assertFalse(receipt.containsKey("staffNotes"));
+        assertFalse(receipt.containsKey("holdsStock"));
+        assertFalse(receipt.toString().contains(note.body()));
+        move(code,"CONFIRMED");
+        assertEquals(1,reserved(first));
+        move(code,"SHIPPING");
+        assertEquals(0,reserved(first));
+        assertEquals(1,stock(first));
+        String cancelled=buy();
+        assertEquals(1,reserved(first));
+        orders.transition(cancelled,new Orders.Change("CANCELLED",""),buyer);
+        assertEquals(0,reserved(first));
+        assertEquals(1,stock(first));
+    }
 
     private CustomerOrderImport prepareImport(){
         db.update("UPDATE store_profile SET taking_orders=true WHERE id=1");
@@ -1052,7 +1180,7 @@ class CommerceTest {
         assertEquals(403,assertThrows(Problem.class,()->invoices.attach(code,issued,buyer)).status);
         assertEquals(409,assertThrows(Problem.class,()->invoices.attach(code,issued,owner)).status);
         orders.transition(code,new Orders.Change("CONFIRMED",""),owner);
-        orders.transition(code,new Orders.Change("SHIPPING",""),owner);
+        move(code,"SHIPPING");
         orders.transition(code,new Orders.Change("DELIVERED",""),owner);
         var invalid=new Invoices.Attachment(0,"HD-TEST01",issued.issuedOn(),"https://invoice.fixture.test@other.test");
         assertEquals(400,assertThrows(Problem.class,()->invoices.attach(code,invalid,owner)).status);
@@ -1113,7 +1241,7 @@ class CommerceTest {
         assertEquals("INSTALLMENT",orders.list(false,buyer).stream().filter(row->row.get("code").equals(code)).findFirst().orElseThrow().get("payment"));
         assertEquals(409,assertThrows(Problem.class,()->orders.transition(code,new Orders.Change("CANCELLED","Hủy thử"),buyer)).status);
         orders.transition(code,new Orders.Change("CONFIRMED",""),owner);
-        orders.transition(code,new Orders.Change("SHIPPING",""),owner);
+        move(code,"SHIPPING");
         orders.transition(code,new Orders.Change("UNDELIVERED","Đã nhận lại máy"),owner);
         orders.transition(code,new Orders.Change("REFUNDED","REF-TEST-INST"),owner);
         assertEquals(2,stock(first));
@@ -1169,6 +1297,12 @@ class CommerceTest {
         assertEquals(settings.address(),order.get("address"));
         assertEquals(settings.name(),order.get("pickupName"));
         assertEquals(settings.hours(),order.get("pickupHours"));
+        var receipt=orders.receipt(code,buyer);
+        assertEquals(order.get("items"),receipt.get("items"));
+        assertEquals(9800000,((Number)receipt.get("total")).longValue());
+        assertEquals(404,assertThrows(Problem.class,()->orders.receipt(code,other)).status);
+        assertEquals(404,assertThrows(Problem.class,()->orders.receipt(code,owner)).status);
+        assertEquals(404,assertThrows(Problem.class,()->orders.receipt("MGUNKNOWN",buyer)).status);
         orders.transition(code,new Orders.Change("CONFIRMED",""),owner);
         assertEquals(409,assertThrows(Problem.class,()->orders.transition(code,new Orders.Change("SHIPPING",""),owner)).status);
         assertEquals(409,assertThrows(Problem.class,()->orders.transition(code,new Orders.Change("READY_FOR_PICKUP",""),buyer)).status);
@@ -1184,6 +1318,7 @@ class CommerceTest {
         var request=new Checkout.Request(UUID.randomUUID(),"Khách thử","0912345678",null,"","",false,
             List.of(new Checkout.Item(first,1,10000000)),location.id(),location.version());
         String code=checkout.online(request,buyer).getFirst();
+        assertNull(orders.receipt(code,buyer).get("pickupExpires"));
         long payment=db.queryForObject("SELECT order_code FROM payos_payments WHERE buyer=4 AND token=?",Long.class,request.token().toString());
         db.update("UPDATE payos_payments SET link_id='PICKUP_TEST_LINK' WHERE order_code=?",payment);
         payments.webhook(webhook(payment,10000000,"PICKUP_TEST_LINK"));
@@ -1204,7 +1339,7 @@ class CommerceTest {
         assertEquals(409,assertThrows(Problem.class,()->warranties.submit(caseRequest,buyer)).status);
         assertEquals(403,assertThrows(Problem.class,()->warranties.submit(caseRequest,other)).status);
         orders.transition(code,new Orders.Change("CONFIRMED",""),owner);
-        orders.transition(code,new Orders.Change("SHIPPING",""),owner);
+        move(code,"SHIPPING");
         orders.transition(code,new Orders.Change("DELIVERED",""),owner);
         var result=warranties.submit(caseRequest,buyer);
         long id=result.get("id");
@@ -1395,6 +1530,25 @@ class CommerceTest {
             db.queryForList("SELECT status FROM order_events WHERE code=? ORDER BY id",String.class,code));
         assertEquals(1,stock(first));
     }
+    @Test void pickupWithoutDeliveryDepositStillReservesStockForOnly48Hours() throws Exception {
+        var settings=new PickupLocations.Settings("Quầy thanh toán khi nhận","Số 8 đường Kiểm Thử","08:00–19:00",true,0);
+        pickupLocations.create(settings,owner);
+        var point=pickupLocations.list(false,buyer).stream().filter(p->p.name().equals(settings.name())).findFirst().orElseThrow();
+        var r=new Checkout.Request(UUID.randomUUID(),"Khách thử","0900000000","","","",false,List.of(item()),point.id(),point.version());
+        var code=checkout.checkout(r,buyer).getFirst();
+        var held=orders.receipt(code,buyer);
+        long seconds=((Number)held.get("pickupSecondsLeft")).longValue();
+        assertTrue(seconds>47*3600 && seconds<=48*3600);
+        assertEquals(1,stock(first));
+        move(code,"CONFIRMED");
+        assertEquals(held.get("pickupExpires"),orders.receipt(code,buyer).get("pickupExpires"));
+        db.update("UPDATE pickup_holds SET expires=NOW()-INTERVAL 1 SECOND WHERE code=?",code);
+        assertEquals(409,assertThrows(Problem.class,()->move(code,"READY_FOR_PICKUP")).status);
+        orders.expirePickupHolds();
+        orders.expirePickupHolds();
+        assertEquals("CANCELLED",orders.receipt(code,buyer).get("status"));
+        assertEquals(2,stock(first));
+    }
     @Test void anUnpaidStoreReservationExpiresAndRestocksOnlyOnce() throws Exception {
         var production=new Checkout(db,accounts,gateway,invoices,shop,10);
         var settings=new PickupLocations.Settings("Điểm giữ máy", "Số 1 đường Kiểm Thử", "09:00–18:00", true, 0);
@@ -1448,7 +1602,51 @@ class CommerceTest {
     }
     Checkout.Item item(){return new Checkout.Item(first,1,10000000);}
     String buy() throws Exception {return checkout.checkout(request("",item()),buyer).getFirst();}
-    void move(String code,String step){orders.transition(code,new Orders.Change(step,"Kiểm thử"),owner);}
+    void move(String code,String step){
+        var packed=step.equals("SHIPPING")?new Orders.Dispatch(true,null,null,
+            db.queryForList("SELECT offer FROM order_lines WHERE code=?",Long.class,code)):null;
+        orders.transition(code,new Orders.Change(step,"Kiểm thử",packed),owner);
+    }
+    @Test void dispatchChecksContentsAuthorizationAndReferenceBeforeHandoff() throws Exception {
+        String code=checkout.checkout(request("",item(),new Checkout.Item(second,1,9000000)),buyer).getFirst();
+        String ref="QA-"+code;
+        var handoff=new Orders.Change("SHIPPING","",new Orders.Dispatch(false,"Đối tác QA",ref,List.of(first,second)));
+        assertEquals(409,assertThrows(Problem.class,()->orders.transition(code,handoff,owner)).status);
+        move(code,"CONFIRMED");
+        assertThrows(Problem.class,()->orders.transition(code,handoff,buyer));
+        assertThrows(Problem.class,()->orders.transition(code,new Orders.Change("SHIPPING",""),owner));
+        for(var bad:List.of(new Orders.Dispatch(true,null,null,List.of(first)),
+                new Orders.Dispatch(true,null,null,List.of(first,first)),
+                new Orders.Dispatch(false,"Đối tác QA","bad reference",List.of(first,second)))){
+            assertEquals(400,assertThrows(Problem.class,()->orders.transition(code,new Orders.Change("SHIPPING","",bad),owner)).status);
+        }
+        assertEquals("CONFIRMED",ticket(orders,buyer,false,code).get("status"));
+        orders.transition(code,handoff,owner);
+        var parcel=ticket(orders,buyer,false,code);
+        assertEquals(ref,parcel.get("tracking"));
+        assertEquals("Đối tác QA",parcel.get("carrier"));
+        assertNotNull(parcel.get("dispatchedMs"));
+        assertTrue(orders.list(false,other).stream().noneMatch(row->code.equals(row.get("code"))));
+        assertThrows(Problem.class,()->orders.transition(code,handoff,owner));
+        assertThrows(Problem.class,()->orders.transition(code,new Orders.Change("CANCELLED","Đổi máy"),buyer));
+        String another=buy();
+        move(another,"CONFIRMED");
+        var duplicate=new Orders.Change("SHIPPING","",new Orders.Dispatch(false,"Đối tác QA",ref,List.of(first)));
+        assertEquals(409,assertThrows(Problem.class,()->orders.transition(another,duplicate,owner)).status);
+        move(another,"SHIPPING");
+        assertEquals(another,ticket(orders,buyer,false,another).get("tracking"));
+    }
+    @Test void onlyCustomerCanCancelUnconfirmedOrderWithoutReason() throws Exception {
+        int before=stock(first);
+        String code=buy();
+        var cancel=new Orders.Change("CANCELLED","");
+        assertEquals(400,assertThrows(Problem.class,()->orders.transition(code,cancel,owner)).status);
+        orders.transition(code,cancel,buyer);
+        assertEquals(before,stock(first));
+        assertEquals("CANCELLED",ticket(orders,buyer,false,code).get("status"));
+        assertThrows(Problem.class,()->orders.transition(code,cancel,buyer));
+        assertEquals(before,stock(first));
+    }
     void deliver(String code){move(code,"CONFIRMED");move(code,"SHIPPING");move(code,"DELIVERED");}
 
     @Test void oneOrderOneShippingFeeAndOneDiscount() throws Exception {
@@ -1756,12 +1954,14 @@ class CommerceTest {
     }
     @Test void oldOrderSurvivesMigrationAndOnlyOwnerCanFulfillIt() throws Exception {
         db.update("INSERT IGNORE INTO accounts(id,name,email,password_hash,role) VALUES(2,'Legacy','shop@mobigo.vn',?,'SELLER')",Accounts.hash("Legacy-123"));
+        long booked=overview.report(null,null,owner).points().getLast().orders();
         String code=buy();
         db.update("UPDATE offers SET seller=2 WHERE id=?",first);
         db.update("UPDATE orders SET seller=2 WHERE code=?",code);
         var previous=session(2);
         previous.setAttribute("loginVersion",loginVersion(2));
         seed.migrateDemoInventory();
+        assertEquals(booked+1,overview.report(null,null,owner).points().getLast().orders());
         assertThrows(Problem.class,()->orders.list(true,previous));
         assertThrows(Problem.class,()->orders.transition(code,new Orders.Change("CONFIRMED",""),previous));
         assertEquals("NEW",orderRow(code,false,buyer).get("status"));

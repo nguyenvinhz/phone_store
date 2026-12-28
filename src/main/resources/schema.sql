@@ -61,6 +61,15 @@ CREATE TABLE IF NOT EXISTS offers(
 CREATE TABLE IF NOT EXISTS catalog_imports(
  name VARCHAR(80) PRIMARY KEY
 );
+-- Last stock balance of each changed variant on a Vietnam calendar day.
+CREATE TABLE IF NOT EXISTS inventory_daily(
+ live BOOLEAN NOT NULL,
+ offer BIGINT NOT NULL,
+ stock_day DATE NOT NULL,
+ units INT NOT NULL CHECK(units>=0),
+ PRIMARY KEY(live,offer,stock_day),
+ FOREIGN KEY(offer) REFERENCES offers(id) ON DELETE CASCADE
+);
 CREATE TABLE IF NOT EXISTS model_editions(
  model INT PRIMARY KEY,
  release_year SMALLINT NOT NULL,
@@ -229,6 +238,14 @@ CREATE TABLE IF NOT EXISTS warranty_events(
  created DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
  FOREIGN KEY(case_id) REFERENCES warranty_cases(id)
 );
+CREATE TABLE IF NOT EXISTS order_shipments(
+ code CHAR(15) PRIMARY KEY,
+ carrier VARCHAR(64) NOT NULL,
+ tracking VARCHAR(48) NOT NULL,
+ dispatched DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+ UNIQUE(carrier,tracking),
+ FOREIGN KEY(code) REFERENCES orders(code)
+);
 CREATE TABLE IF NOT EXISTS order_events(
  id BIGINT AUTO_INCREMENT PRIMARY KEY,
  code CHAR(15) NOT NULL,
@@ -333,6 +350,29 @@ CREATE TABLE IF NOT EXISTS inventory_changes(
  PRIMARY KEY(import_id,offer),
  FOREIGN KEY(import_id) REFERENCES inventory_imports(id),
  FOREIGN KEY(offer) REFERENCES offers(id)
+);
+CREATE TABLE IF NOT EXISTS stock_adjustments(
+ id BIGINT AUTO_INCREMENT PRIMARY KEY,
+ offer BIGINT NOT NULL,
+ operator_id BIGINT NOT NULL,
+ kind VARCHAR(12) NOT NULL,
+ previous_stock INT NOT NULL,
+ stock INT NOT NULL,
+ reason VARCHAR(250) NOT NULL,
+ created_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+ INDEX(offer,id),
+ FOREIGN KEY(offer) REFERENCES offers(id),
+ FOREIGN KEY(operator_id) REFERENCES accounts(id)
+);
+CREATE TABLE IF NOT EXISTS order_staff_notes(
+ id BIGINT AUTO_INCREMENT PRIMARY KEY,
+ code CHAR(15) NOT NULL,
+ operator_id BIGINT NOT NULL,
+ body VARCHAR(500) NOT NULL,
+ created_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+ INDEX(code,id),
+ FOREIGN KEY(code) REFERENCES orders(code),
+ FOREIGN KEY(operator_id) REFERENCES accounts(id)
 );
 
 -- Training data never changes physical counts, paid orders or the publishable price list.
