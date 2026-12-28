@@ -33,7 +33,7 @@
 .plot-bars button:is(:hover,[aria-pressed=true]) span {background:#006451}
 .plot-bars button[data-loss=true] span {background:#c65342;border-radius:0 0 5px 5px}
 .plot-bars button[data-missing=true]:before {content:'–';position:absolute;left:0;right:0;bottom:4px;color:#78918f}
-.plot-bars small {position:absolute;left:50%;top:calc(100% + 9px);transform:translateX(-50%);font-size:12px}
+.plot-bars small {position:absolute;left:50%;top:calc(100% + 9px);transform:translateX(-50%);font-size:12px;font-variant-numeric:tabular-nums}
 .plot-bars button[aria-pressed=true] small {font-weight:700;color:var(--orange)}
 .plot-foot {margin-top:23px}
 .plot-foot .link {font-size:13px;gap:5px;flex-shrink:0}
@@ -90,7 +90,7 @@
   .report-period {gap:10px}
   .period-mode {order:1}
   .period-nav {order:3;justify-content:space-between;width:100%}
-  .period-nav select {flex:1}
+  .period-nav select {flex:1 1 auto;padding-inline:6px;min-height:40px}
   .report-period .link {order:2;margin-left:auto;font-size:13px}
   .report-period small {display:none}
   .report-detail {display:flex;gap:15px}
@@ -135,6 +135,7 @@
   .report-table>small {padding-inline:14px}
 }
 @media(max-width:380px){
+  .plot-bars:has(button:nth-child(11)):not(:has(button:nth-child(13))) button:nth-child(odd) small {display:none}
   .admin-header:has(a[href="#overview"].navitem) .navitem {padding-inline:5px;font-size:12px}
   .admin-header:has(a[href="#overview"].navitem) .account {margin-left:1px}
   .admin-header:has(a[href="#overview"].navitem) .navbar {gap:4px}

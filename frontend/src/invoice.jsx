@@ -1,7 +1,7 @@
 import {useState} from 'react'
 import {SampleRecords} from './samples'
 import {FileText,RefreshCw} from 'lucide-react'
-import {api,Busy,Empty,Fail,Field,formData,Heading,Modal,money,normalize,useQuery,useStore} from './ui'
+import {api,Busy,Empty,Fail,Field,formData,go,Heading,Modal,money,normalize,useQuery,useStore} from './ui'
 
 function InvoiceFields({initial,disabled}){
   const [kind,choose]=useState(initial.kind||'PERSONAL')
@@ -101,7 +101,8 @@ export function InvoiceDesk({manage=false}){
       {!!items?.length&&<div className="row orderfilter"><input type="search" aria-label="Tìm hóa đơn"
         placeholder="Mã đơn, tên người mua hoặc số hóa đơn…" value={query} onChange={event=>search(event.target.value)}/></div>}
       {samples&&<SampleRecords kind="invoices" manage={manage}/>}
-      {(!samples||items?.length>0)&&visible?.length===0&&<Empty title={query?'Không tìm thấy hóa đơn phù hợp':'Chưa có yêu cầu hóa đơn'}/>}
+      {(!samples||items?.length>0)&&visible?.length===0&&<Empty icon={FileText} title={query?'Không tìm thấy hóa đơn phù hợp':'Chưa có yêu cầu hóa đơn'}
+        label={query?'Xóa tìm kiếm':manage?'Quản lý cửa hàng':'Xem đơn hàng'} action={()=>query?search(''):go(manage?'management':'orders')}/>}
       {visible?.map(item=><InvoiceRecord key={item.code} item={item} manage={manage} action={(item,mode)=>edit({item,mode})}/>)}
     </div>
     {editor&&<InvoiceUpdate {...editor} close={()=>edit(null)}

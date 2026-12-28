@@ -6,6 +6,7 @@ import {Home,Product,Favorites,Compare} from './catalog'
 import {Cart,Checkout,Success} from './basket'
 import {Orders,Management} from './work'
 import {Overview} from './overview'
+import {GoogleButton,GoogleAccount,PasswordField} from './identity'
 import {TradeIn,TradeDesk} from './trade-in'
 import {PickupDesk,WarrantyDesk} from './retail'
 import {InvoiceDesk,InvoiceOrder} from './invoice'
@@ -22,6 +23,7 @@ import './purchase.css'
 import './commerce.css'
 import './admin.css'
 import './overview.css'
+import './polish.css'
 
 function SearchBox(){
   const {models,query,search}=useStore()
@@ -41,7 +43,9 @@ function SearchBox(){
     if(e.key==='Escape'){setFocused(false);setIndex(-1);return}
     if(!expanded || !['ArrowDown','ArrowUp'].includes(e.key))return
     e.preventDefault()
-    setIndex(i=>e.key==='ArrowDown'?(i+1)%suggestions.length:(i<=0?suggestions.length-1:i-1))
+    const next=e.key==='ArrowDown'?(index+1)%suggestions.length:(index<=0?suggestions.length-1:index-1)
+    setIndex(next)
+    document.getElementById('search-item-'+suggestions[next].id)?.scrollIntoView({block:'nearest'})
   }
   useEffect(()=>{
     const shortcut=e=>{
@@ -70,9 +74,12 @@ function Header(){
   const seller=['ADMIN','SALES'].includes(user?.role)
   const warehouse=['ADMIN','INVENTORY'].includes(user?.role)
   const owner=user?.role==='ADMIN'
-  const desk=route==='overview'&&owner||route==='management'&&warehouse||route==='sales'&&seller
+  const support=user?.role==='SUPPORT'
+  const desk=owner&&['overview','pickup-desk','installment-desk','invoice-desk','trade-desk','warranty-desk'].includes(route)
+    ||route==='management'&&warehouse||route==='sales'&&seller||route==='warranty-desk'&&support
   const [open,menu]=useState(false)
   const panel=useRef()
+  useEffect(()=>{menu(false)},[route,user?.id])
   useEffect(()=>{
     const outside=e=>{if(!panel.current?.contains(e.target))menu(false)}
     const shortcuts=e=>{if(e.key==='Escape'&&panel.current?.contains(document.activeElement)){menu(false);panel.current.querySelector('.login').focus()}}
@@ -88,11 +95,11 @@ function Header(){
     <button className="brand" onClick={home} aria-label="MobiGo trang chủ"><Mark/></button>
     {!desk&&<SearchBox/>}
     <nav aria-label={desk?'Quản trị cửa hàng':'Điều hướng cửa hàng'}>
-    {desk?<>{owner&&link('overview',ChartColumn,'Tổng quan')}{warehouse&&link('management',Shop,'Kho hàng')}{seller&&link('sales',Package,'Đơn bán')}</>:<>
+    {desk?<>{owner&&link('overview',ChartColumn,'Tổng quan')}{warehouse&&link('management',Shop,'Kho hàng')}{seller&&link('sales',Package,'Đơn bán')}{support&&link('warranty-desk',ShieldCheck,'Bảo hành')}</>:<>
       {link('favorites',Heart,'Yêu thích',likes.length)}{link(seller?'sales':samples&&!user?'sample-orders':'orders',Package,seller?'Đơn bán':'Đơn hàng')}{link('cart',ShoppingCart,'Giỏ hàng',sum(cart,l=>l.qty))}
       {user?.role!=='ADMIN'&&<Advisor key={user?.id||'guest'}/>}
     </>}
-    <div className="account" ref={panel}>
+    <div className="account" ref={panel} onBlur={e=>{if(e.relatedTarget&&!e.currentTarget.contains(e.relatedTarget))menu(false)}}>
       <button className="login" aria-label={user?.name||'Đăng nhập'} aria-expanded={user?open:undefined} onClick={()=>user?menu(!open):setAuth(true)}>
         <UserRound size={20}/><span>{user?.role==='ADMIN'?'Quản trị':user?user.name.split(' ').at(-1):'Đăng nhập'}</span>{user&&<ChevronDown size={15}/>}</button>
       {open&&user&&<div className="menu box" onClick={()=>menu(false)}>
@@ -129,7 +136,7 @@ function useEmailCode(purpose,email,fail){
     return ()=>clearInterval(timer)
   },[counting])
   async function send(e){
-    const input=e.currentTarget.form.elements.email
+    const input=(e.currentTarget.form||e.currentTarget).elements.email
     if(sending||remaining||(input&&!input.checkValidity()))return
     setSending(true);fail('')
     try{
@@ -138,25 +145,42 @@ function useEmailCode(purpose,email,fail){
     }catch(error){fail(error.message)}finally{setSending(false)}
   }
   function fields(busy){
+    const login=purpose==='LOGIN'
     return <>
-      <button type="button" className="outline" onClick={send} disabled={busy||sending||counting}>
-        {sending?'Đang gửi…':remaining?'Gửi lại sau '+remaining+' giây':sent[key]?'Gửi lại mã xác thực':'Gửi mã xác thực'}</button>
-      {sent[key]&&<p role="status">Kiểm tra email để lấy mã gồm 8 chữ số. Mã có hiệu lực trong 10 phút.</p>}
-      <Field key={key} label="Mã xác thực email" name="code" inputMode="numeric" autoComplete="one-time-code"
-        pattern="[0-9]{8}" minLength={8} maxLength={8}/>
+      <button type={login&&!sent[key]?'submit':'button'} className={login&&!sent[key]?'primary':'outline'}
+        onClick={login&&!sent[key]?undefined:send} disabled={busy||sending||counting}>
+        {sending?'Đang gửi…':remaining?'Gửi lại sau '+remaining+' giây':sent[key]?'Gửi lại mã xác thực':login?'Gửi mã đăng nhập':'Gửi mã xác thực'}</button>
+      {sent[key]&&<p role="status">{login?'Nếu email đã đăng ký tài khoản khách hàng, bạn sẽ nhận mã gồm 8 chữ số.':'Kiểm tra email để lấy mã gồm 8 chữ số.'} Mã có hiệu lực trong 10 phút.</p>}
+      {(!login||sent[key])&&<Field key={key} label="Mã xác thực email" name="code" inputMode="numeric" autoComplete="one-time-code" autoFocus={login}
+        pattern="[0-9]{8}" minLength={8} maxLength={8}/>}
     </>
   }
-  return {sending,fields,clear:()=>setSent({})}
+  return {sending,fields,send,sent:!!sent[key],clear:()=>setSent({})}
 }
 function Auth({required}){
   const {setAuth,signIn,home,notify}=useStore()
   const [mode,switchMode]=useState('login'),[error,fail]=useState(''),[busy,setBusy]=useState(false)
   const [email,setEmail]=useState('')
+  const [methods]=useQuery('auth/methods')
+  const [link,setLink]=useState(null)
   const [invalid,setInvalid]=useState('')
   const register=mode==='register',reset=mode==='reset',emailStep=register||reset
-  const {sending,fields,clear}=useEmailCode(register?'REGISTER':'RESET',email,fail)
+  const otp=mode==='otp',login=mode==='login'||otp
+  const {sending,fields,send,sent,clear}=useEmailCode(otp?'LOGIN':register?'REGISTER':'RESET',email,fail)
   function clearError(){setInvalid('');fail('')}
-  function change(next){switchMode(next);clearError();setEmail('')}
+  function change(next){
+    switchMode(next);clearError();setLink(null)
+    if(!login||!['login','otp'].includes(next))setEmail('')
+  }
+  async function googleSignIn(credential){
+    if(busy||sending)return
+    setBusy(true);clearError()
+    try{
+      const result=await api('auth/google',{credential})
+      if(result.user)signIn(result.user)
+      else {switchMode('link');setLink(result)}
+    }catch(e){fail(e.message)}finally{setBusy(false)}
+  }
   function fieldError(e){
     const input=e.target
     const messages={
@@ -175,34 +199,47 @@ function Auth({required}){
     if(firstInvalid){firstInvalid.checkValidity();return}
     const data=formData(e)
     if(busy||sending)return
+    if(otp&&!sent){await send(e);return}
     setBusy(true);fail('')
     try{
-      if(reset){
+      if(link)signIn(await api('auth/google/link',{ticket:link.ticket,password:data.password}))
+      else if(otp)signIn(await api('auth/email-login',data))
+      else if(reset){
         await api('auth/reset',{email:data.email,code:data.code,newPassword:data.password})
         clear();change('login');notify('Đã đặt lại mật khẩu. Hãy đăng nhập bằng mật khẩu mới.')
       }else signIn(await api(register?'register':'login',data))
     }
-    catch(e){fail(e.message)}finally{setBusy(false)}
+    catch(e){if(link)change('login');fail(e.message)}finally{setBusy(false)}
   }
-  return <Modal title={register?'Tạo tài khoản':reset?'Quên mật khẩu':'Đăng nhập'} close={()=>{if(!busy&&!sending){setAuth(false);if(required)home()}}}>
-    {required&&<p>Đăng nhập để đặt hàng và theo dõi đơn của bạn.</p>}
-    <form className="stack" key={mode} noValidate onInvalid={fieldError} onChange={clearError} onSubmit={submit}>
+  return <Modal title={link?'Liên kết Google':register?'Tạo tài khoản':reset?'Quên mật khẩu':'Đăng nhập'} close={()=>{if(!busy&&!sending){setAuth(false);if(required)home()}}}>
+    {required&&login&&<p>Đăng nhập để tiếp tục với tài khoản MobiGo.</p>}
+    {(login||register)&&methods?.clientId&&<GoogleButton clientId={methods.clientId} busy={busy||sending} submit={googleSignIn}/>}
+    {login&&methods?.emailLogin&&<div className="signin-tabs" role="group" aria-label="Cách đăng nhập">
+      <button disabled={busy||sending} aria-pressed={!otp} onClick={()=>change('login')}>Mật khẩu</button>
+      <button disabled={busy||sending} aria-pressed={otp} onClick={()=>change('otp')}>Mã email</button>
+    </div>}
+    <form className="stack signin-form" key={mode} noValidate onInvalid={fieldError} onChange={clearError} onSubmit={submit}>
+    {link&&<p>Email <b>{link.email}</b> đã có tài khoản. Nhập mật khẩu MobiGo để liên kết Google và giữ nguyên đơn hàng của bạn.</p>}
+    {otp&&!sent&&<p>Dành cho khách hàng đã đăng ký. Nhân viên và quản trị viên dùng mật khẩu.</p>}
     {register&&<Field label="Họ và tên" name="name" autoComplete="name" minLength="2" maxLength="80"/>}
-    <Field label="Email" name="email" type="email" pattern=".+@.+\..+" autoComplete="email" maxLength="120" value={email}
+    {!link&&<Field label="Email" name="email" type="email" pattern=".+@.+\..+" autoComplete="email" maxLength="120" value={email}
       aria-invalid={invalid==='email'} aria-describedby={invalid==='email'?'email-error':undefined}
-      readOnly={sending} onChange={e=>setEmail(e.target.value)}/>
+      readOnly={sending||busy} onChange={e=>setEmail(e.target.value)}/>}
     {invalid==='email'&&<p id="email-error" className="fail" role="alert">{error}</p>}
-    {emailStep&&fields(busy)}
-    <Field label={reset?'Mật khẩu mới':'Mật khẩu'} name="password" type="password" placeholder="Tối thiểu 8 ký tự" minLength="8" maxLength="128" autoComplete={emailStep?'new-password':'current-password'}/>
-    {invalid!=='email'&&<Fail message={error}/>}<button className="primary" disabled={busy||sending}>{busy?'Đang xử lý…':register?'Đăng ký':reset?'Đặt lại mật khẩu':'Đăng nhập'}</button>
-    {emailStep?<button type="button" className="link" disabled={busy||sending} onClick={()=>change('login')}>Đã có tài khoản? Đăng nhập</button>:
-      <><button type="button" className="link" disabled={busy} onClick={()=>change('reset')}>Quên mật khẩu?</button>
-        <button type="button" className="link" disabled={busy} onClick={()=>change('register')}>Chưa có tài khoản? Đăng ký</button></>}
+    {(emailStep||otp)&&fields(busy)}
+    {!otp&&<PasswordField label={reset?'Mật khẩu mới':'Mật khẩu'} name="password" placeholder="Tối thiểu 8 ký tự" minLength="8" maxLength="128" autoComplete={emailStep?'new-password':'current-password'}/>}
+    {invalid!=='email'&&<Fail message={error}/>}
+    {(!otp||sent)&&<button className="primary" disabled={busy||sending}>{busy?'Đang xử lý…':link?'Liên kết và đăng nhập':register?'Đăng ký':reset?'Đặt lại mật khẩu':'Đăng nhập'}</button>}
+    {!login?<button type="button" className="link" disabled={busy||sending} onClick={()=>change('login')}>{link?'Quay lại đăng nhập':'Đã có tài khoản? Đăng nhập'}</button>:
+      <div className="signin-links">{!otp&&<button type="button" className="link" disabled={busy} onClick={()=>change('reset')}>Quên mật khẩu?</button>}
+        <button type="button" className="link" disabled={busy||sending} onClick={()=>change('register')}>Chưa có tài khoản? Đăng ký</button></div>}
     </form></Modal>
 }
 function Profile(){
   const {user,notify}=useStore()
   const [saved,reload,error]=useQuery('address')
+  const [methods,refreshMethods]=useQuery('auth/methods')
+  const creating=methods?.passwordSet===false
   const [pending,setPending]=useState(false),[failure,fail]=useState({})
   const {sending,fields,clear}=useEmailCode('CHANGE',user.email,password=>fail(errors=>({...errors,password})))
   async function save(path,e){
@@ -213,9 +250,9 @@ function Profile(){
     setPending(true);fail({})
     try{
       await api(path,body)
-      if(path==='password'){form.reset();clear()}
+      if(path==='password'){form.reset();clear();refreshMethods()}
       else reload()
-      notify(path==='password'?'Đã đổi mật khẩu và đăng xuất các phiên khác':path==='address'?'Đã lưu địa chỉ':'Đã xóa địa chỉ')
+      notify(path==='password'?creating?'Đã tạo mật khẩu MobiGo':'Đã đổi mật khẩu và đăng xuất các phiên khác':path==='address'?'Đã lưu địa chỉ':'Đã xóa địa chỉ')
     }catch(e){fail({[path==='password'?'password':'address']:e.message})}
     finally{setPending(false)}
   }
@@ -228,15 +265,16 @@ function Profile(){
         <div className="row actions">{saved?.phone&&<button type="button" className="outline" disabled={pending} onClick={e=>save('address/remove',e)}>Xóa địa chỉ</button>}
           <button className="primary" disabled={!saved||pending}>Lưu địa chỉ</button></div>
       </form>
+      <div className="stack"><GoogleAccount methods={methods} reload={refreshMethods}/>
       <form className="box stack" onSubmit={e=>save('password',e)}>
-        <h2>Đổi mật khẩu</h2>
-        <p>{user.name} · {user.email}</p>
-        <Field label="Mật khẩu hiện tại" name="currentPassword" type="password" autoComplete="current-password" maxLength="128"/>
-        <Field label="Mật khẩu mới" name="newPassword" type="password" minLength="8" maxLength="128" placeholder="Tối thiểu 8 ký tự" autoComplete="new-password"/>
+        <h2>{creating?'Tạo mật khẩu MobiGo':'Đổi mật khẩu'}</h2>
+        <p className="profile-name">{user.name} · {user.email}</p>
+        {!creating&&<PasswordField label="Mật khẩu hiện tại" name="currentPassword" autoComplete="current-password" maxLength="128"/>}
+        <PasswordField label="Mật khẩu mới" name="newPassword" minLength="8" maxLength="128" placeholder="Tối thiểu 8 ký tự" autoComplete="new-password"/>
         {fields(pending)}
         <Fail message={failure.password}/>
-        <button className="primary" disabled={pending||sending}>Đổi mật khẩu</button>
-      </form>
+        <button className="primary" disabled={pending||sending}>{creating?'Tạo mật khẩu':'Đổi mật khẩu'}</button>
+      </form></div>
     </div></>
 }
 function InfoDialog({close}){

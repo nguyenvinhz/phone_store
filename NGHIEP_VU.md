@@ -22,7 +22,11 @@ MobiGo áp dụng điều kiện mua hàng, giữ máy và đặt cọc của c�
 
 MobiGo bán điện thoại trực tiếp. Chủ cửa hàng quản lý danh mục, giá, kho, đơn hàng và đối soát. Khách đăng ký được mua hàng, lưu địa chỉ, đổi mật khẩu, xem đơn của mình, hủy theo điều kiện, yêu cầu trả hàng và đánh giá những máy đã nhận.
 
-Đăng ký, đổi mật khẩu và quên mật khẩu dùng mã email riêng theo thao tác. Mã gồm 8 chữ số, dùng một lần trong 10 phút và hết hiệu lực sau 5 lần nhập sai. Đổi mật khẩu trong tài khoản còn yêu cầu mật khẩu hiện tại. Đổi hoặc đặt lại mật khẩu thu hồi các phiên cũ, còn phiên đang dùng được giữ nếu khách đổi từ mục tài khoản.
+Đăng ký, đăng nhập bằng email, đổi mật khẩu và quên mật khẩu dùng mã riêng theo thao tác. Mã gồm 8 chữ số, dùng một lần trong 10 phút và hết hiệu lực sau 5 lần nhập sai. Có thể yêu cầu gửi lại sau 60 giây. Đổi mật khẩu trong tài khoản yêu cầu mật khẩu hiện tại nếu đã tạo. Đổi hoặc đặt lại mật khẩu thu hồi các phiên cũ và mã đăng nhập còn hiệu lực. Phiên đang dùng được giữ nếu khách đổi từ mục tài khoản.
+
+Đăng nhập bằng mã email chỉ dành cho khách đã có tài khoản. Hệ thống trả cùng một thông báo khi yêu cầu mã cho email chưa đăng ký hoặc không đủ điều kiện. Nhân viên và chủ cửa hàng đăng nhập bằng mật khẩu. Khi khách được cấp quyền nhân viên, phiên đăng nhập bằng mã hoặc Google không được dùng quyền mới.
+
+Khi có cấu hình Google, máy chủ [xác minh ID token](https://developers.google.com/identity/gsi/web/guides/verify-google-id-token) và mã dùng một lần của phiên, sau đó nhận diện theo định danh Google `sub`. Chỉ tự tạo khách hàng với email đã xác minh do Gmail hoặc Google Workspace quản lý. Địa chỉ khác cần đăng ký MobiGo trước. Nếu đã có tài khoản, khách xác nhận mật khẩu để liên kết trong 5 phút. Mỗi tài khoản liên kết tối đa một định danh Google. Khách mới từ Google có thể tạo mật khẩu đầu tiên bằng mã email trước khi gỡ liên kết.
 
 | Tác nhân | Thao tác |
 | --- | --- |

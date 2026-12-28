@@ -27,6 +27,7 @@ class Accounts {
     record Credentials(String name,String email,String password) {}
     record Registration(String name,String email,String password,String code) {}
     record EmailCode(EmailCodes.Purpose purpose,String email) {}
+    record CodeLogin(String email,String code) {}
     record Reset(String email,String code,String newPassword) {}
     record Delivery(String recipient,String phone,String address) {}
     record Password(String currentPassword,String newPassword,String code) {}
@@ -43,7 +44,8 @@ class Accounts {
         new SecureRandom().nextBytes(salt);
         return HexFormat.of().formatHex(salt)+":"+HexFormat.of().formatHex(derive(password,salt));
     }
-    private boolean matches(String password,String encoded) {
+    boolean matches(String password,String encoded) {
+        if(password==null||password.length()>128)return false;
         var parts=encoded.split(":");
         return MessageDigest.isEqual(HexFormat.of().parseHex(parts[1]),derive(password,HexFormat.of().parseHex(parts[0])));
     }
@@ -63,6 +65,8 @@ class Accounts {
                     throw new Problem(401,"Phiên đăng nhập đã hết hạn.");
                 String role=id==OWNER && "ADMIN".equals(r.getString(4))?"ADMIN":"BUYER";
                 if("BUYER".equals(r.getString(4)) && r.getString(6)!=null)role=r.getString(6);
+                if(Boolean.TRUE.equals(s.getAttribute("buyerOnly"))&&!"BUYER".equals(role))
+                    throw new Problem(401,"Hãy đăng nhập bằng mật khẩu để sử dụng quyền nhân viên.");
                 return new User(r.getLong(1),r.getString(2),r.getString(3),role);
             },id);
         if(users.isEmpty())throw new Problem(401,"Phiên đăng nhập đã hết hạn.");
@@ -134,25 +138,36 @@ class Accounts {
         var user=current(s);
         long id=user.id();
         String stored=db.queryForObject("SELECT password_hash FROM accounts WHERE id=? FOR UPDATE",String.class,id);
-        check(p.currentPassword!=null && p.currentPassword.length()<=128 && matches(p.currentPassword,stored),
-                "Mật khẩu hiện tại chưa đúng.");
+        if(hasPassword(id))check(matches(p.currentPassword,stored),"Mật khẩu hiện tại chưa đúng.");
         validatePassword(p.newPassword);
         check(!p.newPassword.equals(p.currentPassword),"Hãy dùng mật khẩu mới khác mật khẩu cũ.");
         codes.consume(EmailCodes.Purpose.CHANGE,user.email(),p.code);
         String encoded=hash(p.newPassword);
         db.update("UPDATE accounts SET password_hash=? WHERE id=?",encoded,id);
+        db.update("UPDATE google_identities SET password_set=true WHERE account_id=?",id);
         codes.invalidatePasswordCodes(user.email());
         req.changeSessionId();
         s.setAttribute("loginVersion",encoded.substring(0,32));
     }
+    boolean hasPassword(long id){
+        return !Boolean.TRUE.equals(db.queryForObject(
+            "SELECT EXISTS(SELECT 1 FROM google_identities WHERE account_id=? AND NOT password_set)",Boolean.class,id));
+    }
     private User signIn(HttpServletRequest request,long id,String encoded) {
+        return signIn(request,id,encoded,false);
+    }
+    User signIn(HttpServletRequest request,long id,String encoded,boolean buyerOnly) {
         var s=request.getSession();
         request.changeSessionId();
+        s.removeAttribute("googleChallenge");
+        s.removeAttribute("googleLink");
+        s.setAttribute("buyerOnly",buyerOnly);
         s.setAttribute("user",id);
         s.setAttribute("loginVersion",encoded.substring(0,32));
-        return current(s);
+        try{return current(s);}
+        catch(Problem e){s.invalidate();throw e;}
     }
-    private static String email(String raw) {
+    static String email(String raw) {
         String email=clean(raw,5,120,"Email").toLowerCase(Locale.ROOT);
         check(email.matches("[^@\\s]+@[^@\\s]+\\.[^@\\s]+"),"Email không hợp lệ.");
         return email;
@@ -163,9 +178,19 @@ class Accounts {
     }
     private List<Login> loginRecords(String email,boolean lock) {
         return db.query("""
-            SELECT id,email,password_hash FROM accounts WHERE email=? AND NOT (id IN (2,3) AND role='SELLER')
+            SELECT id,email,password_hash FROM accounts WHERE email=? AND BINARY LOWER(email)=BINARY ?
+            AND NOT (id IN (2,3) AND role='SELLER')
             AND (? OR NOT (id=4 AND email='buyer@mobigo.vn'))
-            """+(lock?" FOR UPDATE":""),(r,i)->new Login(r.getLong(1),r.getString(2),r.getString(3)),email,!live);
+            """+(lock?" FOR UPDATE":""),(r,i)->new Login(r.getLong(1),r.getString(2),r.getString(3)),email,email,!live);
+    }
+    record Buyer(long id,String hash) {}
+    List<Buyer> buyers(String email,boolean lock){
+        return db.query("""
+            SELECT a.id,a.password_hash FROM accounts a
+            WHERE a.email=? AND BINARY LOWER(a.email)=BINARY ? AND a.role='BUYER' AND a.id<>?
+              AND (? OR NOT (a.id=4 AND a.email='buyer@mobigo.vn'))
+              AND NOT EXISTS(SELECT 1 FROM staff_assignments s WHERE s.account_id=a.id)
+            """+(lock?" FOR UPDATE":""),(r,n)->new Buyer(r.getLong(1),r.getString(2)),email,email,OWNER,!live);
     }
     @PostMapping("/auth/email-code")
     void requestCode(@RequestBody EmailCode request,HttpServletRequest http) {
@@ -178,13 +203,25 @@ class Accounts {
         }
         String email=email(request.email);
         String destination=null;
-        if(request.purpose==EmailCodes.Purpose.RESET) {
+        if(request.purpose==EmailCodes.Purpose.LOGIN){
+            if(!buyers(email,false).isEmpty())destination=email;
+        }else if(request.purpose==EmailCodes.Purpose.RESET) {
             var users=loginRecords(email,false);
-            if(!users.isEmpty())destination=codes.destination(users.getFirst().id,email);
+            if(!users.isEmpty())destination=codes.destination(users.getFirst().id,users.getFirst().email);
         }else if(db.queryForObject("SELECT COUNT(*) FROM accounts WHERE email=?",Integer.class,email)==0) {
             destination=email;
         }
         codes.send(request.purpose,email,destination,peer,true);
+    }
+    @PostMapping("/auth/email-login")
+    @Transactional(noRollbackFor=Problem.class)
+    User emailLogin(@RequestBody CodeLogin input,HttpServletRequest req){
+        String address=email(input.email);
+        var users=buyers(address,true);
+        codes.consume(EmailCodes.Purpose.LOGIN,address,input.code);
+        check(!users.isEmpty(),"Mã xác thực chưa đúng hoặc đã hết hạn.");
+        var user=users.getFirst();
+        return signIn(req,user.id,user.hash,true);
     }
     @PostMapping("/register")
     @Transactional(noRollbackFor=Problem.class)
@@ -206,6 +243,7 @@ class Accounts {
         if(users.isEmpty())throw new Problem(400,"Mã xác thực chưa đúng hoặc đã hết hạn.");
         var account=users.getFirst();
         db.update("UPDATE accounts SET password_hash=? WHERE id=?",hash(input.newPassword),account.id);
+        db.update("UPDATE google_identities SET password_set=true WHERE account_id=?",account.id);
         codes.invalidatePasswordCodes(email);
         var session=req.getSession(false);
         if(session!=null&&Objects.equals(session.getAttribute("user"),account.id))session.invalidate();

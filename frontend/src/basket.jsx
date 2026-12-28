@@ -1,5 +1,5 @@
 import {useState,useEffect,useRef} from 'react'
-import {Store,Check,Trash2,ArrowRight,Truck,CheckCircle2,TicketPercent,Banknote,RefreshCw,Clock3,ChevronDown,ShieldCheck,MapPin,Search,X,Copy} from 'lucide-react'
+import {ShoppingCart,Store,Check,Trash2,ArrowRight,Truck,CheckCircle2,TicketPercent,Banknote,RefreshCw,Clock3,ChevronDown,ShieldCheck,MapPin,Search,X,Copy} from 'lucide-react'
 import {useStore,api,orderLimit,money,offerLabel,go,sum,size,Phone,Heading,Empty,Field,Fail,Busy,formData,useQuery,DeliveryFields,cartKey,voucher,Modal} from './ui'
 import {VariantOptions} from './variants'
 import {matchLocations,PickupTicket} from './pickup'
@@ -77,7 +77,7 @@ export function Cart(){
         <button className="outline" onClick={()=>add(m.best)}>Thêm</button>
       </div>)}
       <button className="link" onClick={home}>Xem tất cả điện thoại</button>
-    </div>:<Empty title="Giỏ hàng của bạn đang trống"/>:<>
+    </div>:<Empty icon={ShoppingCart} title="Giỏ hàng của bạn đang trống"/>:<>
     {!orderOnline&&!samples&&<Steps step={0}/>}
     {edited?.offer&&<CartVariant line={edited} model={models.find(m=>m.id===edited.offer.model)} close={()=>edit(null)}/>}
     <div className="split cart-page"><div className="stack">

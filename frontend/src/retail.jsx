@@ -183,8 +183,8 @@ export function WarrantyDesk({manage=false}){
       {!!records?.length&&<div className="row orderfilter"><input type="search" value={query}
         aria-label="Tìm hồ sơ bảo hành" placeholder="Mã đơn, mã hồ sơ, máy hoặc IMEI / sê-ri…" onChange={e=>setQuery(e.target.value)}/></div>}
       {samples&&<SampleRecords kind="warranty" manage={manage}/>}
-      {(!samples||records?.length>0)&&visible?.length===0&&<Empty title={query?'Không tìm thấy hồ sơ phù hợp':'Chưa có hồ sơ bảo hành'}
-        label={manage?(back==='home'?'Trang chủ':'Quản lý cửa hàng'):'Xem đơn hàng'} action={()=>go(back)}/>}
+      {(!samples||records?.length>0)&&visible?.length===0&&<Empty icon={ShieldCheck} title={query?'Không tìm thấy hồ sơ phù hợp':'Chưa có hồ sơ bảo hành'}
+        label={query?'Xóa tìm kiếm':manage?(back==='home'?'Trang chủ':'Quản lý cửa hàng'):'Xem đơn hàng'} action={()=>query?setQuery(''):go(back)}/>}
       {visible?.map(record=>{
         const changes=manage?(record.canProcess?staffSteps[record.status]||[]:[]):record.status==='REQUESTED'?[['CANCELLED','Rút yêu cầu']]:[]
         return <article className="box stack order" key={record.id}>

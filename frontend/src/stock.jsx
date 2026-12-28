@@ -109,7 +109,7 @@ export function StockList({offers,models,owner,edit,selected,clearSelected,updat
       </button>)}
     </div>
     <div className="stock-filter">
-      <div className="desk-search"><Search size={18}/><input type="search" value={query} aria-label="Tìm trong kho" placeholder="Tên, màu, dung lượng, #mã" onChange={e=>{clearSelected();search(e.target.value)}}/></div>
+      <div className="desk-search"><Search size={18}/><input type="search" value={query} aria-label="Tìm trong kho" placeholder="Tên máy, #mã" title="Tìm theo tên máy, màu, dung lượng hoặc #mã phiên bản" onChange={e=>{clearSelected();search(e.target.value)}}/></div>
       <select aria-label="Hãng" value={brand} onChange={e=>{clearSelected();selectBrand(e.target.value)}}><option value="">Tất cả hãng</option>
         {brands.map(name=><option key={name}>{name}</option>)}</select>
       <select aria-label="Tình trạng kho" value={filter} onChange={e=>changeFilter(e.target.value)}><option value="all">Tất cả trạng thái</option>

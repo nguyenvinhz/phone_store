@@ -32,6 +32,10 @@ systemd đọc cấu hình Gmail từ `/opt/mobigo/mail.env` thuộc `root:root`
 
 API sức khỏe trả `mail=true` khi ứng dụng có cấu hình gửi. Kiểm tra thêm nhật ký sau khi yêu cầu một mã cho địa chỉ do người kiểm thử sở hữu. Máy phát triển có thể đặt `MOBIGO_MAIL_CAPTURE` và khóa thử để ghi mã vào thư mục thử nghiệm cục bộ. Dùng địa chỉ và dữ liệu thử cho chế độ này.
 
+### Đăng nhập Google tùy chọn
+
+Tạo [OAuth Client ID cho ứng dụng web](https://developers.google.com/identity/gsi/web/guides/get-google-api-clientid) với nguồn JavaScript `https://mobigo.duckdns.org`. Thêm dòng `MOBIGO_GOOGLE_CLIENT_ID=<Client ID công khai>` vào tệp môi trường hiện có `/opt/mobigo/mail.env`, giữ nguyên cấu hình gửi thư và quyền truy cập. Không cần Client Secret. Sau khi khởi động lại dịch vụ, kiểm tra `GET /api/auth/methods` trả về đúng `clientId` và mở hộp thoại đăng nhập để thử nút Google. Bỏ dòng này và khởi động lại dịch vụ để ẩn nút. Dữ liệu liên kết được giữ nguyên.
+
 ## Phát hành qua GitHub
 
 1. Mở pull request để chạy bộ kiểm thử trên MySQL riêng. Sau khi hợp nhất vào `main`, [workflow](../.github/workflows/release.yml) biên dịch lại React và JAR, chạy kiểm thử rồi dùng OIDC để ghi bản phát hành và SHA-256 vào S3 riêng.

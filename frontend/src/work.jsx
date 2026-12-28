@@ -1,7 +1,7 @@
 import {useRef,useState} from 'react'
 import {SharedOrders} from './samples'
 import {PreorderDesk} from './preorders'
-import {Store,Package,Plus,RefreshCw,Pencil,Star,ShoppingCart,ShieldCheck,Check,Truck,ClipboardCheck,CheckCircle2,XCircle,RotateCcw,Copy,Clock3,MapPin,Search} from 'lucide-react'
+import {Store,Package,Plus,RefreshCw,Pencil,Star,ShoppingCart,ShieldCheck,Check,Truck,ClipboardCheck,CheckCircle2,XCircle,RotateCcw,Copy,Clock3,MapPin,Search,FileText,CreditCard,Repeat2} from 'lucide-react'
 import {useStore,money,size,go,api,Phone,Modal,Empty,Heading,Fail,Busy,Field,formData,useQuery,normalize,sum,storeTime as date} from './ui'
 import {Sale,needsAction,firstOrderDay} from './sales'
 import {StockList} from './stock'
@@ -269,7 +269,7 @@ export function Orders({sales=false,initialCode='',heldOffer=0}){
       <div className="row between order-list-heading"><b>{orders.filter(o=>o.payment!=='INTERNAL').length} đơn hàng{sales&&orders.some(o=>o.payment==='INTERNAL')&&' · '+orders.filter(o=>o.payment==='INTERNAL').length+' đơn nội bộ'}</b>
         {sales&&<select className="sale-period" aria-label="Ngày đặt" value={days} onChange={e=>period(Number(e.target.value))}>
           <option value="0">Mọi ngày đặt</option><option value="1">Đặt hôm nay</option>
-          <option value="7">Đặt trong 7 ngày qua</option><option value="30">Đặt trong 30 ngày qua</option>
+          <option value="7">7 ngày qua</option><option value="30">30 ngày qua</option>
         </select>}
         <button className="icon" aria-label="Tải lại" onClick={reload}><RefreshCw/></button></div>
       {sales&&<SalesSummary orders={visible}/>}
@@ -294,7 +294,10 @@ export function Orders({sales=false,initialCode='',heldOffer=0}){
         </div>
         {orders.some(o=>o.isTrial)&&<p>Đơn có nhãn “Thử nghiệm” dùng chung tồn kho. Không thu tiền, liên hệ người nhận hay giao máy thực tế.</p>}
       </div>
-      <div className="row orderfilter"><div className="desk-search"><Search size={18}/><input type="search" aria-label="Tìm đơn hàng" placeholder={sales?"Mã đơn, SĐT, vận đơn, tên máy, #mã":"Tìm đơn, vận đơn, tên máy"} value={query} onChange={e=>search(e.target.value)}/></div>
+      <div className="row orderfilter"><div className="desk-search"><Search size={18}/><input type="search" aria-label="Tìm đơn hàng"
+        placeholder={sales?'Mã đơn hoặc SĐT':'Mã đơn hoặc tên máy'}
+        title={sales?'Tìm theo mã đơn, số điện thoại, vận đơn, tên máy hoặc #mã phiên bản':undefined}
+        value={query} onChange={e=>search(e.target.value)}/></div>
         <select aria-label="Trạng thái" value={filter} onChange={e=>{set(e.target.value);chooseQueue('')}}><option value="">Tất cả trạng thái</option>
         <option value="PICKUP_HOLD">Giữ tại quầy · Gần hết hạn trước</option>
         <option value="REFUND_DUE">Cần đối soát hoàn tiền</option>
@@ -486,9 +489,9 @@ export function Management({initialOffer}){
     <StaffButton/>
     <a className="outline" href="#pickup-desk"><Store size={18}/>Điểm nhận hàng</a>
     <a className="outline" href="#warranty-desk"><ShieldCheck size={18}/>Bảo hành</a>
-    <a className="outline" href="#installment-desk">Trả góp</a>
-    <a className="outline" href="#invoice-desk">Hóa đơn điện tử</a>
-    <a className="outline" href="#trade-desk">Thu cũ</a>
+    <a className="outline" href="#installment-desk"><CreditCard size={18}/>Trả góp</a>
+    <a className="outline" href="#invoice-desk"><FileText size={18}/>Hóa đơn điện tử</a>
+    <a className="outline" href="#trade-desk"><Repeat2 size={18}/>Thu cũ</a>
   </div>
     <BusinessDesk reloadInventory={reload} key={inventory.offers.reduce((n,o)=>n+o.version+1,0)} select={showDemand}/></>}
     <div className="stack box inventory-panel" ref={inventoryPanel} tabIndex={-1} role="region" aria-label="Danh sách trong kho">

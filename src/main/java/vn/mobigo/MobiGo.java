@@ -64,6 +64,7 @@ public class MobiGo {
 @Component
 class RequestFilter extends OncePerRequestFilter {
     private final String canonicalHost;
+    @Value("${mobigo.google.client-id:}") private String googleClient;
     RequestFilter(@Value("${mobigo.canonical-url:}") String publicUrl) {
         this.canonicalHost=publicUrl.isBlank()?"":URI.create(publicUrl).getHost();
         if(canonicalHost==null)throw new IllegalArgumentException("Invalid canonical website URL");
@@ -72,8 +73,12 @@ class RequestFilter extends OncePerRequestFilter {
     protected void doFilterInternal(HttpServletRequest req, HttpServletResponse res, FilterChain chain)
             throws IOException, ServletException {
         res.setHeader("X-Content-Type-Options","nosniff");
-        res.setHeader("Content-Security-Policy","default-src 'self'; img-src 'self' https: data:; style-src 'self' 'unsafe-inline'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'");
-        res.setHeader("Referrer-Policy","no-referrer");
+        boolean google=GoogleIdentity.configured(googleClient);
+        String identity=google?" https://accounts.google.com/gsi/style; script-src 'self' https://accounts.google.com/gsi/client; "+
+            "frame-src 'self' https://accounts.google.com/gsi/; connect-src 'self' https://accounts.google.com/gsi/":"";
+        res.setHeader("Content-Security-Policy","default-src 'self'; img-src 'self' https: data:; style-src 'self' 'unsafe-inline'"+
+            identity+"; frame-ancestors 'none'; base-uri 'self'; form-action 'self'");
+        res.setHeader("Referrer-Policy",google?"strict-origin-when-cross-origin":"no-referrer");
         String host=req.getServerName();
         boolean healthProbe="127.0.0.1".equals(host)&&"127.0.0.1".equals(req.getRemoteAddr())&&
             "GET".equals(req.getMethod())&&"/api/health".equals(req.getRequestURI());

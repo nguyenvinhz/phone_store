@@ -1,5 +1,5 @@
 import {useEffect,useRef,useState} from 'react'
-import {ArrowRight,Copy,Share2,ArrowUpDown,ChevronDown,ChevronLeft,ChevronRight,LayoutGrid,SlidersHorizontal,ShoppingCart,ArrowLeftRight,Truck,ShieldCheck,Star,Check,X,Plus,Minus,Eye,RotateCcw,CreditCard,Tag,Clock3,Pause,Play,Repeat2,Search} from 'lucide-react'
+import {Heart,ArrowRight,Copy,Share2,ArrowUpDown,ChevronDown,ChevronLeft,ChevronRight,LayoutGrid,SlidersHorizontal,ShoppingCart,ArrowLeftRight,Truck,ShieldCheck,Star,Check,X,Plus,Minus,Eye,RotateCcw,CreditCard,Tag,Clock3,Pause,Play,Repeat2,Search} from 'lucide-react'
 import {useStore,money,size,unique,matchCatalog,go,sum,Price,Phone,Like,CheckOption,Modal,Empty,Heading,Discount} from './ui'
 import {Interest} from './business'
 import {offerLabel,orderLimit,voucher,likeKey} from './ui'
@@ -332,7 +332,7 @@ export function Home(){
       const label={os:f.os,year:f.year,condition:f.condition,storage:size(f.storage),price:bands[f.price],stock:'Có thể đặt',deals:'Đang giảm giá'}[k]
       return <button className="badge" key={k} aria-label={'Bỏ lọc '+label} onClick={()=>update({...f,[k]:defaults[k]})}>{label}<X size={13}/></button>
     })}<button className="link" onClick={()=>update(defaults)}>Xóa bộ lọc</button></div>}
-    {visible.length?<Grid items={visible}/>:<Empty title="Không tìm thấy điện thoại" text="Thử thay đổi từ khóa hoặc bộ lọc." action={home} label="Xem tất cả"/>}
+    {visible.length?<Grid items={visible}/>:<Empty icon={Search} title="Không tìm thấy điện thoại" text="Thử thay đổi từ khóa hoặc bộ lọc." action={home} label="Xem tất cả"/>}
     {visible.length<results.length&&<div className="load-products"><button className="outline" onClick={()=>setPage(n=>n+1)}>
       Xem thêm {Math.min(pageSize,results.length-visible.length)} sản phẩm <ChevronDown size={17}/></button></div>}
     </section>
@@ -362,7 +362,7 @@ export function Favorites(){
     {!!watched.length&&<div className="stack stock-list"><h2>Theo dõi hàng</h2>
       {watched.map(o=><a className="box" key={o.id} href={'#phone/'+o.model+'/'+o.id}><Phone image={o.image}/><span><b>{o.name}</b><small>{o.color} · {size(o.storage)} · {offerLabel(o)}</small></span><strong>{o.online?o.stock?'Đặt online':'Tạm hết lượt':o.sample?'Kho mẫu':o.stock?o.openingStock?'Có thể giữ máy':'Còn hàng':'Chưa mở bán'}</strong></a>)}
     </div>}
-    {items.length?<Grid items={items} favorites/>:watched.length?null:samples?<><p className="hint">Gợi ý để trải nghiệm. Nhấn trái tim trên máy bạn thích để lưu vào danh sách.</p><Grid items={models.filter(m=>m.best.sample).slice(0,4)}/></>:<Empty title="Chưa có điện thoại yêu thích" text="Nhấn vào biểu tượng trái tim để lưu máy bạn quan tâm."/>}<CompareBar/></>
+    {items.length?<Grid items={items} favorites/>:watched.length?null:samples?<><p className="hint">Gợi ý để trải nghiệm. Nhấn trái tim trên máy bạn thích để lưu vào danh sách.</p><Grid items={models.filter(m=>m.best.sample).slice(0,4)}/></>:<Empty icon={Heart} title="Chưa có điện thoại yêu thích" text="Nhấn vào biểu tượng trái tim để lưu máy bạn quan tâm."/>}<CompareBar/></>
 }
 
 export function Quantity({value,onChange,max}) {
@@ -392,7 +392,7 @@ export function Compare(){
   const rows=Object.keys(specs[0]||{}).filter(label=>!differences||unique(specs.map(s=>s[label])).length>1)
   return <><Heading title="So sánh điện thoại"/>
     {picking&&<ComparePicker close={()=>setPicking(false)}/>}
-    {items.length<2?<Empty title="Hãy chọn ít nhất hai máy" action={()=>setPicking(true)} label="Chọn thêm điện thoại"/>:<>
+    {items.length<2?<Empty icon={ArrowLeftRight} title="Hãy chọn ít nhất hai máy" action={()=>setPicking(true)} label="Chọn thêm điện thoại"/>:<>
       <div className="row between wraprow comparison-actions">
         <label className="row"><input type="checkbox" checked={differences} onChange={e=>filter(e.target.checked)}/>Chỉ xem điểm khác biệt</label>
         {items.length<3&&!suggest&&<button className="link" onClick={()=>setPicking(true)}><Plus size={16}/> Thêm máy</button>}

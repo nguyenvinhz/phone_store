@@ -72,6 +72,7 @@ class CommerceTest {
     @Autowired Catalog catalog;
     @Autowired Seed seed;
     @Autowired Accounts accounts;
+    @Autowired EmailCodes codes;
     @Autowired Payments payments;
     @Autowired TransactionTemplate tx;
     @MockitoSpyBean PayGateway gateway;
@@ -1435,6 +1436,118 @@ class CommerceTest {
         assertTrue(code.matches("[0-9]{8}"),"Expected a complete verification code");
         Files.delete(file);
         return code;
+    }
+    @Test void emailMatchingPreservesAccentsAndIgnoresCase(){
+        String address="other@fixture.test";
+        db.update("UPDATE accounts SET password_hash=? WHERE email=?",Accounts.hash("Local-test-01"),address);
+        var req=new MockHttpServletRequest();
+        assertTrue(accounts.buyers("óther@fixture.test",false).isEmpty());
+        assertThrows(Problem.class,()->accounts.login(new Accounts.Credentials(null,"óther@fixture.test","Local-test-01"),req));
+        assertEquals(address,accounts.login(new Accounts.Credentials(null,"OTHER@fixture.test","Local-test-01"),req).email());
+    }
+
+    @Test void emailSignInIsSingleUseAndNeverElevatesToStaff() throws Exception {
+        String email="other@fixture.test";
+        var req=new MockHttpServletRequest();
+        String session=req.getSession().getId();
+        accounts.requestCode(new Accounts.EmailCode(EmailCodes.Purpose.LOGIN,email),req);
+        String code=capturedCode(EmailCodes.Purpose.LOGIN,email);
+        assertThrows(Problem.class,()->accounts.reset(new Accounts.Reset(email,code,"Change-123"),req));
+        var input=new Accounts.CodeLogin(email,code);
+        var user=accounts.emailLogin(input,req);
+        assertEquals("BUYER",user.role());
+        assertNotEquals(session,req.getSession().getId());
+        assertEquals(user,accounts.current(req.getSession()));
+        assertThrows(Problem.class,()->accounts.emailLogin(input,new MockHttpServletRequest()));
+        accounts.assign(new Accounts.Assignment(email,"SALES"),owner);
+        assertThrows(Problem.class,()->accounts.current(req.getSession()));
+        assertTrue(accounts.buyers(email,false).isEmpty());
+        assertTrue(accounts.buyers(accounts.current(owner).email(),false).isEmpty());
+    }
+
+    private GoogleSignIn googleFixture(GoogleIdentity.Identity identity){
+        var google=mock(GoogleIdentity.class);
+        when(google.clientId()).thenReturn("100-test.apps.googleusercontent.com");
+        when(google.verify(eq("test-credential"),anyString())).thenReturn(identity);
+        return new GoogleSignIn(accounts,codes,google,db,tx);
+    }
+    private GoogleSignIn.Result googleLogin(GoogleSignIn service,MockHttpServletRequest req){
+        service.start(req.getSession());
+        return service.login(new GoogleSignIn.Credential("test-credential"),req);
+    }
+
+    @Test void googleRequiresConfiguredClientVerifiedEmailAndSessionNonce(){
+        var req=new MockHttpServletRequest();
+        var disabled=new GoogleSignIn(accounts,codes,new GoogleIdentity(""),db,tx);
+        assertEquals("",disabled.methods(req.getSession()).clientId());
+        assertEquals(503,assertThrows(Problem.class,()->disabled.start(req.getSession())).status);
+        var google=new GoogleIdentity("123-test.apps.googleusercontent.com");
+        assertThrows(Problem.class,()->google.verify("invalid","nonce"));
+        var payload=new com.google.api.client.googleapis.auth.oauth2.GoogleIdToken.Payload();
+        payload.setSubject("google-1");
+        payload.setEmail("Person@Gmail.com");
+        payload.set("nonce","abc");
+        payload.setEmailVerified(false);
+        assertThrows(Problem.class,()->GoogleIdentity.verifiedClaims(payload,"abc"));
+        payload.setEmailVerified(true);
+        assertThrows(Problem.class,()->GoogleIdentity.verifiedClaims(payload,"xyz"));
+        var id=GoogleIdentity.verifiedClaims(payload,"abc");
+        assertEquals("person@gmail.com",id.email());
+        assertTrue(id.hosted());
+        payload.setEmail("person@external.test");
+        assertFalse(GoogleIdentity.verifiedClaims(payload,"abc").hosted());
+        var service=googleFixture(id);
+        var credential=new GoogleSignIn.Credential("test-credential");
+        assertThrows(Problem.class,()->service.login(credential,req));
+        req.getSession().setAttribute("googleChallenge",new GoogleSignIn.Challenge("abc",java.time.Instant.EPOCH));
+        assertThrows(Problem.class,()->service.login(credential,req));
+    }
+
+    @Test void googleSignupReusesSubjectAndAllowsFirstPasswordAndUnlink() throws Exception {
+        String email="qa-"+UUID.randomUUID()+"@gmail.com";
+        var service=googleFixture(new GoogleIdentity.Identity("test-"+UUID.randomUUID(),email,"Khách Google",true));
+        var req=new MockHttpServletRequest();
+        var user=googleLogin(service,req).user();
+        assertEquals("BUYER",user.role());
+        assertFalse(service.methods(req.getSession()).passwordSet());
+        var otherReq=new MockHttpServletRequest();
+        assertEquals(user,googleLogin(service,otherReq).user());
+        assertThrows(Problem.class,()->accounts.password(new Accounts.Password(null,"New-password-123",null),req));
+        accounts.requestCode(new Accounts.EmailCode(EmailCodes.Purpose.CHANGE,null),req);
+        accounts.password(new Accounts.Password(null,"New-password-123",capturedCode(EmailCodes.Purpose.CHANGE,email)),req);
+        assertTrue(service.methods(req.getSession()).passwordSet());
+        assertThrows(Problem.class,()->accounts.current(otherReq.getSession()));
+        var returning=new MockHttpServletRequest();
+        assertEquals(user,googleLogin(service,returning).user());
+        assertThrows(Problem.class,()->service.unlink(new GoogleSignIn.Password("Wrong-123"),req));
+        service.unlink(new GoogleSignIn.Password("New-password-123"),req);
+        assertFalse(service.methods(req.getSession()).googleLinked());
+        assertThrows(Problem.class,()->accounts.current(returning.getSession()));
+        assertEquals(user,accounts.login(new Accounts.Credentials(null,email,"New-password-123"),new MockHttpServletRequest()));
+    }
+
+    @Test void googleCannotClaimExistingEmailOrElevatedAccounts() {
+        String email="other@fixture.test";
+        var req=new MockHttpServletRequest();
+        var service=googleFixture(new GoogleIdentity.Identity("test-link",email,"Khách",false));
+        db.update("UPDATE accounts SET password_hash=? WHERE email=?",Accounts.hash("Local-password-01"),email);
+        var pending=googleLogin(service,req);
+        assertNull(pending.user());
+        assertNull(req.getSession().getAttribute("user"));
+        assertThrows(Problem.class,()->service.login(new GoogleSignIn.Credential("test-credential"),req));
+        assertThrows(Problem.class,()->service.link(new GoogleSignIn.Link(pending.ticket(),"Not-password-01"),req));
+        assertThrows(Problem.class,()->service.link(new GoogleSignIn.Link(pending.ticket(),"Local-password-01"),req));
+        var again=googleLogin(service,req);
+        var signed=service.link(new GoogleSignIn.Link(again.ticket(),"Local-password-01"),req);
+        assertEquals(email,signed.email());
+        assertTrue(service.methods(req.getSession()).passwordSet());
+        assertEquals(signed,googleLogin(service,new MockHttpServletRequest()).user());
+        accounts.assign(new Accounts.Assignment(email,"INVENTORY"),owner);
+        assertThrows(Problem.class,()->googleLogin(service,new MockHttpServletRequest()));
+        for(var address:List.of(accounts.current(owner).email(),"new@outside.test")){
+            var blocked=googleFixture(new GoogleIdentity.Identity("different",address,"Khách",false));
+            assertThrows(Problem.class,()->googleLogin(blocked,new MockHttpServletRequest()));
+        }
     }
     @Test void addressAndPassword() throws Exception {
         var d=new Accounts.Delivery("Khách hàng","0900000000","Địa chỉ nhận hàng mẫu");

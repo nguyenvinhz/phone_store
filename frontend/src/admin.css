@@ -130,8 +130,11 @@ dialog:has(.movement) {width:min(94vw,780px)}
 }
 @media(max-width:880px){
   .admin-header .navbar {gap:18px}
-  .selling .order-queues {display:flex;overflow:auto}
-  .selling .order-queues button {flex:none;gap:10px}
+  .order-queues {grid-template-columns:repeat(5,minmax(0,1fr));gap:7px;overflow:visible}
+  .order-queues button,.selling .order-queues button {display:flex;flex-direction:column-reverse;align-items:center;justify-content:center;gap:3px;padding:8px 4px;min-height:62px;min-width:0;text-align:center;border-radius:10px}
+  .order-queues svg {display:none}
+  .order-queues b,.selling .order-queues b {margin:0;font-size:18px}
+  .order-queues span {font-size:13px;line-height:1.25;text-wrap:balance}
   .stock-filter,.selling .orderfilter {grid-template-columns:repeat(3,minmax(0,1fr))}
   .stock-filter .desk-search,.selling .desk-search {grid-column:1/-1}
   .stock-table {max-height:none;border-radius:0;overflow:visible}
@@ -168,7 +171,12 @@ dialog:has(.movement) {width:min(94vw,780px)}
   .admin-header .navitem>span:first-child {display:none}
   .admin-header .word {font-size:21px}
   .admin-header .word img {width:27px}
-  .warehouse .retail-admin-links {flex-wrap:nowrap;overflow:auto;padding:2px 0;scrollbar-width:thin}
+  .warehouse .retail-admin-links {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px}
+  .retail-admin-links :is(button,a) {min-height:42px;white-space:normal;line-height:1.25;gap:6px;padding:6px 4px}
+  .retail-admin-links svg {color:var(--orange)}
+  .order-queues {grid-template-columns:repeat(6,minmax(0,1fr))}
+  .order-queues button {grid-column:span 2}
+  .order-queues button:nth-child(n+4) {grid-column:span 3;flex-direction:row;gap:8px;min-height:44px}
   .warehouse .inventory-panel {padding:14px;gap:12px}
   .inventory-tabs .choice,.inventory-tabs .primary {font-size:13px;min-height:36px;padding:0 10px}
   .inventory-tabs,.inventory-tabs .choices {gap:4px}
@@ -203,7 +211,23 @@ dialog:has(.movement) {width:min(94vw,780px)}
   .sale-tools {gap:5px 13px;justify-content:space-between}
   .sale-tools>small,.sale-tools .link {font-size:12px;gap:4px}
 }
+@media(max-width:480px){
+  .warehouse .retail-admin-links {grid-template-columns:repeat(2,minmax(0,1fr))}
+  .retail-admin-links :is(button,a) {justify-content:start;padding-inline:10px}
+  .order-queues span {font-size:12px}
+  .selling>.order-list-heading:first-child {font-size:14px;gap:6px}
+  .selling .sale-period {padding-inline:6px;min-height:40px}
+  .selling .order-list-heading>b {text-wrap:balance}
+}
+@media(max-width:400px){
+  .stock-filter,.selling .orderfilter {grid-template-columns:minmax(0,1fr)}
+  .sale-head {grid-template-columns:minmax(0,1.12fr) minmax(0,1fr)}
+  .inventory-tabs:has(.choice:nth-child(2)[aria-pressed=true]) {flex-wrap:wrap;gap:10px}
+  .inventory-tabs:has(.choice:nth-child(2)[aria-pressed=true]) .primary {width:100%}
+}
 @media(max-width:365px){
+  .retail-admin-links :is(button,a) {font-size:12px;padding-inline:7px}
+  .order-queues button:nth-child(n+4) {flex-wrap:wrap;gap:3px 6px}
   .admin-header .word img {display:none}
   .admin-header .navbar .navitem {padding:0 6px}
   .stock-table tr td:last-child {grid-column:1/-1}

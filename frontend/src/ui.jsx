@@ -127,8 +127,8 @@ export function Modal({title,children,close,wide=false}){
     <section className="modal"><div className="row between"><h2>{title}</h2>
     <button className="icon" onClick={close} aria-label="Đóng"><X/></button></div>{children}</section></dialog>
 }
-export function Empty({title='Chưa có sản phẩm',text,action,label='Tiếp tục mua sắm'}){
-  return <div className="box empty"><PackageOpen size={50}/><h2>{title}</h2>{text&&<p>{text}</p>}
+export function Empty({title='Chưa có sản phẩm',text,action,label='Tiếp tục mua sắm',icon:Icon=PackageOpen}){
+  return <div className="box empty"><Icon size={50} aria-hidden="true"/><h2>{title}</h2>{text&&<p>{text}</p>}
     <button className="primary" onClick={action||(()=>go())}>{label}</button></div>
 }
 export function Heading({title,back='home',children}){
