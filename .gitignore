@@ -19,3 +19,6 @@ frontend/dist/
 *.iml
 .DS_Store
 MobiGo-source.zip
+.agents/
+.claude/
+.codex/
