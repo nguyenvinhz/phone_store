@@ -97,7 +97,7 @@ export function useQuery(url,refreshMs=0){
   },[refreshMs])
   return [data,()=>reload(n=>n+1),error]
 }
-export function Mark(){return <span className="word"><img src="/mark.svg" alt=""/>Mobi<span>Go</span></span>}
+export function Mark(){return <span className="word"><img src="/mark.svg?v=2" alt=""/>Mobi<span>Go</span></span>}
 export function Phone({image,label='',className=''}) {
   const tile=/^(grid:)?(\d{1,2})$/.exec(image)
   if(!tile) return <img className={'phone '+className} src={image} alt={label} loading="lazy" decoding="async"/>
