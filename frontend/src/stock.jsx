@@ -98,9 +98,10 @@ function StockAdjustment({offer:o,close,done}){
           <button type="button" aria-pressed={sign===1} onClick={()=>direction(1)}><ArrowDownToLine size={17}/>Nhập thêm</button>
           <button type="button" aria-pressed={sign===-1} onClick={()=>direction(-1)}><ArrowUpFromLine size={17}/>Xuất bớt</button>
         </div>
+        <small>Phiếu này điều chỉnh kho chính. Muốn chuyển máy giữa các quầy, mở Tồn từng kho.</small>
         <Field name="quantity" type="number" min="1" max={sign===1?100000-o.stock:o.stock} step="1" label="Số máy" value={qty} onChange={e=>quantity(e.target.value)}/>
         <div className="movement-preview" aria-live="polite">
-          <span>Có thể bán <b>{o.stock} → {valid?after:'—'}</b></span>
+          <span>Tổng có thể bán <b>{o.stock} → {valid?after:'—'}</b></span>
           <small>{o.reserved} máy đang giữ cho đơn, đã trừ khỏi tồn bán.</small>
           {!valid&&<Fail message={after<0?'Số máy xuất vượt tồn bán.':after>100000?'Tồn tối đa 100.000 máy.':'Nhập số nguyên dương.'}/>}
         </div>

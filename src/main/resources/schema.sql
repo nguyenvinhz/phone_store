@@ -260,6 +260,47 @@ CREATE TABLE IF NOT EXISTS order_shipments(
  UNIQUE(carrier,tracking),
  FOREIGN KEY(code) REFERENCES orders(code)
 );
+-- offers.stock is the sellable total. The central balance is the unassigned remainder.
+CREATE TABLE IF NOT EXISTS branch_stock(
+ offer BIGINT NOT NULL,
+ location_id BIGINT NOT NULL,
+ units INT NOT NULL CHECK(units>=0),
+ PRIMARY KEY(offer,location_id),
+ FOREIGN KEY(offer) REFERENCES offers(id),
+ FOREIGN KEY(location_id) REFERENCES pickup_locations(id)
+);
+CREATE TABLE IF NOT EXISTS branch_transfers(
+ id BIGINT AUTO_INCREMENT PRIMARY KEY,
+ offer BIGINT NOT NULL,
+ from_id BIGINT NULL,
+ to_id BIGINT NULL,
+ qty INT NOT NULL CHECK(qty>0),
+ operator_id BIGINT NOT NULL,
+ reason VARCHAR(250) NOT NULL,
+ created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+ INDEX(offer,id),
+ FOREIGN KEY(offer) REFERENCES offers(id),
+ FOREIGN KEY(from_id) REFERENCES pickup_locations(id),
+ FOREIGN KEY(to_id) REFERENCES pickup_locations(id),
+ FOREIGN KEY(operator_id) REFERENCES accounts(id)
+);
+CREATE TABLE IF NOT EXISTS branch_allocations(
+ code CHAR(15) NOT NULL,
+ offer BIGINT NOT NULL,
+ location_id BIGINT NOT NULL,
+ qty INT NOT NULL CHECK(qty>0),
+ PRIMARY KEY(code,offer,location_id),
+ FOREIGN KEY(code,offer) REFERENCES order_lines(code,offer) ON DELETE CASCADE,
+ FOREIGN KEY(location_id) REFERENCES pickup_locations(id)
+);
+CREATE TABLE IF NOT EXISTS carrier_updates(
+ code CHAR(15) PRIMARY KEY,
+ state VARCHAR(50) NOT NULL,
+ detail VARCHAR(140) NOT NULL,
+ event_at BIGINT NOT NULL,
+ checked_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+ FOREIGN KEY(code) REFERENCES order_shipments(code) ON DELETE CASCADE
+);
 CREATE TABLE IF NOT EXISTS order_events(
  id BIGINT AUTO_INCREMENT PRIMARY KEY,
  code CHAR(15) NOT NULL,

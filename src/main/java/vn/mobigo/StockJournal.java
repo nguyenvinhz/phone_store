@@ -41,6 +41,7 @@ class StockJournal {
         int before=rows.getFirst(),after=before+input.delta;
         check(after>=0,"Số máy xuất vượt quá số máy có thể bán.");
         check(after<=100000,"Tồn sau khi nhập không được vượt 100.000 máy.");
+        Branches.checkTotal(db,offer,after);
         db.update("UPDATE offers SET stock=?,version=version+1 WHERE id=?",after,offer);
         StockClosing.offers(db,shop.live(),List.of(offer));
         recordChange(db,offer,operator.id(),input.delta>0?"IN":"OUT",before,after,reason);

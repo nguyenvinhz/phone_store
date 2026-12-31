@@ -420,7 +420,8 @@ export function Checkout({direct,changeDirect}){
         </section>}
         {parcels?.map(p=><div className="parcel" key="order">
           {p.lines.map(l=><p className="quote-item" key={l.id}>
-            <Phone offer={lines.find(row=>row.id===l.id)?.offer}/><span>{l.label}<b>{l.qty} × {money(l.price)}</b></span>
+            <Phone offer={lines.find(row=>row.id===l.id)?.offer}/><span>{l.label}<b>{l.qty} × {money(l.price)}</b>
+              {pickupMode&&pickup&&!pickup.appointment&&l.inStore!=null&&<small>{l.inStore?'Đủ máy tại quầy đã chọn':'Cần chuẩn bị thêm máy từ kho khác'}</small>}</span>
           </p>)}
           <div className="row between"><span>Tiền hàng</span>{money(p.subtotal)}</div>
           <div className="row between"><span>{pickupMode?'Phí nhận tại quầy':'Phí giao'}</span>{money(p.shipping)}</div>

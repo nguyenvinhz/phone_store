@@ -70,6 +70,8 @@ export function Sale({order:o,state,method,actions,reload,shipment,details,alert
           <small>{internal?i.qty+' máy':i.qty+' × '+money(i.price)}
             {user.role==='ADMIN'&&<> · <a className="link" href={'#management/'+i.offer}>Xem kho #{i.offer}</a></>}
           </small>
+          {i.sources?.length>0&&<small>Nguồn hàng · {[...i.sources.map(s=>s.name+' × '+s.qty),
+            ...(i.qty>sum(i.sources,s=>s.qty)?['Kho chính × '+(i.qty-sum(i.sources,s=>s.qty))]:[])].join(' · ')}</small>}
         </div>
       </div>)}</div>
       <div>{details}</div>

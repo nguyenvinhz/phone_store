@@ -32,6 +32,8 @@ class Orders {
         this.tx=tx;
     }
 
+    @org.springframework.beans.factory.annotation.Autowired private CarrierGateway carriers;
+
     @GetMapping
     @Transactional(readOnly=true)
     List<Map<String,Object>> list(@RequestParam(defaultValue="false") boolean sales,HttpSession session) {
@@ -73,7 +75,8 @@ class Orders {
                 TIMESTAMPDIFF(SECOND,NOW(),h.expires) AS pickupSecondsLeft,
                 COALESCE(d.amount,0) AS deposit,IF(p.state='PAID' OR x.deposit_confirmed,COALESCE(d.amount,0),0) AS depositPaid,
                 b.code IS NOT NULL AS invoiceRequested,b.source IS NOT NULL AS invoiceIssued,
-                sh.carrier,sh.tracking,UNIX_TIMESTAMP(sh.dispatched)*1000 AS dispatchedMs
+                sh.carrier,sh.tracking,UNIX_TIMESTAMP(sh.dispatched)*1000 AS dispatchedMs,
+                cu.detail AS carrierStatus,cu.event_at AS carrierEventMs,UNIX_TIMESTAMP(cu.checked_at)*1000 AS carrierCheckedMs
             FROM orders t
             LEFT JOIN payos_payments p ON p.buyer=t.buyer AND p.token=t.token
             LEFT JOIN order_pickups k ON k.code=t.code
@@ -85,6 +88,7 @@ class Orders {
             LEFT JOIN installment_requests f ON f.order_code=t.code
             LEFT JOIN order_invoices b ON b.code=t.code
             LEFT JOIN order_shipments sh ON sh.code=t.code
+            LEFT JOIN carrier_updates cu ON cu.code=t.code
             WHERE (? OR (t.buyer=? AND w.code IS NULL)) AND (? IS NULL OR t.code=?) AND %s
             ORDER BY t.created DESC,t.code
             """.formatted(Warranties.OPEN,HELD,shop.orderScope("t")),!shop.live(),shop.live(),sales,sales,user.id(),code,code);
@@ -97,6 +101,15 @@ class Orders {
             JOIN models m ON m.id=o.model LEFT JOIN reviews r ON r.code=l.code AND r.offer=l.offer
             WHERE l.code IN (
             """+keys+") ORDER BY l.code,l.offer",codes);
+        if(sales){
+            var allocations=db.queryForList("""
+                SELECT a.code,a.offer,a.qty,p.name FROM branch_allocations a JOIN pickup_locations p ON p.id=a.location_id
+                WHERE a.code IN (
+                """+keys+") ORDER BY a.code,a.offer,a.location_id",codes);
+            var byLine=new HashMap<String,List<Map<String,Object>>>();
+            for(var a:allocations)byLine.computeIfAbsent(a.get("code")+":"+a.get("offer"),k->new ArrayList<>()).add(a);
+            for(var line:lines)line.put("sources",byLine.getOrDefault(line.get("code")+":"+line.get("offer"),List.of()));
+        }
         var events=db.queryForList("SELECT code,status,reason,created,UNIX_TIMESTAMP(created)*1000 AS createdMs FROM order_events WHERE code IN ("+keys+") ORDER BY id",codes);
         var itemsByOrder=byOrder(lines);
         var historyByOrder=byOrder(events);
@@ -115,6 +128,10 @@ class Orders {
             boolean own=((Number)row.remove("buyerId")).longValue()==user.id();
             if(sales&&!own)row.put("staffNotes",notesByOrder.getOrDefault(row.get("code"),List.of()));
             if(!sales)row.remove("holdsStock");
+            if(sales&&!own&&row.get("carrier") instanceof String carrier&&"SHIPPING".equals(row.get("status"))){
+                String platform=CarrierSync.standardName(carrier);
+                if(Set.of("GHN","GHTK").contains(platform))row.put("canSync",carriers!=null&&carriers.configured(platform));
+            }
             row.put("canRecordRefund",due && sales && user.admin() && !own);
             row.put("canProcess",sales && (!own||"INTERNAL".equals(row.get("payment"))) && (user.admin() || !"RETURN_REQUESTED".equals(row.get("status"))));
             row.put("items",itemsByOrder.getOrDefault(row.get("code"),List.of()));
@@ -167,6 +184,7 @@ class Orders {
                 "Nhập tên đơn vị vận chuyển hoặc chọn MobiGo tự giao.");
             check(tracking.matches("[a-zA-Z0-9][a-zA-Z0-9_.-]{2,47}"),"Mã vận đơn chỉ gồm chữ, số, dấu chấm, gạch dưới hoặc gạch ngang.");
         }
+        carrier=CarrierSync.standardName(carrier);
         try{
             db.update("INSERT INTO order_shipments(code,carrier,tracking) VALUES(?,?,?)",code,carrier,tracking);
         }catch(org.springframework.dao.DuplicateKeyException duplicate){

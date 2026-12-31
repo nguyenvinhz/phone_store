@@ -29,7 +29,7 @@ class InventoryImport {
                   long price,int stock,boolean hidden,int version) {}
     record Report(List<Change> changes,List<Issue> errors,int unchanged,Long importId) {}
     private record Item(long id,String name,int storage,String color,boolean used,int version,
-                        long price,int stock,boolean verified,boolean hidden,boolean opening) {}
+                        long price,int stock,boolean verified,boolean hidden,boolean opening,int atBranches) {}
 
     @GetMapping
     List<Map<String,Object>> history(HttpSession session){
@@ -115,20 +115,21 @@ class InventoryImport {
             args.addAll(selected.keySet());
             String query=sample?"""
                 SELECT o.id,m.name,o.storage,o.color,e.preowned,COALESCE(rev.revision,0),s.price,b.available,
-                  TRUE,NOT(o.active AND m.active),FALSE
+                  TRUE,NOT(o.active AND m.active),FALSE,0
                 FROM offers o JOIN models m ON m.id=o.model LEFT JOIN model_editions e ON e.model=m.id
                 JOIN sample_inventory s ON s.offer=o.id JOIN sample_order_stock b ON b.offer=o.id
                 LEFT JOIN sample_stock_revisions rev ON rev.offer=o.id
                 LEFT JOIN verified_offers v ON v.offer=o.id WHERE v.offer IS NULL AND o.seller=? AND o.id IN (
                 """:"""
                 SELECT o.id,m.name,o.storage,o.color,e.preowned,o.version,o.price,o.stock,
-                  (? OR v.offer IS NOT NULL),NOT(o.active AND m.active),s0.offer IS NOT NULL
+                  (? OR v.offer IS NOT NULL),NOT(o.active AND m.active),s0.offer IS NOT NULL,
+                  COALESCE((SELECT SUM(b.units) FROM branch_stock b WHERE b.offer=o.id),0)
                 FROM offers o JOIN models m ON m.id=o.model LEFT JOIN model_editions e ON e.model=m.id
                 LEFT JOIN opening_stock s0 ON s0.offer=o.id LEFT JOIN verified_offers v ON v.offer=o.id WHERE o.seller=? AND o.id IN (
                 """;
             var found=db.query(query+slots+") ORDER BY o.id"+(save?" FOR UPDATE":""),
                 (r,n)->new Item(r.getLong(1),r.getString(2),r.getInt(3),r.getString(4),r.getBoolean(5),
-                    r.getInt(6),r.getLong(7),r.getInt(8),r.getBoolean(9),r.getBoolean(10),r.getBoolean(11)),args.toArray());
+                    r.getInt(6),r.getLong(7),r.getInt(8),r.getBoolean(9),r.getBoolean(10),r.getBoolean(11),r.getInt(12)),args.toArray());
             for(var item:found)items.put(item.id,item);
         }
         int unchanged=0;
@@ -143,6 +144,7 @@ class InventoryImport {
                 check(item.verified||(!blank(row.price)&&!blank(row.stock)),"Lần kiểm kho đầu cần cả giá bán và tồn kho.");
                 long price=blank(row.price)?item.price:number(row.price,100000,500000000,"Giá bán phải là số nguyên từ 100.000 đến 500.000.000 đồng.");
                 int stock=blank(row.stock)?item.stock:(int)number(row.stock,0,100000,"Tồn kho phải là số nguyên từ 0 đến 100.000.");
+                check(stock>=item.atBranches,"Tồn mới thấp hơn số máy tại quầy. Điều chuyển về kho chính trước.");
                 if(item.verified&&item.price==price&&item.stock==stock){unchanged++;continue;}
                 changes.add(new Change(row.line,item.id,item.name,item.storage,item.color,
                     item.verified||item.opening?item.price:null,item.verified||item.opening?item.stock:null,price,stock,item.hidden,item.version));

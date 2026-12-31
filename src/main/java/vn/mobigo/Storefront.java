@@ -151,6 +151,7 @@ class Storefront {
             SET o.stock=o.stock+l.qty,o.version=o.version+1 WHERE l.code=?
             AND (? OR EXISTS(SELECT 1 FROM live_orders t WHERE t.code=l.code))
             """,code,!live);
+        Branches.restore(db,code,live);
         StockClosing.order(db,live,code);
     }
 

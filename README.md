@@ -79,6 +79,13 @@ npm.cmd --prefix frontend run build
 
 Nếu sử dụng MySQL riêng, tạo schema rỗng, cấu hình `SPRING_DATASOURCE_URL`, `SPRING_DATASOURCE_USERNAME`, `SPRING_DATASOURCE_PASSWORD` và `MOBIGO_SEED_PASSWORD` ít nhất 12 ký tự. Build React rồi chạy bằng Maven thay cho script khởi tạo MySQL cục bộ. Dùng schema phát triển tách biệt cho cấu hình mặc định. Máy chủ AWS không tạo tài khoản người mua mẫu hoặc điểm nhận mẫu.
 
+## Kho và kết nối vận chuyển
+
+- Mở **Kho hàng → Tồn từng kho** để tra từng điểm, ghi nhận bàn giao và tra lịch sử. Đơn mua và phiếu điều chuyển dùng cùng số phiên bản kho để tránh ghi đè. Quầy vật lý phải được mở ở **Điểm nhận hàng**. Mở **Gợi ý nhập hàng** để ước lượng theo 28 ngày trọn vẹn gần nhất.
+- Khai báo biến môi trường riêng của máy chủ theo hợp đồng của cửa hàng. [GHN](https://developer.ghn.vn/vi/docs/order/info) cần `MOBIGO_GHN_TOKEN` và `MOBIGO_GHN_SHOP_ID`. [GHTK](https://api.ghtk.vn/docs/submit-order/tracking-status/) cần `MOBIGO_GHTK_TOKEN` và `MOBIGO_GHTK_SOURCE` (mã đối tác). Không đưa bí mật vào mã nguồn hoặc giao diện. Khởi động lại dịch vụ khi đổi cấu hình.
+- Trong **Đơn bán → Bắt đầu giao**, chọn đối tác, nhập GHN hoặc GHTK cùng mã vận đơn do hãng cấp. Tra cứu qua HTTPS khi nhấn **Đồng bộ vận đơn** hoặc theo đợt mỗi 5 phút. MobiGo chỉ đọc trạng thái, không tạo vận đơn hoặc chốt thu tiền thay nhân viên. Không cấu hình thì vẫn ghi nhận và đối soát thủ công.
+- Khi chạy `npm run test:server`, mở cửa sổ lệnh khác và dùng `npm run test:branches` để kiểm tra điều chuyển, gợi ý và giao diện trên dữ liệu thử cục bộ.
+
 ## Kiểm tra lại
 
 ```powershell

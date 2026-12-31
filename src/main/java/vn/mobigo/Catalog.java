@@ -222,6 +222,7 @@ class Catalog {
             var before=db.queryForList("SELECT stock FROM offers WHERE id=? AND seller=? AND version=? FOR UPDATE",
                 Integer.class,id,u.id(),o.version);
             if(before.isEmpty())throw new Problem(409,"Phiên bản không hợp lệ hoặc tồn kho vừa thay đổi. Hãy tải lại kho.");
+            Branches.checkTotal(db,id,o.stock);
             db.update("""
                 UPDATE offers SET price=?,original=?,stock=?,active=?,version=version+1
                 WHERE id=? AND seller=? AND version=?

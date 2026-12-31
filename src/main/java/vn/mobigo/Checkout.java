@@ -50,8 +50,8 @@ class Checkout {
             return pickupLocation==null?delivery:"Pickup %d v%d: %s".formatted(pickupLocation,pickupVersion,delivery);
         }
     }
-    record Line(long id,String label,int stock,long price,int qty,boolean openingStock) {
-        Line(long id,String label,int stock,long price,int qty){this(id,label,stock,price,qty,false);}
+    record Line(long id,String label,int stock,long price,int qty,boolean openingStock,Boolean inStore) {
+        Line(long id,String label,int stock,long price,int qty){this(id,label,stock,price,qty,false,null);}
     }
     record Parcel(long subtotal,long discount,long shipping,long total,long deposit,long balance,List<Line> lines) {}
     private record Pickup(long id,String name,String address,String hours) {}
@@ -102,15 +102,16 @@ class Checkout {
         for(Item item:sortedItems(r.items)) {
             var rows=db.query("""
                 SELECT o.id,CONCAT(m.name,IF(e.preowned,' · Cũ',''),' · ',o.storage,' GB · ',o.color),o.stock,o.price,
-                    s.offer IS NOT NULL AND v.offer IS NULL
+                    s.offer IS NOT NULL AND v.offer IS NULL,
+                    IF(? IS NULL,NULL,COALESCE((SELECT b.units FROM branch_stock b WHERE b.offer=o.id AND b.location_id=?),0)>=?)
                 FROM offers o JOIN models m ON m.id=o.model
                 LEFT JOIN model_editions e ON e.model=m.id
                 LEFT JOIN opening_stock s ON s.offer=o.id LEFT JOIN verified_offers v ON v.offer=o.id
                 WHERE o.id=? AND o.seller=? AND o.active AND m.active
                 AND (? OR v.offer IS NOT NULL OR s.offer IS NOT NULL)
                 """+(lock?" FOR UPDATE":""),
-                (rs,n)->new Line(rs.getLong(1),rs.getString(2),rs.getInt(3),rs.getLong(4),item.qty,rs.getBoolean(5)),
-                item.offer,Accounts.OWNER,!shop.live());
+                (rs,n)->new Line(rs.getLong(1),rs.getString(2),rs.getInt(3),rs.getLong(4),item.qty,rs.getBoolean(5),rs.getObject(6,Boolean.class)),
+                r.pickupLocation,r.pickupLocation,item.qty,item.offer,Accounts.OWNER,!shop.live());
             if(rows.isEmpty()) throw new Problem(409,"Sản phẩm đã ngừng bán. Vui lòng cập nhật giỏ hàng.");
             var line=rows.getFirst();
             if(line.stock<item.qty) throw new Problem(409,line.label+" chỉ còn "+line.stock+" máy.");
@@ -206,6 +207,7 @@ class Checkout {
             if(db.update("UPDATE offers SET stock=stock-?,version=version+1 WHERE id=? AND stock>=?",
                 l.qty,l.id,l.qty)!=1) throw new Problem(409,"Sản phẩm vừa hết hàng.");
             db.update("INSERT INTO order_lines VALUES(?,?,?,?,?)",code,l.id,l.label,l.price,l.qty);
+            Branches.reserve(db,code,l.id,l.stock,l.qty,pickup==null?null:pickup.id);
         }
         StockClosing.order(db,shop.live(),code);
         db.update("INSERT INTO order_events(code,status,actor,reason) VALUES(?,?,?,'')",code,status,buyer);

@@ -113,6 +113,7 @@ class CustomerOrderImport {
         for(var line:lines)if(((Number)line.get("available")).intValue()!=1||
             ((Number)line.get("stock")).intValue()<((Number)line.get("qty")).intValue())return false;
         for(var line:lines){
+            Branches.reserve(db,code,((Number)line.get("id")).longValue(),((Number)line.get("stock")).intValue(),((Number)line.get("qty")).intValue(),null);
             if(db.update("UPDATE offers SET stock=stock-?,version=version+1 WHERE id=? AND stock>=?",
                 line.get("qty"),line.get("id"),line.get("qty"))!=1)throw new IllegalStateException("Reservation conflict");
         }

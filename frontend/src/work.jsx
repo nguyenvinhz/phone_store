@@ -4,6 +4,7 @@ import {PreorderDesk} from './preorders'
 import {Store,Package,Plus,RefreshCw,Pencil,Star,ShoppingCart,ShieldCheck,Check,Truck,ClipboardCheck,CheckCircle2,XCircle,RotateCcw,Copy,Clock3,MapPin,Search,FileText,CreditCard,Repeat2} from 'lucide-react'
 import {useStore,money,size,go,api,Phone,Modal,Empty,Heading,Fail,Busy,Field,formData,useQuery,normalize,sum,storeTime as date} from './ui'
 import {Sale,needsAction,firstOrderDay} from './sales'
+import {BranchStock,Replenishment} from './branches'
 import {StockList} from './stock'
 import {StockSheet,StaffButton} from './operations'
 import {BusinessDesk} from './business'
@@ -69,7 +70,8 @@ function PackingList({order}){
       </div>
     </fieldset>
     {inHouse?<small>Dùng mã đơn hàng làm mã giao hàng của MobiGo.</small>:<>
-      <Field name="carrier" label="Đơn vị vận chuyển" minLength={2} maxLength={64}/>
+      <Field name="carrier" label="Đơn vị vận chuyển" list="shipping-carriers" placeholder="GHN, GHTK hoặc hãng khác" minLength={2} maxLength={64}/>
+      <datalist id="shipping-carriers"><option value="GHN"/><option value="GHTK"/></datalist>
       <Field name="tracking" label="Mã vận đơn" minLength={3} maxLength={48}/>
       <small>Khách xem được tên đơn vị và mã vận đơn. Không nhập thông tin cá nhân của tài xế.</small>
     </>}
@@ -175,7 +177,15 @@ function SalesSummary({orders}){
     <div><dt>Chờ đối soát hoàn tiền</dt><dd>{money(sum(refunds,o=>o.refundAmount??o.total))}</dd></div>
   </dl>
 }
-function Shipment({order:o}){
+function Shipment({order:o,sales,reload}){
+  const [syncing,wait]=useState(false)
+  const [problem,fail]=useState('')
+  async function sync(){
+    wait(true);fail('')
+    try{await api('orders/'+o.code+'/carrier',{});reload();notify('Đã cập nhật thông tin từ hãng')}
+    catch(err){fail(err.message)}
+    finally{wait(false)}
+  }
   const {notify}=useStore()
   const confirmed=o.events.find(e=>e.status==='CONFIRMED')
   const moving=['CONFIRMED','SHIPPING'].includes(o.status)
@@ -192,7 +202,14 @@ function Shipment({order:o}){
       <b>{o.carrier|| (o.status==='CONFIRMED'?'Đang chuẩn bị hàng':'Đang vận chuyển')}</b>
       {o.tracking&&<span> · Mã vận đơn <b>{o.tracking}</b></span>}
       {o.dispatchedMs&&<small>Bàn giao lúc {date(Number(o.dispatchedMs))}</small>}
-      {moving&&!!start&&<small>Dự kiến nhận {o.shipping?format(1)+' – '+format(2):format(3)+' – '+format(5)} · {o.shipping?'Giao nhanh':'Giao tiêu chuẩn'}</small>}
+      {o.carrierStatus&&<small><b>{o.carrier} · {o.carrierStatus}</b> · {date(Number(o.carrierEventMs))}</small>}
+      {sales&&o.canProcess&&o.canSync===false&&<small>Chưa kết nối API {o.carrier}. Đối chiếu vận đơn với hãng trước khi xác nhận.</small>}
+      {sales&&o.canProcess&&o.canSync&&<>
+        <button className="link carrier-sync" disabled={syncing} onClick={sync}><RefreshCw size={15}/>{syncing?'Đang tra cứu…':'Đồng bộ vận đơn'}</button>
+        {o.carrierCheckedMs&&<small>Đã tra cứu lúc {date(Number(o.carrierCheckedMs))}. Kiểm tra tiền thu hoặc máy trả trước khi chốt đơn.</small>}
+        <Fail message={problem}/>
+      </>}
+      {moving&&!!start&&!o.carrierStatus&&<small>Dự kiến nhận {o.shipping?format(1)+' – '+format(2):format(3)+' – '+format(5)} · {o.shipping?'Giao nhanh':'Giao tiêu chuẩn'}</small>}
     </div>
     {o.tracking&&<button className="icon" aria-label="Sao chép mã vận đơn" onClick={copy}><Copy size={18}/></button>}
   </div>
@@ -359,7 +376,7 @@ export function Orders({sales=false,initialCode='',heldOffer=0}){
             <p className="hint">Còn thanh toán {money(o.balance)} khi nhận máy.</p>}
           {sales&&trial&&o.status==='AWAITING_PAYMENT'&&<small>Hết hạn {date(Number(o.pickupExpires))}</small>}
         </>
-        const shipment=!pickup&&!internal&&!trial&&<Shipment order={o}/>
+        const shipment=!pickup&&!internal&&!trial&&<Shipment order={o} sales={sales} reload={reload}/>
         if(sales)return <Sale key={o.code} order={o} state={stateTitle(o.status,pickup,deposit)} method={method}
           actions={actionButtons} reload={reload} shipment={shipment} alerts={alerts} details={details}/>
         return <article className="box stack order" key={o.code} data-state={o.status}>
@@ -456,7 +473,7 @@ function Edit({data,models,close,done}){
         {!!data.unverified&&<p className="hint">{data.referencePrice?'Giá tham khảo '+money(data.referencePrice)+'. ':''}Nhập giá bán của MobiGo và số máy thực tế có thể bán sau khi trừ các đơn đã giữ.</p>}
         <Field name="original" label="Giá niêm yết (₫)" type="number" min="100000" max="500000000" required={false} placeholder="Mặc định bằng giá bán" defaultValue={data.unverified?'':data.original}/>
         <Field name="price" label="Giá bán (₫)" type="number" min="100000" max="500000000" defaultValue={data.unverified?data.listingPrice??'':data.price}/>
-        <Field name="stock" label="Tồn có thể bán (đã trừ máy đang giữ)" type="number" min="0" max="100000" defaultValue={data.unverified?'':data.stock}/>
+        <Field name="stock" label="Tổng tồn có thể bán tại tất cả kho" type="number" min="0" max="100000" defaultValue={data.unverified?'':data.stock}/>
         </>}
         <label className="row"><input type="checkbox" name="active" defaultChecked={!data.id||!!+data.active}/>Hiển thị phiên bản</label>
         {store?.live&&!online&&<label className="row"><input type="checkbox" name="confirmed" required/>Tôi đã xác nhận giá và số lượng thực tế</label>}
@@ -496,10 +513,10 @@ export function Management({initialOffer}){
     <BusinessDesk reloadInventory={reload} key={inventory.offers.reduce((n,o)=>n+o.version+1,0)} select={showDemand}/></>}
     <div className="stack box inventory-panel" ref={inventoryPanel} tabIndex={-1} role="region" aria-label="Danh sách trong kho">
       <div className="row between inventory-tabs"><div className="choices">
-        {(owner?['Kho hàng','Mẫu máy']:['Kho hàng']).map(t=><button className={'choice '+(tab===t?'selected':'')} key={t} aria-pressed={tab===t} onClick={()=>{setTab(t);selectOffer(null);search('')}}>{t}</button>)}</div>
-        {owner&&<button className="primary" onClick={()=>open(tab==='Mẫu máy'?'model':{})}><Plus size={17}/>{tab==='Mẫu máy'?'Thêm mẫu máy':'Đăng bán'}</button>}
+        {(owner?['Kho hàng','Mẫu máy','Tồn từng kho','Gợi ý nhập hàng']:['Kho hàng','Tồn từng kho','Gợi ý nhập hàng']).map(t=><button className={'choice '+(tab===t?'selected':'')} key={t} aria-pressed={tab===t} onClick={()=>{setTab(t);selectOffer(null);search('')}}>{t}</button>)}</div>
+        {owner&&['Kho hàng','Mẫu máy'].includes(tab)&&<button className="primary" onClick={()=>open(tab==='Mẫu máy'?'model':{})}><Plus size={17}/>{tab==='Mẫu máy'?'Thêm mẫu máy':'Đăng bán'}</button>}
       </div>
-      {tab==='Kho hàng'?<>
+      {tab==='Tồn từng kho'?<BranchStock updated={updated} owner={owner}/>:tab==='Gợi ý nhập hàng'?<Replenishment select={showDemand}/>:tab==='Kho hàng'?<>
         <StockSheet sampleCount={offers.filter(o=>o.sampleStock!=null).length} count={offers.length} done={updated}/>
         <StockList offers={offers} models={models} owner={owner} edit={open} selected={selectedOffer}
           clearSelected={()=>selectOffer(null)} updated={updated}/>

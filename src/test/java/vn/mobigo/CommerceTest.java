@@ -103,6 +103,174 @@ class CommerceTest {
     @Autowired InventoryImport imports;
     @Autowired StockJournal journal;
     @Autowired Overview overview;
+    @Autowired Branches branches;
+
+    long counter(String name){
+        pickupLocations.create(new PickupLocations.Settings(name,"12 Đường thử nghiệm, TP.HCM","9h–18h",true,0),owner);
+        return db.queryForObject("SELECT id FROM pickup_locations WHERE name=?",Long.class,name);
+    }
+    int units(long id){
+        return db.queryForObject("SELECT COALESCE(SUM(units),0) FROM branch_stock WHERE offer=? AND location_id=?",Integer.class,first,id);
+    }
+    Branches.Move transfer(int version,long from,long to,int qty){
+        return new Branches.Move(version,from,to,qty,"Kiểm kê và bàn giao");
+    }
+    @Test void transfersKeepTheTotalAndRejectOldOrIneligibleMoves(){
+        long a=counter("Điểm thử A"),b=counter("Điểm thử B");
+        assertThrows(Problem.class,()->branches.stock(buyer));
+        assertThrows(Problem.class,()->branches.transfer(first,transfer(0,0,a,1),buyer));
+        assertThrows(Problem.class,()->branches.transfer(first,transfer(0,a,a,1),owner));
+        assertThrows(Problem.class,()->branches.transfer(first,transfer(0,0,b,3),owner));
+        branches.transfer(first,transfer(0,0,a,2),owner);
+        assertEquals(409,assertThrows(Problem.class,()->branches.transfer(first,transfer(0,a,b,1),owner)).status);
+        branches.transfer(first,transfer(1,a,b,1),owner);
+        assertEquals(1,units(a));
+        assertEquals(1,units(b));
+        assertEquals(2,stock(first));
+        branches.transfer(first,transfer(2,b,0,1),owner);
+        assertEquals(0,units(b));
+        assertEquals(2,stock(first));
+        assertEquals(3,db.queryForObject("SELECT COUNT(*) FROM branch_transfers WHERE offer=?",Integer.class,first));
+    }
+
+    @Test void pickupConsumesLocalFirstAndCancellationRestoresItsSource() throws Exception {
+        long a=counter("Quầy ưu tiên");
+        branches.transfer(first,transfer(0,0,a,1),owner);
+        var r=new Checkout.Request(UUID.randomUUID(),"Khách thử","0900000000","","","",false,List.of(item()),a,0);
+        assertEquals(Boolean.TRUE,checkout.quote(r,buyer).getFirst().lines().getFirst().inStore());
+        String code=checkout.checkout(r,buyer).getFirst();
+        assertEquals(Boolean.FALSE,checkout.quote(r,buyer).getFirst().lines().getFirst().inStore());
+        assertEquals(0,units(a));
+        assertThrows(Problem.class,()->pickupLocations.update(a,new PickupLocations.Settings("Quầy ưu tiên","12 Đường thử nghiệm, TP.HCM","9h–18h",false,0),owner));
+        assertEquals(1,stock(first));
+        assertEquals(code,checkout.checkout(r,buyer).getFirst());
+        var item=(Map<?,?>)((List<?>)orders.receipt(code,buyer).get("items")).getFirst();
+        assertFalse(item.containsKey("sources"));
+        var detail=(Map<?,?>)((List<?>)ticket(orders,owner,true,code).get("items")).getFirst();
+        assertTrue(detail.get("sources").toString().contains("Quầy ưu tiên"));
+        orders.transition(code,new Orders.Change("CANCELLED",""),buyer);
+        assertEquals(1,units(a));
+        assertEquals(2,stock(first));
+        assertThrows(Problem.class,()->orders.transition(code,new Orders.Change("CANCELLED",""),buyer));
+        assertEquals(1,units(a));
+    }
+
+    @Test void centralAndBranchQuantitiesSurviveFailedDelivery() throws Exception {
+        long a=counter("Quầy giao hàng");
+        branches.transfer(first,transfer(0,0,a,1),owner);
+        var r=request("",new Checkout.Item(first,2,10000000));
+        assertNull(checkout.quote(r,buyer).getFirst().lines().getFirst().inStore());
+        String code=checkout.checkout(r,buyer).getFirst();
+        assertEquals(0,units(a));assertEquals(0,stock(first));
+        move(code,"CONFIRMED");move(code,"SHIPPING");move(code,"UNDELIVERED");
+        assertEquals(1,units(a));assertEquals(2,stock(first));
+        var next=buy();
+        assertEquals(1,units(a));
+        assertEquals(1,stock(first));
+        deliver(next);
+        assertEquals(1,units(a));
+    }
+
+    @Test void forecastOmitsInternalAndTrialOrdersAndOldSales() throws Exception {
+        for(var category:List.of("internal","trial","old")){
+            db.update("UPDATE offers SET stock=10 WHERE id=?",first);
+            String code=buy();deliver(code);
+            db.update("UPDATE orders SET delivered=NOW()-INTERVAL 3 DAY WHERE code=?",code);
+            if(category.equals("internal"))db.update("INSERT INTO internal_orders(code) VALUES(?)",code);
+            if(category.equals("trial"))db.update("INSERT INTO trial_orders(code,allocated,deposit_confirmed) VALUES(?,true,false)",code);
+            if(category.equals("old"))db.update("UPDATE orders SET delivered=NOW()-INTERVAL 30 DAY WHERE code=?",code);
+        }
+        assertTrue(branches.plan(7,owner).items().stream().noneMatch(x->x.id()==first));
+    }
+
+    @Test void adjustmentsAndSpreadsheetRespectAssignedUnits(){
+        long a=counter("Quầy kiểm kê");
+        branches.transfer(first,transfer(0,0,a,2),owner);
+        assertThrows(Problem.class,()->journal.adjust(first,new StockJournal.Adjustment(1,-1,"Xuất máy"),owner));
+        assertThrows(Problem.class,()->catalog.save(new Catalog.Offer(first,1,"Xanh",256,10000000,10000000,1,true,1,true),owner));
+        var sheet=new InventoryImport.Sheet(List.of(row(2,first,"","1"),row(3,second,"","7")),true);
+        assertEquals(1,imports.preview(sheet,owner).errors().size());
+        assertEquals(1,imports.apply(sheet,owner).errors().size());
+        assertEquals(3,stock(second));assertEquals(2,stock(first));
+        assertThrows(Problem.class,()->pickupLocations.update(a,new PickupLocations.Settings("Quầy kiểm kê","12 Đường thử nghiệm, TP.HCM","9h–18h",false,0),owner));
+    }
+
+    @Test void forecastUsesFullVietnamDaysAndUnitsAndNeverOrders() throws Exception {
+        assertThrows(Problem.class,()->branches.plan(14,buyer));
+        assertThrows(Problem.class,()->branches.plan(0,owner));
+        db.update("UPDATE offers SET stock=9 WHERE id=?",first);
+        var code=checkout.checkout(request("",new Checkout.Item(first,8,10000000)),buyer).getFirst();
+        deliver(code);
+        assertTrue(branches.plan(14,owner).items().stream().noneMatch(x->x.id()==first));
+        db.update("UPDATE orders SET delivered=NOW()-INTERVAL 2 DAY WHERE code=?",code);
+        var suggestion=branches.plan(14,owner).items().stream().filter(x->x.id()==first).findFirst().orElseThrow();
+        assertEquals(8,suggestion.sold());assertEquals(4,suggestion.demand());assertEquals(3,suggestion.reorder());
+        assertEquals(1,stock(first));
+        assertEquals(9,branches.plan(30,owner).items().stream().filter(x->x.id()==first).findFirst().orElseThrow().demand());
+        db.update("UPDATE orders SET status='REFUNDED' WHERE code=?",code);
+        assertTrue(branches.plan(14,owner).items().stream().noneMatch(x->x.id()==first));
+    }
+
+    @Test void providerContractsVerifyTrackingShopAndTime(){
+        var client=new CarrierGateway("mock","72","mock","fixture");
+        var ghn=new CarrierSync.Shipment("test","GHN","QA-123");
+        var ghtk=new CarrierSync.Shipment("test","GHTK","Q1.42");
+        assertEquals("online-gateway.ghn.vn",client.request(ghn).uri().getHost());
+        assertEquals("72",client.request(ghn).headers().firstValue("ShopId").orElseThrow());
+        assertEquals("fixture",client.request(ghtk).headers().firstValue("X-Client-Source").orElseThrow());
+        String a="""
+            {"code":200,"data":{"shop_id":72,"order_code":"QA-123","status":"delivered","updated_date":"2026-07-15T04:49:47Z"}}
+            """;
+        String b="""
+            {"success":true,"order":{"label_id":"Q1.42","status":"5","status_text":"Đã giao hàng","modified":"2026-07-15 11:49:47"}}
+            """;
+        assertEquals(client.parse(ghn,a).eventAt(),client.parse(ghtk,b).eventAt());
+        assertThrows(Problem.class,()->client.parse(ghn,a.replace("72","73")));
+        assertThrows(Problem.class,()->client.parse(ghtk,b.replace("Q1.42","ABC")));
+        assertThrows(Problem.class,()->client.parse(ghtk,b.replace("true","false")));
+    }
+
+    @Test void carrierResultsAreIdempotentAndSeparateFromDeliveryAndRevenue() throws Exception {
+        String code=buy();move(code,"CONFIRMED");
+        orders.transition(code,new Orders.Change("SHIPPING","",new Orders.Dispatch(false,"Giao hàng nhanh",code,List.of(first))),owner);
+        var client=mock(CarrierGateway.class);
+        var service=new CarrierSync(db,accounts,shop,client,tx);
+        assertEquals(403,assertThrows(Problem.class,()->service.sync(code,buyer)).status);
+        assertEquals(503,assertThrows(Problem.class,()->service.sync(code,owner)).status);
+        when(client.configured("GHN")).thenReturn(true);
+        var result=new CarrierSync.Update("delivered","Đã giao cho khách",1000);
+        when(client.lookup(any())).thenReturn(result,result,new CarrierSync.Update("delivering","Đang giao",900));
+        service.sync(code,owner);service.sync(code,owner);
+        assertThrows(Problem.class,()->service.sync(code,owner));
+        var receipt=orders.receipt(code,buyer);
+        assertEquals("Đã giao cho khách",receipt.get("carrierStatus"));
+        assertEquals("SHIPPING",receipt.get("status"));assertEquals(1,stock(first));
+        assertEquals(1,db.queryForObject("SELECT COUNT(*) FROM carrier_updates WHERE code=?",Integer.class,code));
+        move(code,"DELIVERED");
+        assertEquals(409,assertThrows(Problem.class,()->service.sync(code,owner)).status);
+    }
+
+    @Test @Transactional(propagation=Propagation.NOT_SUPPORTED)
+    void competingTransfersCannotAllocateTheSameDeviceTwice() throws Exception {
+        long a=counter("Điểm thử "+UUID.randomUUID());
+        var barrier=new CyclicBarrier(2);
+        Callable<Integer> attempt=()->{
+            barrier.await(5,TimeUnit.SECONDS);
+            try{branches.transfer(first,transfer(0,0,a,2),owner);return 1;}
+            catch(Problem e){assertEquals(409,e.status);return 0;}
+        };
+        try(var pool=Executors.newVirtualThreadPerTaskExecutor()){
+            var left=pool.submit(attempt);var right=pool.submit(attempt);
+            assertEquals(1,left.get(10,TimeUnit.SECONDS)+right.get(10,TimeUnit.SECONDS));
+            assertEquals(2,units(a));assertEquals(2,stock(first));
+        }finally{
+            db.update("DELETE FROM branch_transfers WHERE offer=?",first);
+            db.update("DELETE FROM branch_stock WHERE offer=?",first);
+            db.update("DELETE FROM pickup_locations WHERE id=?",a);
+            db.update("DELETE FROM offers WHERE id IN (?,?)",first,second);
+        }
+    }
+
 
     @Test void overviewSplitsBookingDeliveryAndReturnAcrossVietnamMonths() throws Exception {
         assertEquals(403,assertThrows(Problem.class,()->overview.report(null,null,buyer)).status);

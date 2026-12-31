@@ -61,6 +61,16 @@ class PickupLocations {
         allow(accounts.current(session).admin());
         var settings=validate(input);
         check(settings.version!=null&&settings.version>=0,"Thiếu phiên bản điểm nhận. Vui lòng tải lại danh sách.");
+        if(!settings.active){
+            db.queryForList("SELECT id FROM pickup_locations WHERE id=? FOR UPDATE",Long.class,id);
+            check(db.queryForList("SELECT offer FROM branch_stock WHERE location_id=? AND units>0 LIMIT 1 FOR SHARE",Long.class,id).isEmpty(),
+                "Hãy chuyển hết máy tại điểm này về kho chính trước khi đóng.");
+            check(db.queryForList("""
+                SELECT a.offer FROM branch_allocations a JOIN orders t ON a.code=t.code WHERE a.location_id=?
+                AND t.status IN ('AWAITING_STOCK','DEPOSIT_READY','AWAITING_PAYMENT','NEW','CONFIRMED',
+                    'READY_FOR_PICKUP','CANCEL_REQUESTED','SHIPPING') LIMIT 1 FOR SHARE
+                """,Long.class,id).isEmpty(),"Điểm này vẫn có máy đang giữ hoặc đang giao. Hãy xử lý đơn trước khi đóng.");
+        }
         if(db.update("""
             UPDATE pickup_locations SET name=?,address=?,hours=?,active=?,version=version+1
             WHERE id=? AND version=?

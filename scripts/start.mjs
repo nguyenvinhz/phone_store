@@ -21,7 +21,7 @@ if(testServer){
 }
 if(verify||testServer){
   // Keep browser fixtures on loopback and out of deployment, SMTP and payment channels.
-  for(const k of ['PAYOS_CLIENT_ID','PAYOS_API_KEY','PAYOS_CHECKSUM_KEY','MOBIGO_MAIL_USERNAME',
+  for(const k of ['MOBIGO_GHN_TOKEN','MOBIGO_GHN_SHOP_ID','MOBIGO_GHTK_TOKEN','MOBIGO_GHTK_SOURCE','PAYOS_CLIENT_ID','PAYOS_API_KEY','PAYOS_CHECKSUM_KEY','MOBIGO_MAIL_USERNAME',
     'MOBIGO_MAIL_PASSWORD','MOBIGO_REVISION','SPRING_PROFILES_ACTIVE','SPRING_APPLICATION_JSON'])delete process.env[k]
 }
 run(wrapper+cache+(verify?' test':' spring-boot:run'))
