@@ -106,6 +106,161 @@ class CommerceTest {
     @Autowired Branches branches;
     @Autowired Transit transit;
 
+    Transit.Incident missing(int remaining,int qty){
+        return new Transit.Incident(remaining,qty,Transit.Kind.MISSING,"Kiện hàng thiếu máy đã ghi biên bản");
+    }
+    Transit.Decision resolve(int remaining,int qty,Transit.Outcome outcome){
+        return new Transit.Decision(remaining,qty,outcome,"Đã đối chiếu số lượng và chứng từ");
+    }
+
+    @Test void onlyOwnerCanResolveAndOnlyPhysicalRecoveryAddsStock(){
+        long a=counter("Quầy kiểm tra");
+        long id=branches.dispatch(first,transfer(0,0,a,2),owner);
+        accounts.assign(new Accounts.Assignment("other@fixture.test","INVENTORY"),owner);
+        assertEquals(403,assertThrows(Problem.class,()->transit.report(id,missing(2,1),buyer)).status);
+        assertEquals(403,assertThrows(Problem.class,()->transit.find(id,buyer)).status);
+        long issue=transit.report(id,missing(2,2),other);
+        var decision=resolve(2,1,Transit.Outcome.DESTINATION);
+        assertEquals(403,assertThrows(Problem.class,()->transit.decide(id,issue,decision,other)).status);
+        assertEquals(0,stock(first));
+        assertThrows(Problem.class,()->pickupLocations.update(a,new PickupLocations.Settings("Quầy kiểm tra","12 Đường thử nghiệm, TP.HCM","9h–18h",false,0),owner));
+        assertTrue(Transit.log(db,true).stream().anyMatch(r->r.get("id").equals(id)));
+        assertTrue(Transit.log(db,false).stream().noneMatch(r->r.get("id").equals(id)));
+        transit.decide(id,issue,decision,owner);
+        assertEquals(1,units(a));assertEquals(1,stock(first));
+        assertEquals(409,assertThrows(Problem.class,()->transit.decide(id,issue,decision,owner)).status);
+        transit.decide(id,issue,resolve(1,1,Transit.Outcome.LOSS),owner);
+        assertEquals(1,units(a));assertEquals(1,stock(first));
+        assertFalse(Transit.log(db,true).stream().anyMatch(r->r.get("id").equals(id)));
+        var history=transit.find(id,other);
+        var event=(Map<?,?>)((List<?>)history.get("incidents")).getFirst();
+        assertEquals(0,event.get("unresolved"));assertEquals(2,((List<?>)event.get("decisions")).size());
+        assertEquals(1,db.queryForObject("SELECT units FROM inventory_daily WHERE live=false AND offer=? ORDER BY stock_day DESC LIMIT 1",Integer.class,first));
+    }
+
+    @Test void damageDoesNotReduceReplenishmentAndRecoveryCreditsOnlyOnce() throws Exception {
+        long a=counter("Quầy kiểm định máy vỡ");
+        db.update("UPDATE offers SET stock=98 WHERE id=?",first);
+        for(int i=0;i<10;i++){
+            String code=checkout.checkout(request("",new Checkout.Item(first,8,10000000)),buyer).getFirst();
+            deliver(code);
+            db.update("UPDATE orders SET delivered=NOW()-INTERVAL 2 DAY WHERE code=?",code);
+        }
+        long id=branches.dispatch(first,transfer(10,0,a,1),owner);
+        java.util.function.Supplier<Branches.Suggestion> plan=()->branches.plan(30,owner).items().stream()
+            .filter(x->x.id()==first).findFirst().orElseThrow();
+        var before=plan.get();
+        long issue=transit.report(id,new Transit.Incident(1,1,Transit.Kind.DAMAGED,"Vỡ màn hình khi vận chuyển"),owner);
+        var held=plan.get();
+        assertEquals(68,before.reorder());assertEquals(69,held.reorder());
+        assertEquals(1,held.onHold());assertEquals(0,held.inTransit());assertEquals(17,held.stock());
+        transit.decide(id,issue,resolve(1,1,Transit.Outcome.SOURCE),owner);
+        assertEquals(before.reorder(),plan.get().reorder());
+        assertEquals(0,units(a));assertEquals(18,stock(first));
+        assertEquals(0,plan.get().onHold());
+    }
+
+    @Test void mixedHandoverKeepsAnAuditTrailForEveryUnit(){
+        long a=counter("Quầy gửi máy"),b=counter("Quầy nhận máy");
+        db.update("UPDATE offers SET stock=5 WHERE id=?",first);
+        branches.transfer(first,transfer(0,0,a,5),owner);
+        long id=branches.dispatch(first,transfer(1,a,b,5),owner);
+        long missing=transit.report(id,missing(5,2),owner);
+        long damaged=transit.report(id,new Transit.Incident(3,1,Transit.Kind.DAMAGED,"Máy bị vỡ"),owner);
+        transit.receive(id,new Transit.Receipt(2,2,false,"Kiểm tra đạt"),owner);
+        assertEquals(2,stock(first));
+        transit.decide(id,damaged,resolve(1,1,Transit.Outcome.SOURCE),owner);
+        transit.decide(id,missing,resolve(2,1,Transit.Outcome.DESTINATION),owner);
+        transit.decide(id,missing,resolve(1,1,Transit.Outcome.LOSS),owner);
+        assertEquals(1,units(a));assertEquals(3,units(b));assertEquals(4,stock(first));
+        var history=transit.find(id,owner);
+        assertEquals(0,history.get("remaining"));assertEquals(0,((Number)history.get("onHold")).intValue());
+        assertEquals(1,((List<?>)history.get("receipts")).size());
+        assertEquals(2,((List<?>)history.get("incidents")).size());
+    }
+
+    @Test void refusesInvalidOrCrossTransferDecisions(){
+        long a=counter("Quầy xác minh");
+        long id=branches.dispatch(first,transfer(0,0,a,1),owner);
+        long another=branches.dispatch(first,transfer(1,0,a,1),owner);
+        for(var bad:List.of(missing(1,-1),missing(1,2),new Transit.Incident(1,1,null,"Kiểm kê"),new Transit.Incident(1,1,Transit.Kind.MISSING," ")))
+            assertEquals(400,assertThrows(Problem.class,()->transit.report(id,bad,owner)).status);
+        long issue=transit.report(id,missing(1,1),owner);
+        assertEquals(409,assertThrows(Problem.class,()->transit.report(id,missing(1,1),owner)).status);
+        assertEquals(409,assertThrows(Problem.class,()->transit.receive(id,new Transit.Receipt(1,1,false,""),owner)).status);
+        assertEquals(409,assertThrows(Problem.class,()->transit.decide(another,issue,resolve(1,1,Transit.Outcome.SOURCE),owner)).status);
+        for(var bad:List.of(resolve(1,0,Transit.Outcome.LOSS),resolve(1,2,Transit.Outcome.SOURCE),
+                resolve(1,1,null),new Transit.Decision(1,1,Transit.Outcome.LOSS," ")))
+            assertEquals(400,assertThrows(Problem.class,()->transit.decide(id,issue,bad,owner)).status);
+        assertEquals(0,stock(first));assertEquals(0,units(a));
+    }
+
+    @Test void movingOrDisputedCargoKeepsItsOriginalDestination(){
+        long a=counter("Quầy tại Thủ Đức");
+        long id=branches.dispatch(first,transfer(0,0,a,1),owner);
+        var changed=new PickupLocations.Settings("Quầy tại Gò Vấp","30 Nguyễn Thái Sơn, TP.HCM","8h–18h",true,0);
+        assertThrows(Problem.class,()->pickupLocations.update(a,changed,owner));
+        long issue=transit.report(id,missing(1,1),owner);
+        assertThrows(Problem.class,()->pickupLocations.update(a,changed,owner));
+        transit.decide(id,issue,resolve(1,1,Transit.Outcome.LOSS),owner);
+        pickupLocations.update(a,changed,owner);
+        assertEquals("Quầy tại Thủ Đức",transit.find(id,owner).get("destination"));
+    }
+
+    @Test void renamingCounterDoesNotRewriteTransferHistory(){
+        long a=counter("Điểm cũ");
+        long id=branches.dispatch(first,transfer(0,0,a,1),owner);
+        transit.receive(id,new Transit.Receipt(1,1,false,""),owner);
+        pickupLocations.update(a,new PickupLocations.Settings("Điểm mới","12 Đường thử nghiệm, TP.HCM","9h–18h",true,0),owner);
+        assertEquals("Điểm cũ",transit.find(id,owner).get("destination"));
+        long back=branches.dispatch(first,transfer(2,a,0,1),owner);
+        transit.receive(back,new Transit.Receipt(1,1,false,""),owner);
+        pickupLocations.update(a,new PickupLocations.Settings("Điểm mới nhất","12 Đường thử nghiệm, TP.HCM","9h–18h",true,1),owner);
+        assertEquals("Điểm cũ",transit.find(id,owner).get("destination"));
+        assertEquals("Điểm mới",transit.find(back,owner).get("source"));
+    }
+
+    @Test void aClosedTransferIsRetrievableAfterThirtyNewerMoves(){
+        long a=counter("Quầy tra cứu phiếu");
+        long id=branches.dispatch(first,transfer(0,0,a,1),owner);
+        transit.receive(id,new Transit.Receipt(1,1,false,"Xác nhận đủ máy"),owner);
+        for(int i=0;i<30;i++)branches.transfer(first,transfer(i+2,i%2==0?a:0,i%2==0?0:a,1),owner);
+        assertTrue(Transit.log(db,false).stream().noneMatch(r->r.get("id").equals(id)));
+        assertEquals(1,((List<?>)transit.find(id,owner).get("receipts")).size());
+        assertEquals(404,assertThrows(Problem.class,()->transit.find(-1,owner)).status);
+    }
+
+    @Test @Transactional(propagation=Propagation.NOT_SUPPORTED)
+    void receiptAndDamageReportCannotBothClaimTheLastPhone() throws Exception {
+        long a=counter("Quầy "+UUID.randomUUID());
+        long id=branches.dispatch(first,transfer(0,0,a,2),owner);
+        var gate=new CyclicBarrier(2);
+        Callable<Boolean> report=()->{
+            gate.await(5,TimeUnit.SECONDS);
+            try{transit.report(id,missing(2,2),owner);return true;}
+            catch(Problem e){assertEquals(409,e.status);return false;}
+        };
+        Callable<Boolean> receive=()->{
+            gate.await(5,TimeUnit.SECONDS);
+            try{transit.receive(id,new Transit.Receipt(2,2,false,""),owner);return true;}
+            catch(Problem e){assertEquals(409,e.status);return false;}
+        };
+        try(var pool=Executors.newVirtualThreadPerTaskExecutor()){
+            var l=pool.submit(report);var r=pool.submit(receive);
+            assertNotEquals(l.get(10,TimeUnit.SECONDS),r.get(10,TimeUnit.SECONDS));
+            assertEquals(2,stock(first)+((Number)transit.find(id,owner).get("onHold")).intValue());
+            assertEquals(units(a),stock(first));
+        }finally{
+            db.update("DELETE FROM branch_incidents WHERE transfer_id=?",id);
+            db.update("DELETE FROM branch_receipts WHERE transfer_id=?",id);
+            db.update("DELETE FROM branch_transit WHERE transfer_id=?",id);
+            db.update("DELETE FROM branch_transfers WHERE id=?",id);
+            db.update("DELETE FROM branch_stock WHERE offer=?",first);
+            db.update("DELETE FROM pickup_locations WHERE id=?",a);
+            db.update("DELETE FROM offers WHERE id IN (?,?)",first,second);
+        }
+    }
+
     @Test void transitCannotBeSoldAndSupportsSplitReceiptAndPhysicalReturn() throws Exception {
         long a=counter("Quầy nhận từng phần");
         long id=branches.dispatch(first,transfer(0,0,a,2),owner);

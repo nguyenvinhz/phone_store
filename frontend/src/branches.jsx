@@ -1,6 +1,7 @@
 import {useState} from 'react'
 import {ArrowRight,ArrowLeftRight,RefreshCw,Search,Warehouse} from 'lucide-react'
 import {api,Busy,CheckOption,Fail,Modal,Phone,size,Field,storeTime,normalize,sum,useQuery,useStore} from './ui'
+import {IncidentForm,IncidentHistory} from './incidents'
 import './branches.css'
 
 const central={id:0,name:'Kho chính',active:true}
@@ -27,19 +28,19 @@ function Transfer({offer:o,points,location,close,done}){
   const destinations=points.filter(p=>p.id!==from&&+p.active)
   const [target,destination]=useState(()=>destinations.find(p=>p.id===location)?.id??destinations[0]?.id)
   const to=destinations.find(p=>p.id===target)||destinations[0]
-  const [qty,quantity]=useState('1'),[busy,wait]=useState(false),[error,fail]=useState('')
+  const [qty,quantity]=useState('1'),[busy,wait]=useState(false),[error,fail]=useState(''),[stale,expire]=useState(false)
   const count=Number(qty),limit=o.units(from)
   const valid=Number.isInteger(count)&&count>=1&&count<=limit&&!!to
   const point=p=>p.name+(p.id?' · '+p.address:'')+(!+p.active?' (đã đóng)':'')
   async function save(e){
     e.preventDefault()
-    if(!valid||busy)return
+    if(!valid||busy||stale)return
     const reason=new FormData(e.currentTarget).get('reason').trim()
     wait(true);fail('')
     try{
       const id=await api('inventory/'+o.id+(dispatch?'/transit':'/transfer'),{version:o.version,from,to:to.id,qty:count,reason})
       done(dispatch?'Đã xuất '+count+' máy · Phiếu #'+id:'Đã chuyển '+count+' máy đến '+to.name)
-    }catch(err){fail(err.message);wait(false)}
+    }catch(err){fail(err.message);expire(err.status===409);wait(false)}
   }
   return <Modal close={()=>{if(!busy)close()}} title="Điều chuyển kho">
     <form className="stack branch-form" onSubmit={save}>
@@ -60,7 +61,9 @@ function Transfer({offer:o,points,location,close,done}){
         {dispatch?'Tôi đã xuất máy khỏi kho gửi.':'Tôi xác nhận kho nhận đã kiểm đủ số máy.'}</label>
       <small>{dispatch?'Máy đang chuyển tạm ngừng bán. Kho nhận kiểm đến đâu, ghi nhận đến đó.':
         'Tổng tồn vẫn là '+o.stock+' máy. Phiếu ghi nhận việc bàn giao đã hoàn tất.'}</small>
-      <Fail message={error}/><button className="primary" disabled={!valid||busy}>{busy?'Đang lưu…':dispatch?'Xác nhận gửi đi':'Xác nhận điều chuyển'}</button>
+      <Fail message={error}/>
+      {stale?<button type="button" className="outline" onClick={close}>Đóng và tải lại phiếu</button>:
+      <button className="primary" disabled={!valid||busy}>{busy?'Đang lưu…':dispatch?'Xác nhận gửi đi':'Xác nhận điều chuyển'}</button>}
     </form>
   </Modal>
 }
@@ -72,20 +75,52 @@ function ReceiptHistory({move}){
   </p>)}</>
 }
 
+function LogEntry({move:m,byId}){
+  return <div className="transfer-entry">
+    <b>Phiếu #{m.id} · {byId.has(m.offer)?title(byId.get(m.offer)):'#'+m.offer} · {m.qty} máy</b>
+    <p>{m.source} <ArrowRight size={14}/> {m.destination}</p>
+    <small>{m.reason} · {m.operatorName} · {storeTime(Number(m.createdMs))}</small>
+    {m.remaining>0&&<p>Đang chuyển {m.remaining} máy</p>}
+    <ReceiptHistory move={m}/><IncidentHistory move={m}/>
+  </div>
+}
+
+function FoundTransfer({id,byId}){
+  const [data,reload,error]=useQuery('inventory/transit/'+id,15000)
+  if(error)return <LoadError error={error} reload={reload}/>
+  if(!data)return <Busy/>
+  return <LogEntry move={data} byId={byId}/>
+}
+
+function TransferLog({recent,byId}){
+  const [number,enter]=useState(''),[id,find]=useState('')
+  return <details className="transfer-log" onToggle={e=>{if(!e.currentTarget.open){enter('');find('')}}}>
+    <summary>Lịch sử điều chuyển · {recent.length} phiếu đã xong gần nhất</summary>
+    <form className="find-transfer" onSubmit={e=>{e.preventDefault();find(number.replace('#',''))}}>
+      <input aria-label="Mã phiếu điều chuyển" placeholder="Tra phiếu cũ theo mã, ví dụ #12" inputMode="numeric" pattern="#?[0-9]+" maxLength={18}
+        required value={number} onChange={e=>{enter(e.target.value.trim());find('')}}/>
+      <button className="outline">Tra phiếu</button>
+      {id&&<button className="link" type="button" onClick={()=>{find('');enter('')}}>Xem gần đây</button>}
+    </form>
+    {id?<FoundTransfer key={id} id={id} byId={byId}/>:recent.length?
+      recent.map(m=><LogEntry key={m.id} move={m} byId={byId}/>):<p>Chưa có phiếu điều chuyển.</p>}
+  </details>
+}
+
 function Receive({move:m,close,done}){
   const [toSource,back]=useState(false),[quantity,change]=useState(String(m.remaining))
-  const [busy,wait]=useState(false),[error,fail]=useState('')
+  const [busy,wait]=useState(false),[error,fail]=useState(''),[stale,expire]=useState(false)
   const qty=Number(quantity),valid=Number.isInteger(qty)&&qty>0&&qty<=m.remaining
   const destination=toSource?m.source:m.destination
   async function save(e){
     e.preventDefault()
-    if(!valid||busy)return
+    if(!valid||busy||stale)return
     const note=new FormData(e.currentTarget).get('note').trim()
     wait(true);fail('')
     try{
       await api('inventory/transit/'+m.id+'/receipts',{expected:m.remaining,qty,toSource,note})
       done('Đã nhập '+qty+' máy tại '+destination+' · Phiếu #'+m.id)
-    }catch(err){fail(err.message);wait(false)}
+    }catch(err){fail(err.message);expire(err.status===409);wait(false)}
   }
   return <Modal close={()=>{if(!busy)close()}} title={'Nhận máy · Phiếu #'+m.id}>
     <form className="stack branch-form" onSubmit={save}>
@@ -103,7 +138,9 @@ function Receive({move:m,close,done}){
       <label className="row"><input key={[quantity,toSource].join('/')} type="checkbox" required/>
         Tôi đã kiểm máy thực nhận và có thể bán tại kho này.</label>
       <small>Chỉ nhập số đã nhận. Phần còn lại tiếp tục nằm trong phiếu chờ.</small>
-      <Fail message={error}/><button className="primary" disabled={!valid||busy}>{busy?'Đang lưu…':toSource?'Xác nhận nhận lại':'Xác nhận nhập kho'}</button>
+      <Fail message={error}/>
+      {stale?<button type="button" className="outline" onClick={close}>Đóng và tải lại phiếu</button>:
+      <button className="primary" disabled={!valid||busy}>{busy?'Đang lưu…':toSource?'Xác nhận nhận lại':'Xác nhận nhập kho'}</button>}
     </form>
   </Modal>
 }
@@ -112,7 +149,8 @@ export function BranchStock({updated,owner}){
   const {notify}=useStore()
   const [data,reload,error]=useQuery('inventory/branches',15000)
   const [receipt,receive]=useState(null)
-  const finish=message=>{edit(null);receive(null);notify(message);reload();updated()}
+  const [caseForm,inspect]=useState(null),[revision,revise]=useState(0)
+  const finish=message=>{edit(null);receive(null);inspect(null);revise(v=>v+1);notify(message);reload();updated()}
   const [query,search]=useState(''),[where,filter]=useState(0),[current,edit]=useState(null),[positive,only]=useState(false)
   if(error)return <LoadError error={error} reload={reload}/>
   if(!data)return <Busy/>
@@ -141,21 +179,24 @@ export function BranchStock({updated,owner}){
     {!canReceive&&<p>Chưa có quầy nhận điều chuyển. {owner?<a className="link" href="#pickup-desk">Mở điểm nhận hàng</a>:'Liên hệ chủ cửa hàng để mở quầy.'}</p>}
     <small>Máy chưa phân về quầy thuộc kho chính. Đơn nhận tại quầy ưu tiên lấy máy ở quầy đó, sau đó đến kho chính và các quầy khác.</small>
     {!!pending.length&&<section className="transit-queue">
-      <h3>{sum(pending,m=>m.remaining)} máy đang chuyển · {pending.length} phiếu chờ</h3>
+      <h3>{sum(pending,m=>m.remaining)} máy đang chuyển
+        {pending.some(m=>m.onHold>0)&&<span className="held-count"> · {sum(pending,m=>Number(m.onHold))} máy gặp sự cố</span>}
+      </h3>
       <small>Tất cả các kho · Chưa cộng vào tồn có thể bán</small>
       {pending.map(m=><article key={m.id}>
         <div><b>Phiếu #{m.id} · {m.variant?title(m.variant):'Mã máy #'+m.offer}</b>
           <p>{m.source} <ArrowRight size={14}/> {m.destination}</p>
           <small>{m.reason} · {m.operatorName} · {storeTime(Number(m.createdMs))}</small>
-          <ReceiptHistory move={m}/></div>
-        <div><b>Chờ {m.remaining}/{m.qty} máy</b>
-          <button className="outline" disabled={!m.variant} onClick={()=>receive(m)}>Ghi nhận máy</button></div>
+          <ReceiptHistory move={m}/>
+          <IncidentHistory move={m} resolve={owner&&m.variant?inspect:null}/>
+        </div>
+        {m.remaining>0&&<div className="transfer-actions"><b>Chờ {m.remaining}/{m.qty} máy</b>
+          <button className="outline" disabled={!m.variant} onClick={()=>receive(m)}>Ghi nhận máy</button>
+          <button className="link report-incident" disabled={!m.variant} onClick={()=>inspect({move:m})}>Báo sự cố</button>
+        </div>}
       </article>)}
     </section>}
-    <details className="transfer-log"><summary>Lịch sử điều chuyển · {data.recent.length} phiếu đã xong gần nhất</summary>
-      {!data.recent.length&&<p>Chưa có phiếu điều chuyển.</p>}
-      {data.recent.map(m=><div key={m.id}><b>Phiếu #{m.id} · {byId.has(m.offer)?title(byId.get(m.offer)):'#'+m.offer} · {m.qty} máy · {m.source} <ArrowRight size={14}/> {m.destination}</b>
-        <p>{m.reason}</p><small>{m.operatorName} · {storeTime(Number(m.createdMs))}</small><ReceiptHistory move={m}/></div>)}</details>
+    <TransferLog recent={data.recent} byId={byId} key={revision}/>
     {!visible.length?<p>Không có phiên bản phù hợp.</p>:<div className="branch-list">
       <div className="branch-row table-title"><span>Phiên bản</span><span>Tại kho chọn</span><span>Kho khác</span><span>Tổng tồn</span><span>Thao tác</span></div>
       {visible.map(o=><div className="branch-row" key={o.id}>
@@ -164,9 +205,12 @@ export function BranchStock({updated,owner}){
         <button className="outline" disabled={!o.stock||(!canReceive&&o.units(0)===o.stock)}
           aria-label={'Điều chuyển '+title(o)} onClick={()=>edit(o)}><ArrowLeftRight size={16}/>Điều chuyển</button>
       </div>)}</div>}
-    {current&&<Transfer offer={current} location={selected.id} points={points} close={()=>edit(null)}
+    {current&&<Transfer offer={current} location={selected.id} points={points} close={()=>{edit(null);reload()}}
       done={finish}/>}
-    {receipt&&<Receive move={receipt} close={()=>receive(null)} done={finish}/>}
+    {receipt&&<Receive move={receipt} close={()=>{receive(null);reload()}} done={finish}/>}
+    {caseForm&&<IncidentForm {...caseForm} close={()=>{inspect(null);reload()}} done={finish}>
+      <Variant o={caseForm.move.variant} photo/>
+    </IncidentForm>}
   </section>
 }
 
@@ -196,6 +240,7 @@ export function Replenishment({select}){
             {o.knownDays<28&&<small>Mới có số dư {o.knownDays}/28 ngày</small>}
             {o.emptyDays>0&&<small className="plan-note">{o.emptyDays} ngày hết hàng lúc chốt</small>}
             {o.inTransit>0&&<small>Đang chuyển {o.inTransit} máy</small>}
+            {o.onHold>0&&<small className="plan-note">{o.onHold} máy gặp sự cố, chưa tính vào nguồn hàng</small>}
           </div><span data-label="Đã giao">{o.sold}</span><span data-label="Dự kiến">{o.demand}</span>
           <span data-label="Có thể bán">{o.stock}</span><b data-label="Cần nhập">{o.reorder}</b>
           <button className="link" onClick={()=>select(o.id)}>Xem kho <ArrowRight size={15}/></button>

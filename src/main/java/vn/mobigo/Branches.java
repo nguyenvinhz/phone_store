@@ -152,7 +152,7 @@ class Branches {
     }
 
     record Suggestion(long id,String name,int storage,String color,int stock,int sold,int demand,
-                      int reorder,long inTransit,int knownDays,int emptyDays,boolean preowned) {}
+                      int reorder,long inTransit,long onHold,int knownDays,int emptyDays,boolean preowned) {}
     record Plan(LocalDate start,LocalDate end,int days,List<Suggestion> items) {}
 
     @GetMapping("/replenishment")
@@ -180,12 +180,15 @@ class Branches {
             ), pending AS (
                 SELECT t.offer,SUM(b.remaining) AS travelling FROM branch_transit b JOIN branch_transfers t
                   ON t.id=b.transfer_id WHERE b.remaining>0 GROUP BY t.offer
+            ), incidents AS (
+                SELECT t.offer,SUM(i.unresolved) AS on_hold FROM branch_incidents i JOIN branch_transfers t
+                  ON t.id=i.transfer_id WHERE i.unresolved>0 GROUP BY t.offer
             )
-            SELECT o.id,m.name,o.storage,o.color,o.stock,SUM(l.qty) AS sold,MAX(p.travelling) AS travelling,
+            SELECT o.id,m.name,o.storage,o.color,o.stock,SUM(l.qty) AS sold,MAX(p.travelling) AS travelling,MAX(h.on_hold) AS on_hold,
                    MAX(c.known) AS known,MAX(c.empty_days) AS empty_days,MAX(e.preowned) AS preowned
             FROM orders t JOIN order_lines l ON t.code=l.code JOIN offers o ON o.id=l.offer JOIN models m ON m.id=o.model
             LEFT JOIN model_editions e ON e.model=m.id
-            LEFT JOIN pending p ON p.offer=o.id LEFT JOIN coverage c ON c.offer=o.id
+            LEFT JOIN incidents h ON h.offer=o.id LEFT JOIN pending p ON p.offer=o.id LEFT JOIN coverage c ON c.offer=o.id
             WHERE o.seller=? AND o.active AND m.active AND t.delivered>=FROM_UNIXTIME(?) AND t.delivered<FROM_UNIXTIME(?)
               AND t.status<>'REFUNDED' AND %s
               AND NOT EXISTS(SELECT 1 FROM internal_orders w WHERE w.code=t.code)
@@ -198,7 +201,7 @@ class Branches {
                 int demand=Math.toIntExact(((long)sold*days+27)/28);
                 long travelling=r.getLong("travelling");
                 return new Suggestion(r.getLong(1),r.getString(2),r.getInt(3),r.getString(4),stock,sold,demand,
-                    Math.toIntExact(Math.max(0,demand-stock-travelling)),travelling,r.getInt("known"),r.getInt("empty_days"),r.getBoolean("preowned"));
+                    Math.toIntExact(Math.max(0,demand-stock-travelling)),travelling,r.getLong("on_hold"),r.getInt("known"),r.getInt("empty_days"),r.getBoolean("preowned"));
             },shop.live(),start,start,shop.live(),shop.live(),start,today,today,Accounts.OWNER,
                 start.atStartOfDay(zone).toEpochSecond(),today.atStartOfDay(zone).toEpochSecond(),!shop.live());
         items.sort(Comparator.comparingInt(Suggestion::reorder).reversed().thenComparing(Suggestion::name).thenComparingLong(Suggestion::id));

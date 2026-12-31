@@ -26,15 +26,33 @@ dialog:has(.branch-form){scroll-padding-bottom:62px}
 .transit-queue{border:1px solid #b3d8cf;border-left:4px solid #007a67;border-radius:10px;padding:14px 16px;min-width:0}
 .transit-queue h3{font-size:16px;color:#005b50}
 .transit-queue article{display:flex;align-items:center;justify-content:space-between;gap:12px;line-height:1.6;font-size:14px;border-top:1px solid var(--border);padding-top:12px;margin-top:12px}
-.transit-queue article>div:last-child{display:grid;gap:6px;flex-shrink:0;text-align:right;color:#005b50}
+.transit-queue article>.transfer-actions{display:grid;gap:6px;flex-shrink:0;text-align:right;color:#005b50}
 .transit-queue svg{vertical-align:middle}
 .receipt-event{padding-left:12px;border-left:2px solid #acd0c7;margin-top:8px;font-size:13px}
 .receipt-event small,.plan-variant>small{display:block}
 .plan-variant>small{margin-top:2px}
 .plan-variant .plan-note{color:#8b4b04}
+.transit-queue article>div:first-child{min-width:0;flex:1}
+.transit-queue .report-incident{justify-self:center;min-height:36px;color:#92410b}
+.incident-entry{margin-top:10px;padding:8px 12px;border-left:3px solid #a3bebb;background:#f5f8f7;line-height:1.5}
+.incident-entry.unresolved,.incident-hint{background:#fff6e7;border-color:#cf7419;color:#743803}
+.held-count,.incident-next{color:#92410b}
+.incident-entry small{display:block;color:inherit}
+.incident-hint{padding:10px 12px;border-radius:8px;font-size:14px;line-height:1.45}
+.incident-hint.loss{background:#fff1f0;color:#901f1b}
+.branch-form .confirm-loss{background:#9c241e}
+.transfer-route svg,.incident-hint svg{vertical-align:middle}
+.incident-next,.find-transfer{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-top:8px}
+.incident-next .outline{min-height:38px;padding:7px 13px}
+.find-transfer{margin:10px 0 14px}
+.find-transfer input{flex:1 1 180px;min-width:0;max-width:340px;font-size:14px}
+.find-transfer button{min-height:40px}
 .transfer-log{font-size:14px}
 .transfer-log summary{cursor:pointer;color:var(--orange);font-weight:650;padding:6px 0}
-.transfer-log[open]{max-height:265px;overflow:auto}
+.transfer-log[open]{max-height:min(54dvh,460px);overflow:auto;overscroll-behavior:contain}
+.transfer-log[open]:has(.find-transfer .link){max-height:none;overflow:visible}
+.transfer-entry{overflow-wrap:anywhere}
+.branch-form>.outline{min-height:44px;justify-content:center}
 .transfer-log>div{border-top:1px solid var(--border);padding:10px 0;line-height:1.6}
 .transfer-log svg{vertical-align:middle}
 .branch-list{max-height:67vh;overflow:auto;font-variant-numeric:tabular-nums;scroll-padding-top:46px}
@@ -61,8 +79,12 @@ button.carrier-sync{display:flex;align-items:center;gap:6px;margin-top:4px;min-h
 }
 @media(max-width:580px){
  .transit-queue article{align-items:stretch;flex-direction:column}
- .transit-queue article>div:last-child{text-align:left}
+ .transit-queue article>.transfer-actions{text-align:left}
  .transit-queue .outline{justify-content:center}
+ .incident-next button{width:100%;justify-content:center}
+ .find-transfer input{flex-basis:100%;max-width:none}
+ .find-transfer button{flex:1;justify-content:center}
+ .incident-entry{padding:8px 9px}
  .warehouse .inventory-tabs .choices{width:100%;display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
  .warehouse .inventory-tabs .choice{white-space:normal;min-height:38px}
  .warehouse .inventory-tabs .primary{width:100%}

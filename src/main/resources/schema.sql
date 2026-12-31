@@ -284,6 +284,15 @@ CREATE TABLE IF NOT EXISTS branch_transfers(
  FOREIGN KEY(to_id) REFERENCES pickup_locations(id),
  FOREIGN KEY(operator_id) REFERENCES accounts(id)
 );
+-- Preserve the original display name when a counter is renamed.
+CREATE TABLE IF NOT EXISTS transfer_point_names(
+ transfer_id BIGINT NOT NULL,
+ location_id BIGINT NOT NULL,
+ name VARCHAR(90) NOT NULL,
+ PRIMARY KEY(transfer_id,location_id),
+ FOREIGN KEY(transfer_id) REFERENCES branch_transfers(id) ON DELETE CASCADE,
+ FOREIGN KEY(location_id) REFERENCES pickup_locations(id)
+);
 -- A transfer without a transit row was handed over in one step.
 CREATE TABLE IF NOT EXISTS branch_transit(
  transfer_id BIGINT PRIMARY KEY,
@@ -301,6 +310,33 @@ CREATE TABLE IF NOT EXISTS branch_receipts(
  created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
  INDEX(transfer_id,id),
  FOREIGN KEY(transfer_id) REFERENCES branch_transit(transfer_id),
+ FOREIGN KEY(operator_id) REFERENCES accounts(id)
+);
+-- Damaged and missing units are outside sellable stock and incoming supply.
+CREATE TABLE IF NOT EXISTS branch_incidents(
+ id BIGINT AUTO_INCREMENT PRIMARY KEY,
+ transfer_id BIGINT NOT NULL,
+ operator_id BIGINT NOT NULL,
+ kind VARCHAR(10) NOT NULL CHECK(kind IN ('DAMAGED','MISSING')),
+ qty INT NOT NULL CHECK(qty>0),
+ unresolved INT NOT NULL,
+ CHECK(unresolved>=0 AND unresolved<=qty),
+ note VARCHAR(250) NOT NULL,
+ created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+ INDEX(transfer_id,unresolved),
+ FOREIGN KEY(transfer_id) REFERENCES branch_transit(transfer_id),
+ FOREIGN KEY(operator_id) REFERENCES accounts(id)
+);
+CREATE TABLE IF NOT EXISTS branch_decisions(
+ id BIGINT AUTO_INCREMENT PRIMARY KEY,
+ incident_id BIGINT NOT NULL,
+ operator_id BIGINT NOT NULL,
+ outcome VARCHAR(12) NOT NULL CHECK(outcome IN ('SOURCE','DESTINATION','LOSS')),
+ qty INT NOT NULL CHECK(qty>0),
+ note VARCHAR(250) NOT NULL,
+ created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+ INDEX(incident_id,id),
+ FOREIGN KEY(incident_id) REFERENCES branch_incidents(id),
  FOREIGN KEY(operator_id) REFERENCES accounts(id)
 );
 CREATE TABLE IF NOT EXISTS branch_allocations(

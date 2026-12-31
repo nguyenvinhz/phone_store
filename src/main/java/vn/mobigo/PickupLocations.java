@@ -2,6 +2,7 @@ package vn.mobigo;
 
 import jakarta.servlet.http.HttpSession;
 import java.util.List;
+import java.util.Map;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.transaction.annotation.Transactional;
@@ -61,12 +62,19 @@ class PickupLocations {
         allow(accounts.current(session).admin());
         var settings=validate(input);
         check(settings.version!=null&&settings.version>=0,"Thiếu phiên bản điểm nhận. Vui lòng tải lại danh sách.");
-        if(!settings.active){
-            db.queryForList("SELECT id FROM pickup_locations WHERE id=? FOR UPDATE",Long.class,id);
+        var previous=db.query("SELECT name,address FROM pickup_locations WHERE id=? AND version=? FOR UPDATE",
+            (r,i)->Map.entry(r.getString(1),r.getString(2)),id,settings.version);
+        if(previous.isEmpty())throw new Problem(409,"Điểm nhận đã thay đổi. Vui lòng tải lại danh sách.");
+        var old=previous.getFirst();
+        boolean renamed=!settings.name.equals(old.getKey());
+        if(!settings.active||renamed||!settings.address.equals(old.getValue())){
             check(db.queryForList("""
                 SELECT t.id FROM branch_transfers t JOIN branch_transit b ON t.id=b.transfer_id
-                WHERE (t.from_id=? OR t.to_id=?) AND b.remaining>0 LIMIT 1 FOR SHARE
-                """,Long.class,id,id).isEmpty(),"Hãy đối chiếu các phiếu đang chuyển trước khi đóng điểm.");
+                LEFT JOIN branch_incidents i ON i.transfer_id=b.transfer_id AND i.unresolved>0
+                WHERE (t.from_id=? OR t.to_id=?) AND (b.remaining>0 OR i.id IS NOT NULL) LIMIT 1 FOR SHARE
+                """,Long.class,id,id).isEmpty(),"Hãy xử lý máy đang chuyển và sự cố còn mở trước khi đổi tên, địa chỉ hoặc đóng điểm.");
+        }
+        if(!settings.active){
             check(db.queryForList("SELECT offer FROM branch_stock WHERE location_id=? AND units>0 LIMIT 1 FOR SHARE",Long.class,id).isEmpty(),
                 "Hãy chuyển hết máy tại điểm này về kho chính trước khi đóng.");
             check(db.queryForList("""
@@ -75,6 +83,13 @@ class PickupLocations {
                     'READY_FOR_PICKUP','CANCEL_REQUESTED','SHIPPING') LIMIT 1 FOR SHARE
                 """,Long.class,id).isEmpty(),"Điểm này vẫn có máy đang giữ hoặc đang giao. Hãy xử lý đơn trước khi đóng.");
         }
+        // Store each original name once, including transfers that predate the history table.
+        if(renamed)db.update("""
+            INSERT INTO transfer_point_names(transfer_id,location_id,name)
+            SELECT t.id,?,? FROM branch_transfers t LEFT JOIN transfer_point_names n
+              ON n.transfer_id=t.id AND n.location_id=?
+            WHERE (t.from_id=? OR t.to_id=?) AND n.transfer_id IS NULL
+            """,id,old.getKey(),id,id,id);
         if(db.update("""
             UPDATE pickup_locations SET name=?,address=?,hours=?,active=?,version=version+1
             WHERE id=? AND version=?
