@@ -198,7 +198,7 @@
 .team-logins small{display:block;margin-top:3px}
 .team-logins span{font-size:13px;font-weight:600;color:#006958}
 .team-logins .team-locked{color:#963614}
-.team-logins .outline{padding-inline:10px}
+.team-logins .outline{padding-inline:10px;justify-content:center}
 @media(max-width:560px){
   .team-logins .staff-member{grid-template-columns:minmax(0,1fr) 86px;gap:3px 8px}
   .team-logins button{grid-area:1/2/3/3}

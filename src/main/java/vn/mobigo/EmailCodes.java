@@ -82,6 +82,7 @@ class EmailCodes {
 
     void send(Purpose purpose,String email,String destination,String peer,boolean anonymous) {
         available();
+        if(!anonymous&&destination==null)throw new Problem(503,"Chưa cấu hình email nhận mã của chủ cửa hàng.");
         String code=String.format(Locale.ROOT,"%08d",random.nextInt(100_000_000));
         String proof=proof(purpose.name()+"\n"+email+"\n"+code);
         boolean reserved=Boolean.TRUE.equals(tx.execute(ignored->reserve(purpose,email,peer,proof,anonymous)));

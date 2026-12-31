@@ -73,17 +73,20 @@ class Accounts {
         if(users.isEmpty())throw new Problem(401,"Phiên đăng nhập đã hết hạn.");
         return users.getFirst();
     }
+    record StaffMember(String name,String email,String job,boolean managed,boolean locked) {}
     @GetMapping("/staff")
-    List<Map<String,Object>> staff(HttpSession s) {
+    List<StaffMember> staff(HttpSession s) {
         allow(current(s).admin());
-        return db.queryForList("""
-            SELECT a.name,a.email,COALESCE(m.job,s.job) AS job,m.account_id IS NOT NULL AS managed,
-                   s.account_id IS NULL AS locked
-            FROM accounts a LEFT JOIN staff_assignments s ON s.account_id=a.id
-            LEFT JOIN managed_staff m ON m.account_id=a.id
-            WHERE m.account_id IS NOT NULL OR s.account_id IS NOT NULL
-            ORDER BY managed DESC,a.name,a.id
-            """);
+        return db.query("""
+            SELECT a.name,a.email,m.job,TRUE AS managed,s.account_id IS NULL AS locked
+            FROM managed_staff m JOIN accounts a ON a.id=m.account_id
+            LEFT JOIN staff_assignments s ON s.account_id=m.account_id AND s.job=m.job
+            UNION ALL
+            SELECT a.name,a.email,s.job,FALSE,FALSE FROM staff_assignments s
+            JOIN accounts a ON a.id=s.account_id
+            WHERE NOT EXISTS(SELECT 1 FROM managed_staff m WHERE m.account_id=s.account_id)
+            ORDER BY managed DESC,name,email
+            """,(r,n)->new StaffMember(r.getString(1),r.getString(2),r.getString(3),r.getBoolean(4),r.getBoolean(5)));
     }
     record Assignment(String email,String job) {}
     @PostMapping("/staff")

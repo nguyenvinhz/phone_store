@@ -20,6 +20,10 @@ Mở **Systems Manager → Parameter Store → My parameters** trong project Mob
 | `/mobigo/payos` | SecureString chứa đối tượng JSON gồm ba trường `payos.client-id`, `payos.api-key`, `payos.checksum-key` lấy từ kênh **MobiGo**. Chỉ cập nhật khi thay khóa của đúng kênh. Triển khai bản mới để nạp lại. |
 | `/mobigo/status` | Bước cài đặt gần nhất của EC2, gồm mã commit khi bản phát hành đã chạy. Không chứa khóa. |
 
+Ba tài khoản nội bộ trên cửa hàng đang hoạt động được lưu trong MySQL cùng với vai trò cố định ở `managed_staff`. Bảng `staff_assignments` xác định quyền còn hiệu lực. Khi sao lưu hoặc khôi phục, giữ cả hai bảng cùng `accounts`. Phát hành lại ứng dụng không tạo tài khoản nội bộ, không đổi mật khẩu và không mở khóa. Mật khẩu khởi tạo của chủ cửa hàng không dùng chung cho nhân viên.
+
+Để bàn giao tài khoản nội bộ, chủ cửa hàng vào **Quản lý cửa hàng → Nhân viên**, khóa để kết thúc quyền của người cũ, mở khóa rồi đặt lại mật khẩu qua **Quên mật khẩu?** bằng email đăng nhập của vị trí đó. Mã chỉ gửi đến hộp thư đã cấu hình trong `MOBIGO_MAIL_OWNER_ADDRESS`. Với nhân viên dùng email cá nhân, thu hồi quyền sẽ giữ nguyên tài khoản mua hàng.
+
 Ứng dụng đăng ký [webhook](https://payos.vn/docs/api/) tại `/api/payos/webhook` khi bản AWS khởi động. payOS kiểm tra bằng dữ liệu mẫu có chữ ký. Trường `webhook` trong `/api/health` phải là `true`. Trang trả về `/payos/return` chỉ đưa người mua về lịch sử đơn. Nếu thông báo chậm, hệ thống kiểm tra trạng thái liên kết qua API. Giữ nguyên các kênh khác.
 
 **Không chuyển tiền thử.** Kênh MobiGo nhận tiền thật. Chỉ dùng đơn mẫu và hủy tại payOS. Chờ dịch vụ đối soát, kiểm tra trạng thái đơn và kho. Các khoản thanh toán một phần, sai số tiền, đến sau khi hết hạn hoặc hoàn trả cần được đối chiếu với giao dịch ngân hàng. Không tự động hoàn tiền.

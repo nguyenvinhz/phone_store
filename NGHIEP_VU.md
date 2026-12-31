@@ -26,6 +26,13 @@ MobiGo bán điện thoại trực tiếp. Chủ cửa hàng quản lý danh m�
 
 Người dùng đăng nhập bằng email và mật khẩu. Khách hàng có thể dùng Google khi cửa hàng đã cấu hình. Khi khách được cấp quyền nhân viên, họ cần đăng nhập lại bằng mật khẩu để sử dụng quyền mới nếu đang dùng phiên Google.
 
+Trong **Quản lý cửa hàng → Nhân viên**, chủ cửa hàng quản lý hai loại tài khoản.
+
+- **Tài khoản nội bộ** có vai trò cố định là kho hàng, bán hàng hoặc chăm sóc khách hàng. Chỉ chủ cửa hàng được khóa hoặc mở khóa. Khóa tài khoản làm mất hiệu lực các phiên và mật khẩu cũ. Sau khi mở khóa, chọn **Quên mật khẩu?** trên màn hình đăng nhập và nhập email nội bộ. Mã xác thực được gửi tới hộp thư chủ cửa hàng. Cần đặt mật khẩu mới trước khi bàn giao lại.
+- **Tài khoản cá nhân** dùng email của nhân viên đã đăng ký. Chủ cửa hàng có thể đổi nhiệm vụ hoặc thu hồi quyền. Khi thu hồi, người dùng vẫn đăng nhập được với quyền khách hàng và tự quản lý mật khẩu.
+
+Chủ cửa hàng giữ quyền quản trị duy nhất. Nhân viên kho thao tác nhập, xuất, điều chuyển và báo sự cố. Nhân viên bán hàng xử lý đơn và giao nhận. Nhân viên chăm sóc khách hàng xử lý bảo hành. Cả ba đều không thể phân quyền hoặc xem tổng quan doanh thu.
+
 Khi có cấu hình Google, máy chủ [xác minh ID token](https://developers.google.com/identity/gsi/web/guides/verify-google-id-token) và mã dùng một lần của phiên, sau đó nhận diện theo định danh Google `sub`. Chỉ tự tạo khách hàng với email đã xác minh do Gmail hoặc Google Workspace quản lý. Địa chỉ khác cần đăng ký MobiGo trước. Nếu đã có tài khoản, khách xác nhận mật khẩu để liên kết trong 5 phút. Mỗi tài khoản liên kết tối đa một định danh Google. Khách mới từ Google có thể tạo mật khẩu đầu tiên bằng mã email trước khi gỡ liên kết.
 
 | Tác nhân | Thao tác |

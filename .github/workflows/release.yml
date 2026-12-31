@@ -74,23 +74,6 @@ jobs:
           role-to-assume: ${{ vars.AWS_DEPLOY_ROLE }}
           aws-region: ${{ vars.AWS_REGION }}
           role-duration-seconds: 900
-      - name: Initialize the three store logins in the private EC2 release only
-        env:
-          INITIAL_TEAM: ${{ secrets.MOBIGO_TEAM_ONCE_3DAD78F }}
-        run: |
-          python3 - <<'PY'
-          import glob, os, re, zipfile
-          bundle = os.environ.get('INITIAL_TEAM', '')
-          if bundle:
-              revision, *rows = bundle.splitlines()
-              if revision != os.environ['GITHUB_SHA'] or os.environ['SITE'].rstrip('/') != 'https://mobigo.duckdns.org':
-                  raise SystemExit('Team bundle belongs to a different release')
-              if len(rows) != 3 or any(not re.fullmatch('[a-f0-9]{32}:[a-f0-9]{64}', row) for row in rows):
-                  raise SystemExit('Invalid team bundle')
-              jar, = glob.glob('mobigo-*.jar')
-              with zipfile.ZipFile(jar, 'a') as archive:
-                  archive.writestr('BOOT-INF/classes/private/mobigo-team-v1.txt', '\n'.join(rows))
-          PY
       - name: Publish immutable build and activate after checksum
         env:
           GH_TOKEN: ${{ github.token }}

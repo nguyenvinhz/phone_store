@@ -130,6 +130,7 @@ function Staff({close}){
   const internal=managed.find(s=>s.email===pending?.email)
   function assign(e){
     e.preventDefault()
+    fail('')
     const target=email.trim().toLowerCase()
     if(managed.some(s=>s.email===target)){
       fail('Hãy khóa hoặc mở khóa tài khoản này trong phần Tài khoản nội bộ.')
@@ -145,7 +146,7 @@ function Staff({close}){
       review(null)
       address('')
       reload()
-      notify('Đã cập nhật quyền nhân viên')
+      notify(internal?(internal.locked?'Đã mở khóa. Hãy đặt lại mật khẩu trước khi đăng nhập.':'Đã khóa tài khoản nội bộ'):'Đã cập nhật quyền nhân viên')
     }catch(e){fail(e.message);review(null)}finally{work(false)}
   }
   return <Modal title="Phân quyền nhân viên" wide close={()=>!busy&&close()}>
@@ -155,7 +156,6 @@ function Staff({close}){
           'Các phiên đăng nhập và mật khẩu hiện tại sẽ hết hiệu lực. Khi mở khóa, chủ cửa hàng cần đặt lại mật khẩu.'}</p></>:<>
         <p>{pending.job==='BUYER'?'Thu hồi quyền nhân viên của':'Cấp quyền '+jobs[pending.job]+' cho'} <b>{pending.email}</b>?</p>
         <p>{pending.job==='BUYER'?'Tài khoản sẽ trở lại quyền khách hàng.':scopes[pending.job]+' Quyền cũ sẽ được thay thế ngay.'}</p></>}
-      <Fail message={error}/>
       <div className="row"><button className="outline" disabled={busy} onClick={()=>review(null)}>Quay lại</button>
         <button className="primary" disabled={busy} onClick={save}>Xác nhận</button></div>
     </div>:<div className="stack">
