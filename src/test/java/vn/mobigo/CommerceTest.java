@@ -181,6 +181,44 @@ class CommerceTest {
         return inventory.get("offers").stream().filter(row->row.get("id").equals(id))
             .mapToInt(row->((Number)row.get("reserved")).intValue()).findFirst().orElseThrow();
     }
+    @Test void colorPhotosAreSharedOnlyWithinOneModelAndFinish() throws Exception {
+        var photo="https://images.example.test/device-blue.webp";
+        var change=new Catalog.ColorImage(photo,null);
+        db.update("""
+            INSERT INTO offers(model,seller,color,storage,price,original,stock)
+            SELECT model,seller,color,512,price,original,stock FROM offers WHERE id=?
+            """,first);
+        db.update("""
+            INSERT INTO offers(model,seller,color,storage,price,original,stock)
+            SELECT 2,seller,color,256,price,original,stock FROM offers WHERE id=?
+            """,first);
+        var before=db.queryForMap("SELECT * FROM offers WHERE id=?",first);
+        var color=before.get("color");
+        assertEquals(403,assertThrows(Problem.class,()->catalog.colorImage(first,change,buyer)).status);
+        for(var bad:List.of("http://example.test/x.png","https://user@example.test/photo","https:///image.png","javascript:alert(1)"))
+            assertEquals(400,assertThrows(Problem.class,()->catalog.colorImage(first,new Catalog.ColorImage(bad,null),owner)).status);
+        catalog.colorImage(first,change,owner);
+        assertEquals(before,db.queryForMap("SELECT * FROM offers WHERE id=?",first));
+        var all=catalog.catalog().get("offers");
+        var matches=all.stream().filter(row->photo.equals(row.get("colorImage"))).toList();
+        assertEquals(2,matches.size());
+        var photos=catalog.updates(true).photos();
+        for(var match:matches)assertEquals(((Number)match.get("photoRevision")).longValue(),photos.get(match.get("id")).longValue());
+        assertFalse(photos.containsKey(second));
+        assertTrue(matches.stream().allMatch(row->row.get("model").equals(before.get("model"))&&color.equals(row.get("color"))));
+        var sibling=matches.stream().map(row->(Long)row.get("id")).filter(id->id!=first).findFirst().orElseThrow();
+        assertEquals(409,assertThrows(Problem.class,()->catalog.colorImage(sibling,change,owner)).status);
+        var code=buy();
+        for(var order:List.of(ticket(orders,buyer,false,code),ticket(orders,owner,true,code))){
+            var item=(Map<?,?>)((List<?>)order.get("items")).getFirst();
+            assertEquals(color,item.get("color"));
+            assertEquals(photo,item.get("colorImage"));
+        }
+        catalog.colorImage(sibling,new Catalog.ColorImage("",photo),owner);
+        assertTrue(catalog.catalog().get("offers").stream().noneMatch(row->photo.equals(row.get("colorImage"))));
+        assertFalse(catalog.updates(true).photos().containsKey(first));
+    }
+
     @Test void adjustmentsRespectPermissionsVersionsAndAvailableUnits(){
         var receive=new StockJournal.Adjustment(0,5,"Nhập lô mới");
         assertThrows(Problem.class,()->journal.adjust(first,receive,buyer));

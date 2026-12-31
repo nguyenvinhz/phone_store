@@ -422,7 +422,7 @@ async function run(){
   await shot('seller')
   await page.goto(base+'#management')
   await page.waitForSelector('table')
-  await page.locator('td .icon').first().click()
+  await page.locator('.stock-actions').getByRole('button',{name:/^Sửa /}).first().click()
   await fill('stock','12')
   await click('Lưu thay đổi')
   await see('Đã lưu thay đổi')

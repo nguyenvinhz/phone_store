@@ -33,7 +33,7 @@ function Result({products,close}){
   const rows=[['Tình trạng',m=>m.preowned?'Máy cũ':'Máy mới'],[products[0].offer.sample?'Giá mẫu':products[0].offer.unverified&&!products[0].offer.online?'Tham khảo':'Giá',(_,o)=>money(o.price)],['Dung lượng',(_,o)=>size(o.storage)],['Chip',m=>m.cpu],['Màn hình',m=>m.screen],['Camera sau',m=>m.camera]]
   return <>
     {products.map(({model,offer})=><a className="advisor-product" key={offer.id} href={`#phone/${model.id}/${offer.id}`} onClick={close}>
-      <Phone image={model.image}/><span><b>{model.name}</b><small>{model.preowned?'Máy cũ · ':''}{size(offer.storage)} · {money(offer.price)}</small></span><ArrowUpRight size={15}/>
+      <Phone offer={offer}/><span><b>{model.name}</b><small>{model.preowned?'Máy cũ · ':''}{size(offer.storage)} · {offer.color} · {money(offer.price)}</small></span><ArrowUpRight size={15}/>
     </a>)}
     {products.length>1&&<table className="advisor-compare">
       <caption>So sánh {products.length} máy</caption>

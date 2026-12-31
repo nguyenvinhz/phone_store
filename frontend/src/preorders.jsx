@@ -63,7 +63,7 @@ export function Preorder({id,qty,consult=false}){
       <section className="stack box summary">
         <h2>Đơn hàng của bạn</h2>
         {lines.map(({o,qty})=><div className="cartline" key={o.id}>
-          <Phone image={o.image} label={o.name}/><div className="lineinfo"><b>{o.name}</b>
+          <Phone offer={o} label={o.name}/><div className="lineinfo"><b>{o.name}</b>
           <small>{size(o.storage)} · {o.color}{o.preowned?' · Máy cũ':''}</small>
           <strong>{qty} × {money(o.price)}</strong></div>
         </div>)}

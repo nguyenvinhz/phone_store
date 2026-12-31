@@ -1,4 +1,5 @@
 import {createContext,useContext,useEffect,useRef,useState} from 'react'
+import {finishKey,finishShade} from './finishes.mjs'
 import {ArrowLeft, X, Heart, Check, PackageOpen} from 'lucide-react'
 
 export const Store=createContext(null)
@@ -98,13 +99,36 @@ export function useQuery(url,refreshMs=0){
   return [data,()=>reload(n=>n+1),error]
 }
 export function Mark(){return <span className="word"><img src="/mark.svg?v=2" alt=""/>Mobi<span>Go</span></span>}
-export function Phone({image,label='',className=''}) {
-  const tile=/^(grid:)?(\d{1,2})$/.exec(image)
-  if(!tile) return <img className={'phone '+className} src={image} alt={label} loading="lazy" decoding="async"/>
-  const i=Number(tile[2])
-  return <span role={label?'img':undefined} aria-label={label||undefined} aria-hidden={label?undefined:true}
-    className={'phone sprite '+(tile[1]?'extra-sprite ':'')+className}
-    style={{backgroundPosition:(i%4)*100/3+'% '+Math.floor(i/4)*50+'%'}}/>
+const previews=typeof __PHONE_PREVIEWS__==='undefined'?{}:__PHONE_PREVIEWS__
+const photoNotes={store:'Ảnh do cửa hàng cung cấp',preview:'Màu mô phỏng, có thể khác máy thực tế',
+  model:'Ảnh chung của mẫu máy, chưa có ảnh màu này',swatch:'Chưa có ảnh cho màu này'}
+
+export function Phone({offer={},...props}){
+  // A fresh image element prevents a slow response from showing the previous color.
+  const {image,color,colorImage}=offer
+  return <PhonePhoto key={JSON.stringify([image,color,colorImage])} offer={offer} {...props}/>
+}
+function PhonePhoto({offer,label='',caption=false,version=false}){
+  const {image,color,colorImage}=offer
+  const [failed,skip]=useState([])
+  const id=previews[image]?.[finishKey(color)]
+  const preview=typeof id==='string'?'/finishes/'+id+'.webp':null
+  const src=[colorImage,preview,image].find(url=>url&&!failed.includes(url))
+  const source=!src?'swatch':src===colorImage?'store':src===preview?'preview':'model'
+  const tile=/^(grid:)?(\d{1,2})$/.exec(src)
+  const i=Number(tile?.[2])
+  const alt=label?[label,color,photoNotes[source]].filter(Boolean).join(' · '):''
+  const meta={'data-photo':source,'data-color':color,title:color?color+' · '+photoNotes[source]:undefined}
+  return <>
+    {src&&!tile?<img key={src} {...meta} className="phone" src={src} alt={alt} loading={caption?'eager':'lazy'}
+      decoding="async" referrerPolicy="no-referrer" onError={()=>skip(old=>[...old,src])}/>:
+      <span {...meta} role={alt?'img':undefined} aria-label={alt||undefined} aria-hidden={alt?undefined:true}
+        className={tile?'phone sprite'+(tile[1]?' extra-sprite':''):'phone no-photo'}
+        style={tile?{backgroundPosition:(i%4)*100/3+'% '+Math.floor(i/4)*50+'%'}:{'--shade':finishShade(color)}}/>}
+    {caption&&(version?<div className="version-caption" aria-live="polite">
+      <b>{size(offer.storage)} · {color}</b><small>{photoNotes[source]}</small>
+    </div>:<small>{photoNotes[source]}</small>)}
+  </>
 }
 export const likeKey=offer=>offer.model+':'+offer.id
 export function Like({offer}) {

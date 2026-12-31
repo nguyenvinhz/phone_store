@@ -54,6 +54,11 @@
 .stock-table .inventory-hidden {background:#edf0f6;color:#505b71}
 .stock-item,.stock-actions {display:flex;gap:12px;align-items:center;min-width:0}
 .stock-item .phone {width:43px;height:43px}
+.photo-editor {gap:14px;overflow-wrap:anywhere}
+.photo-editor h3 {margin-bottom:5px}
+.photo-test {display:grid;justify-items:center;align-content:center;gap:8px;text-align:center;min-height:180px}
+.photo-test img,.photo-test .phone {width:160px;height:160px;object-fit:contain}
+.photo-editor .primary {margin-left:auto}
 .stock-item b {font-size:14px;font-weight:620}
 .stock-item small,.sale small,.movement small {display:block;margin-top:3px;font-size:12.5px;line-height:1.5}
 .stock-actions {gap:6px;justify-content:flex-end}

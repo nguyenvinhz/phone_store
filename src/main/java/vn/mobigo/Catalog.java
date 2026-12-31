@@ -26,7 +26,7 @@ class Catalog {
             WHERE active=1 ORDER BY id
             """),
             "offers",db.queryForList("""
-            SELECT o.id,o.model,color,storage,
+            SELECT o.id,o.model,o.color,o.storage,ci.image AS colorImage,CRC32(ci.image) AS photoRevision,
                 IF(? OR v.offer IS NOT NULL OR s0.offer IS NOT NULL,o.price,COALESCE(p.price,r.reference_price)) AS price,
                 IF(? OR v.offer IS NOT NULL OR s0.offer IS NOT NULL,o.original,COALESCE(p.price,r.reference_price)) AS original,
                 IF(v.offer IS NULL AND s0.offer IS NULL AND p.price IS NOT NULL,i.available,NULL) AS onlineStock,
@@ -40,6 +40,7 @@ class Catalog {
             FROM offers o LEFT JOIN sample_inventory s ON s.offer=o.id LEFT JOIN sample_order_stock b ON b.offer=s.offer
             LEFT JOIN listing_prices p ON p.offer=o.id AND ? LEFT JOIN online_inventory i ON i.offer=p.offer
             JOIN models m ON m.id=o.model LEFT JOIN offer_references r ON r.offer=o.id
+            LEFT JOIN model_color_images ci ON ci.model=o.model AND ci.color=o.color
             LEFT JOIN verified_offers v ON v.offer=o.id LEFT JOIN opening_stock s0 ON s0.offer=o.id
             WHERE o.seller=? AND o.active AND m.active ORDER BY price,o.id
             """,!shop.live(),!shop.live(),open,!shop.live(),shop.live(),!open,samples,samples,samples,shop.release(),Accounts.OWNER),
@@ -55,17 +56,32 @@ class Catalog {
     @GetMapping("/catalog/stock")
     @Transactional(readOnly=true)
     Map<Long,Object> availability(@RequestParam(defaultValue="false") boolean online) {
+        return updates(online).stock();
+    }
+    // A sparse fingerprint lets open tabs notice photo edits without repeatedly
+    // downloading URLs or changing stock versions. Keep /stock backwards compatible.
+    record Updates(Map<Long,Object> stock,Map<Long,Long> photos){}
+    @GetMapping("/catalog/updates")
+    @Transactional(readOnly=true)
+    Updates updates(@RequestParam(defaultValue="true") boolean online) {
         boolean open=shop.open(false),samples=shop.samples(open);
         var stock=new LinkedHashMap<Long,Object>();
+        var photos=new HashMap<Long,Long>();
         db.query("""
             SELECT o.id,IF(? AND v.offer IS NULL AND s0.offer IS NULL,i.available,NULL) AS online_stock,
                 CASE WHEN ? AND v.offer IS NULL THEN COALESCE(b.available,0)
-                WHEN ? AND (? OR v.offer IS NOT NULL OR s0.offer IS NOT NULL) THEN o.stock ELSE 0 END
+                WHEN ? AND (? OR v.offer IS NOT NULL OR s0.offer IS NOT NULL) THEN o.stock ELSE 0 END,CRC32(ci.image) AS photo_revision
             FROM offers o JOIN models m ON m.id=o.model LEFT JOIN verified_offers v ON v.offer=o.id LEFT JOIN opening_stock s0 ON s0.offer=o.id
             LEFT JOIN sample_order_stock b ON b.offer=o.id LEFT JOIN online_inventory i ON i.offer=o.id
+            LEFT JOIN model_color_images ci ON ci.model=o.model AND ci.color=o.color
             WHERE o.seller=? AND o.active AND m.active ORDER BY o.id
-            """,rs->{stock.put(rs.getLong(1),rs.getObject(2)==null?rs.getInt(3):"online:"+rs.getInt(2));},online&&shop.release(),samples,open,!shop.live(),Accounts.OWNER);
-        return stock;
+            """,rs->{
+                long id=rs.getLong(1);
+                stock.put(id,rs.getObject(2)==null?rs.getInt(3):"online:"+rs.getInt(2));
+                long revision=rs.getLong("photo_revision");
+                if(!rs.wasNull())photos.put(id,revision);
+            },online&&shop.release(),samples,open,!shop.live(),Accounts.OWNER);
+        return new Updates(stock,photos);
     }
     @GetMapping("/inventory")
     Object inventory(HttpSession session) {
@@ -75,7 +91,7 @@ class Catalog {
                 SELECT id,name,brand,image,screen,cpu,camera,system_name AS os,active FROM models ORDER BY id
                 """),
             "offers",db.queryForList("""
-                SELECT o.id,o.model,o.color,o.storage,o.price,o.original,o.stock,o.active,o.version,m.name,COALESCE(h.units,0) AS reserved,
+                SELECT o.id,o.model,o.color,o.storage,o.price,o.original,o.stock,o.active,o.version,m.name,ci.image AS colorImage,COALESCE(h.units,0) AS reserved,
                     (? AND v.offer IS NULL AND s0.offer IS NULL) AS unverified,(s0.offer IS NOT NULL AND v.offer IS NULL) AS openingStock,r.reference_price AS referencePrice,e.preowned,
                     IF(v.offer IS NULL AND s0.offer IS NULL,p.price,NULL) AS listingPrice,
                     IF(v.offer IS NULL AND s0.offer IS NULL,i.available,NULL) AS onlineStock,IF(v.offer IS NULL AND s0.offer IS NULL,i.capacity,NULL) AS onlineCapacity,
@@ -83,6 +99,7 @@ class Catalog {
                     IF(? AND v.offer IS NULL,b.available,NULL) AS sampleStock,
                     COALESCE(rev.revision,0) AS sampleVersion
                 FROM offers o LEFT JOIN sample_inventory s ON s.offer=o.id LEFT JOIN sample_order_stock b ON b.offer=s.offer JOIN models m ON m.id=o.model
+                LEFT JOIN model_color_images ci ON ci.model=o.model AND ci.color=o.color
                 LEFT JOIN sample_stock_revisions rev ON rev.offer=b.offer
                 LEFT JOIN listing_prices p ON p.offer=o.id AND ? LEFT JOIN online_inventory i ON i.offer=p.offer
                 LEFT JOIN verified_offers v ON v.offer=o.id LEFT JOIN opening_stock s0 ON s0.offer=o.id LEFT JOIN offer_references r ON r.offer=o.id
@@ -92,6 +109,42 @@ class Catalog {
                 ) h ON h.offer=o.id
                 LEFT JOIN model_editions e ON e.model=m.id WHERE o.seller=? ORDER BY o.id DESC
                 """.formatted(Orders.HELD),shop.live(),samples,samples,shop.release(),!shop.live(),Accounts.OWNER));
+    }
+    record ColorImage(String image,String previous){}
+    // A finish belongs to a model across all capacities. Editing a photograph
+    // must never confirm an opening balance, change price or reserve a unit.
+    @PostMapping("/inventory/{offer}/color-image")
+    @Transactional
+    void colorImage(@PathVariable long offer,@RequestBody ColorImage input,HttpSession session) {
+        allow(accounts.current(session).admin());
+        check(input.image!=null,"Thiếu đường dẫn ảnh.");
+        String image=input.image.isBlank()?null:imageUrl(input.image);
+        var rows=db.queryForList("""
+            SELECT o.model,o.color,ci.image FROM offers o JOIN models m ON m.id=o.model
+            LEFT JOIN model_color_images ci ON ci.model=o.model AND ci.color=o.color
+            WHERE o.id=? AND o.seller=? FOR UPDATE
+            """,offer,Accounts.OWNER);
+        check(!rows.isEmpty(),"Không tìm thấy phiên bản.");
+        var row=rows.getFirst();
+        if(!Objects.equals(row.get("image"),input.previous))
+            throw new Problem(409,"Ảnh màu này vừa thay đổi. Hãy tải lại kho trước khi sửa.");
+        if(image==null){
+            db.update("DELETE FROM model_color_images WHERE model=? AND color=?",row.get("model"),row.get("color"));
+        }else{
+            db.update("""
+                INSERT INTO model_color_images(model,color,image) VALUES(?,?,?)
+                ON DUPLICATE KEY UPDATE image=?
+                """,row.get("model"),row.get("color"),image,image);
+        }
+    }
+    private static String imageUrl(String value){
+        String url=clean(value,10,500,"Ảnh");
+        try{
+            var uri=java.net.URI.create(url);
+            if("https".equalsIgnoreCase(uri.getScheme())&&uri.getHost()!=null&&uri.getUserInfo()==null)
+                return url;
+        }catch(IllegalArgumentException ignored){}
+        throw new Problem(400,"Vui lòng nhập đường dẫn ảnh HTTPS hợp lệ.");
     }
     record OnlineLimit(int version,int capacity,long price,boolean active){}
     @PostMapping("/inventory/{offer}/online")
@@ -132,8 +185,7 @@ class Catalog {
     private Model modelData(Model m,boolean keepBlankImage) {
         String image=null;
         if(!keepBlankImage||m.image!=null&&!m.image.isBlank()) {
-            image=clean(m.image,10,500,"Ảnh");
-            check(image.matches("https://[^\\s]+"),"Vui lòng nhập đường dẫn ảnh HTTPS.");
+            image=imageUrl(m.image);
         }
         return new Model(clean(m.brand,2,35,"Hãng"),clean(m.name,2,90,"Tên máy"),image,
             clean(m.screen,2,100,"Màn hình"),clean(m.cpu,2,90,"Chip"),

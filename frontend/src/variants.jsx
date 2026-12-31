@@ -1,17 +1,10 @@
-import {CheckOption,offerLabel,orderLimit,size,unique} from './ui'
+import {useState} from 'react'
+import {ZoomIn} from 'lucide-react'
+import {CheckOption,Modal,Phone,offerLabel,orderLimit,size,unique} from './ui'
+import {finishShade} from './finishes.mjs'
 
-// These are visual hints. The catalog's full color name identifies the actual version.
-const finishes={
-  'xanh đậm':'#334669','xanh navy':'#29365a','xanh đen':'#1f3545','xanh lá':'#88a78e',
-  'xanh lục':'#478a77','xanh bơ':'#b9cea2','xanh mint':'#ace2d5','xanh mòng két':'#428885',
-  'xanh tím':'#8785ba','xanh':'#86afd9','bạc':'#d6dadf','xám':'#95989b','đen':'#34383c',
-  'trắng':'#faf9f5','sứ':'#f6f1e8','cam':'#f18737','đỏ':'#ab394e','hồng':'#edb9c5',
-  'tím':'#a99bd1','vàng':'#ebd496','đồng':'#b9825d','kem':'#f8edcc','nâu':'#977868','titan':'#bcb3a6',
-  'băng thanh':'#d4e6ee','trời đêm':'#292f3f'
-}
 export function Swatch({color}){
-  const name=color.toLowerCase()
-  const shade=finishes[Object.keys(finishes).find(key=>name.includes(key))]
+  const shade=finishShade(color)
   return <span className="swatch" aria-hidden="true" style={{backgroundColor:shade}}>{!shade&&color[0]}</span>
 }
 
@@ -22,7 +15,26 @@ export function availability(o){
   return (o.openingStock?'Tồn bán ':'Còn ')+o.stock+' máy'+(o.stock>10?' · Tối đa 10 máy mỗi đơn':'')
 }
 
+function ColorGallery({colors,offer,select,close}){
+  const [id,view]=useState(offer.id)
+  const current=colors.find(o=>o.id===id)||offer
+  return <Modal title={offer.name+' · '+size(offer.storage)} close={close} wide>
+    <div className="color-gallery">
+      <Phone offer={current} label={current.name} caption/>
+      <div className="choices" role="group" aria-label="Xem từng màu">
+        {colors.map(o=><button key={o.id} type="button" aria-label={o.color} title={o.color}
+          aria-pressed={o.id===current.id} onClick={()=>view(o.id)}><Swatch color={o.color}/></button>)}
+      </div>
+      <div role="status"><h3>{current.color}</h3>{offerLabel(current)} · {availability(current)}</div>
+      <button type="button" className="primary" onClick={()=>{if(current.id!==offer.id)select(current.id);close()}}>
+        {current.id===offer.id?'Xong':(current.stock?'Chọn màu ':'Xem màu ')+current.color}
+      </button>
+    </div>
+  </Modal>
+}
+
 export function VariantOptions({offers,offer,select}){
+  const [gallery,show]=useState(false)
   const colors=offers.filter(o=>o.storage===offer.storage)
   const capacities=unique(offers.map(o=>o.storage)).sort((a,b)=>a-b)
   return <>
@@ -36,15 +48,18 @@ export function VariantOptions({offers,offer,select}){
           const target=active?offer:sameColor?.stock?sameColor:choices.find(o=>o.stock)||sameColor||choices[0]
           const label=target.stock?offerLabel(target):availability(target)
           return <CheckOption key={storage} aria-label={size(storage)} aria-description={target.color+' · '+label}
-            active={active} data-price={label} onClick={()=>select(target.id)}>{size(storage)}</CheckOption>
+            active={active} data-price={target.color===offer.color?label:target.color+' · '+label} onClick={()=>select(target.id)}>{size(storage)}</CheckOption>
         })}
       </div>
     </div>
-    <div><h3>Màu sắc</h3>
+    <div><div className="row between color-heading"><h3>Màu sắc</h3>
+        <button className="link row" type="button" onClick={()=>show(true)}><ZoomIn size={17}/>Xem ảnh màu</button>
+      </div>
+      {gallery&&<ColorGallery colors={colors} offer={offer} select={select} close={()=>show(false)}/>}
       <div className="choices color-list" role="group" aria-label="Màu sắc">
         {colors.map(o=><CheckOption key={o.id} active={o.id===offer.id} aria-label={o.color}
           aria-description={availability(o)} data-unavailable={!o.stock} data-note={!o.stock?availability(o):undefined}
-          onClick={()=>select(o.id)}><Swatch color={o.color}/>{o.color}</CheckOption>)}
+          onClick={()=>select(o.id)}><Phone offer={o}/><span><Swatch color={o.color}/>{o.color}</span></CheckOption>)}
       </div>
     </div>
   </>

@@ -64,7 +64,7 @@ function SearchBox(){
     {query?<button type="button" className="icon" aria-label="Xóa tìm kiếm" onClick={()=>{search('');input.current.focus()}}><X size={17}/></button>:<kbd>/</kbd>}
     {expanded&&<div className="search-items box" id="search-items" role="listbox" aria-label="Gợi ý sản phẩm">
       {suggestions.map((m,i)=><a key={m.id} id={'search-item-'+m.id} role="option" aria-selected={index===i} href={'#phone/'+m.id+'/'+m.best.id} tabIndex={-1} onClick={()=>setFocused(false)}
-        onPointerMove={()=>setIndex(i)}><Phone image={m.image}/><span>{m.name}<small>{m.preowned?'Máy cũ · ':''}{size(m.best.storage)} · {m.best.color} · {offerLabel(m.best)}{!m.best.stock&&!m.best.unverified&&!m.best.paused&&' · Hết hàng'}</small></span><ArrowUpRight size={16}/></a>)}
+        onPointerMove={()=>setIndex(i)}><Phone offer={m.best}/><span>{m.name}<small>{m.preowned?'Máy cũ · ':''}{size(m.best.storage)} · {m.best.color} · {offerLabel(m.best)}{!m.best.stock&&!m.best.unverified&&!m.best.paused&&' · Hết hàng'}</small></span><ArrowUpRight size={16}/></a>)}
     </div>}
   </form>
 }
@@ -454,10 +454,11 @@ function App(){
       if(document.hidden||checking||document.querySelector('dialog[open]'))return
       checking=true
       try{
-        const stock=await api('catalog/stock?online=true')
+        const {stock,photos}=await api('catalog/updates')
         if(!active)return
         const offers=catalog.offers
-        if(Object.keys(stock).length!==offers.length||offers.some(o=>stock[o.id]!== (o.onlineStock!=null?'online:'+o.onlineStock:o.sampleStock??o.stock))){
+        if(Object.keys(stock).length!==offers.length||offers.some(o=>
+          (photos[o.id]??null)!==(o.photoRevision??null)||stock[o.id]!== (o.onlineStock!=null?'online:'+o.onlineStock:o.sampleStock??o.stock))){
           const latest=await api('catalog')
           if(active){setCatalog(latest);reloadStore()}
         }

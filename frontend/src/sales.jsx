@@ -51,7 +51,7 @@ export function Sale({order:o,state,method,actions,reload,shipment,details,alert
     <div className="sale-head">
       <div className="sale-number"><b>{o.code}</b><small>{storeTime(o.createdMs??o.created)}</small></div>
       <div className="sale-contact"><b>{internal?'Kiểm hàng nội bộ':o.recipient}</b><small>{o.phone}</small></div>
-      <div className="stock-item">{product&&<Phone image={product.image}/>}<div>
+      <div className="stock-item">{product&&<Phone offer={product}/>}<div>
         <b>{product?.label}</b><small>{units} máy{o.items.length>1?' · '+o.items.length+' phiên bản':''}{!!o.holdsStock&&' · Đang giữ kho'}</small>
       </div></div>
       <div className="sale-money"><b>{internal?'Không thu tiền':money(o.total)}</b><small>{internal?'Nội bộ':method}</small></div>
@@ -66,7 +66,7 @@ export function Sale({order:o,state,method,actions,reload,shipment,details,alert
     {latest&&<p className="note-preview"><b>Ghi chú nội bộ</b> · {latest.body}</p>}
     {expanded&&<div className="sale-detail" id={'detail-'+o.code}>
       <div>{o.items.map(i=><div className="cartline" key={i.offer}>
-        <Phone image={i.image}/><div className="lineinfo"><b>{i.label}</b>
+        <Phone offer={i}/><div className="lineinfo"><b>{i.label}</b>
           <small>{internal?i.qty+' máy':i.qty+' × '+money(i.price)}
             {user.role==='ADMIN'&&<> · <a className="link" href={'#management/'+i.offer}>Xem kho #{i.offer}</a></>}
           </small>

@@ -22,8 +22,6 @@ main.wrap {margin-top:20px}
 .navitem svg {stroke-width:1.7}
 input::placeholder {color:#697388}
 .product-deal {display:flex;align-items:center;gap:8px;font-size:14px;color:#a73c09;padding:12px 14px;border-radius:10px;background:#fff1e3}
-.product .visual {background:radial-gradient(ellipse at center,#fff 30%,#f0f3ff)}
-.product .visual img {mix-blend-mode:multiply}
 main:focus,.catalog-section:focus {outline:none}
 .skip {position:fixed;top:8px;left:8px;z-index:10;padding:12px;background:white;border-radius:8px;transform:translateY(-150%)}
 .skip:focus {transform:none}

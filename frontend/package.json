@@ -14,6 +14,7 @@
     "write-excel-file": "4.1.21"
   },
   "devDependencies": {
-    "esbuild": "0.25.12"
+    "esbuild": "0.25.12",
+    "sharp": "0.34.5"
   }
 }

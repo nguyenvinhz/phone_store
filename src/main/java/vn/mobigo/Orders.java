@@ -92,7 +92,8 @@ class Orders {
         var codes=rows.stream().map(row->row.get("code")).toArray();
         String keys=String.join(",",Collections.nCopies(codes.length,"?"));
         var lines=db.queryForList("""
-            SELECT l.*,m.image,o.model,r.rating FROM order_lines l JOIN offers o ON l.offer=o.id
+            SELECT l.*,m.image,o.model,o.color,ci.image AS colorImage,r.rating FROM order_lines l JOIN offers o ON l.offer=o.id
+            LEFT JOIN model_color_images ci ON ci.model=o.model AND ci.color=o.color
             JOIN models m ON m.id=o.model LEFT JOIN reviews r ON r.code=l.code AND r.offer=l.offer
             WHERE l.code IN (
             """+keys+") ORDER BY l.code,l.offer",codes);

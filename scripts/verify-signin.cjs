@@ -79,10 +79,15 @@ async function run(){
       assert.equal(route.request().postDataJSON().credential,'nonce-test')
       return route.fulfill({json:{ticket:'ticket',email}})
     })
-    await p.route('**/api/auth/google/link',route=>{
+    await p.route('**/api/auth/google/link',async route=>{
       const data=route.request().postDataJSON()
       linked=data.ticket==='ticket'&&data.password===password
-      return route.fulfill({json:user})
+      // The simulated link must also establish a local session for authenticated
+      // follow-up requests (the watch list and account refresh).
+      assert.ok(linked)
+      const response=await post('login',{email,password:data.password})
+      assert.equal(response.status(),200)
+      return route.fulfill({json:await response.json()})
     })
     await p.goto(base+'#home')
     await p.reload()
@@ -94,6 +99,7 @@ async function run(){
     await button('Liên kết và đăng nhập').click()
     await dialog.waitFor({state:'hidden'})
     assert.ok(linked)
+    assert.equal((await get('me')).id,user.id)
     assert.deepEqual(errors,[])
     console.log('PASS simulated Google callback and password confirmation for an existing email')
   }finally{await browser.close()}

@@ -1,5 +1,5 @@
-import {useState} from 'react'
-import {ArrowDownToLine,ArrowUpFromLine,ArrowLeftRight,Boxes,PackageOpen,PackageMinus,ClipboardList,Pencil,Search} from 'lucide-react'
+import {useEffect,useState} from 'react'
+import {ArrowDownToLine,ArrowUpFromLine,ArrowLeftRight,Boxes,PackageOpen,PackageMinus,ClipboardList,Pencil,Search,Camera} from 'lucide-react'
 import {api,Fail,Field,Modal,Phone,money,normalize,size,storeTime,sum,useQuery,useStore} from './ui'
 
 function status(o,model){
@@ -17,7 +17,63 @@ const adjustable=o=>o.sampleStock==null&&o.onlineStock==null&&!o.unverified&&!o.
 const available=o=>o.onlineStock??o.sampleStock??(o.unverified?null:o.stock)
 const price=o=>o.listingPrice??o.samplePrice??(o.unverified?null:o.price)
 
-function StockAdjustment({offer:o,image,close,done}){
+function validPhoto(url){
+  try{
+    const u=new URL(url)
+    return /^https:\/\//i.test(url)&&u.hostname&&!u.username&&!u.password
+  }catch{return false}
+}
+
+function ColorImageEditor({offer:o,close,done}){
+  const previous=o.colorImage||''
+  const [input,setInput]=useState(previous),[loaded,setLoaded]=useState('')
+  const [error,fail]=useState(null),[busy,working]=useState(false)
+  const url=input.trim(),stale=error?.status===409
+  const valid=!url||validPhoto(url)
+  const canSave=!busy&&!stale&&valid&&url!==previous&&(!url||loaded===url)
+  async function save(e){
+    e.preventDefault()
+    if(!canSave)return
+    working(true)
+    try{
+      await api('inventory/'+o.id+'/color-image',{image:url,previous:previous||null})
+      done(url?'Đã cập nhật ảnh màu '+o.color:'Đã gỡ ảnh màu '+o.color)
+    }catch(e){fail(e);working(false)}
+  }
+  return <Modal title="Ảnh theo màu" close={()=>{if(!busy)close()}}>
+    <form className="stack photo-editor" onSubmit={save}>
+      <div><h3>{o.name} · {o.color}</h3><small>Áp dụng cho mọi dung lượng của màu này.</small></div>
+      {valid&&url?<PhotoTest key={url} url={url} ready={setLoaded}/>:
+        <div className="photo-test"><Phone offer={{...o,colorImage:null}} label={o.name} caption/></div>}
+      <Field label="Đường dẫn ảnh HTTPS" type="url" placeholder="https://…" maxLength={500} value={input}
+        required={false} disabled={busy||stale} onChange={e=>{if(e.target.value.trim()!==url)setLoaded('');setInput(e.target.value);fail(null)}}/>
+      {!valid&&<Fail message="Dùng liên kết HTTPS trực tiếp đến ảnh, không kèm tài khoản hoặc mật khẩu."/>}
+      {previous&&!url&&<small>Lưu để gỡ ảnh riêng và dùng lại hình hiển thị phía trên.</small>}
+      <Fail message={error?.message}/>
+      {stale?<button className="outline" type="button" onClick={()=>done('Đang tải lại kho')}>Đóng và tải lại kho</button>:
+        <div className="row between">
+          {previous&&url&&<button type="button" className="link" disabled={busy} onClick={()=>{setInput('');setLoaded('');fail(null)}}>Gỡ ảnh riêng</button>}
+          <button className="primary" disabled={!canSave}>{busy?'Đang lưu…':previous&&!url?'Xác nhận gỡ ảnh':'Lưu ảnh'}</button>
+        </div>}
+    </form>
+  </Modal>
+}
+
+function PhotoTest({url,ready}){
+  const [state,show]=useState('waiting')
+  useEffect(()=>{
+    const timer=setTimeout(()=>show('loading'),400)
+    return ()=>clearTimeout(timer)
+  },[])
+  return <div className="photo-test" role="status">
+    {state==='error'?<Fail message="Không tải được ảnh. Kiểm tra lại liên kết và quyền truy cập."/>:
+      <>{state!=='waiting'&&<img src={url} referrerPolicy="no-referrer" alt="Xem trước ảnh mới"
+        onLoad={()=>{show('ok');ready(url)}} onError={()=>show('error')}/>}
+      <small>{state==='ok'?'Kiểm tra màu máy trong ảnh trước khi lưu.':'Đang kiểm tra ảnh…'}</small></>}
+  </div>
+}
+
+function StockAdjustment({offer:o,close,done}){
   const path='inventory/'+o.id+'/adjustments'
   const [history,,historyError]=useQuery(path)
   const [sign,direction]=useState(1),[qty,quantity]=useState('1'),[reason,explain]=useState('')
@@ -35,7 +91,7 @@ function StockAdjustment({offer:o,image,close,done}){
     }catch(e){fail(e);working(false)}
   }
   return <Modal title="Nhập / xuất kho" close={()=>{if(!busy)close()}} wide>
-    <div className="stock-item"><Phone image={image}/><div><b>{o.name}</b><small>#{o.id} · {size(o.storage)} · {o.color}</small></div></div>
+    <div className="stock-item"><Phone offer={o}/><div><b>{o.name}</b><small>#{o.id} · {size(o.storage)} · {o.color}</small></div></div>
     <div className="movement">
       <form className="stack" onSubmit={submit}>
         <div className="movement-type" role="group" aria-label="Loại điều chỉnh">
@@ -72,10 +128,10 @@ function StockAdjustment({offer:o,image,close,done}){
 export function StockList({offers,models,owner,edit,selected,clearSelected,updated}){
   const {notify}=useStore()
   const [query,search]=useState(''),[filter,choose]=useState('all'),[brand,selectBrand]=useState(''),[sort,sortBy]=useState('recent')
-  const [adjust,open]=useState(null)
+  const [adjust,open]=useState(null),[photo,editPhoto]=useState(null)
   const byId=new Map(models.map(m=>[m.id,m]))
   const brands=[...new Set(models.map(m=>m.brand))].sort()
-  const items=offers.map(o=>({...o,status:status(o,byId.get(o.model))}))
+  const items=offers.map(o=>({...o,image:byId.get(o.model)?.image,status:status(o,byId.get(o.model))}))
   const count=id=>items.filter(o=>o.status===id).length
   const terms=query.trim().split(/[\s·,]+/).map(normalize).filter(Boolean)
   const matching=items.filter(o=>{
@@ -126,7 +182,7 @@ export function StockList({offers,models,owner,edit,selected,clearSelected,updat
     {!matching.length?<p>Không tìm thấy phiên bản phù hợp.</p>:<div className="stock-table table"><table>
       <thead><tr>{['Phiên bản','Giá bán','Có thể bán','Đang giữ','Trạng thái','Thao tác'].map(x=><th key={x}>{x}</th>)}</tr></thead>
       <tbody>{matching.map(o=><tr key={o.id}>
-        <td><div className="stock-item"><Phone image={byId.get(o.model)?.image}/><div>
+        <td><div className="stock-item"><Phone offer={o}/><div>
           <b>{o.name}{!!o.preowned&&' · Máy cũ'}</b><small>{size(o.storage)} · {o.color} · #{o.id}{!!o.openingStock&&o.stock<=3&&' · Tồn đầu kỳ'}</small>
         </div></div></td>
         <td>{price(o)!=null?money(price(o)):'—'}</td>
@@ -135,12 +191,15 @@ export function StockList({offers,models,owner,edit,selected,clearSelected,updat
         <td><span className={'badge inventory-'+o.status}>{labels[o.status]}</span></td>
         <td><div className="stock-actions">
           {adjustable(o)&&<button className="outline" onClick={()=>open(o)} title="Điều chỉnh và xem lịch sử kho"><ArrowLeftRight size={15}/>Nhập / xuất</button>}
+          {owner&&<button className="icon" title="Sửa ảnh theo màu" aria-label={'Ảnh màu '+o.color+' '+o.name+' '+size(o.storage)} onClick={()=>editPhoto(o)}><Camera size={17}/></button>}
           {owner&&<button className="icon" aria-label={'Sửa '+o.name} onClick={()=>edit(o)}><Pencil size={16}/></button>}
           {!owner&&!adjustable(o)&&<small>Chỉ xem</small>}
         </div></td>
       </tr>)}</tbody>
     </table></div>}
-    {adjust&&<StockAdjustment offer={adjust} image={byId.get(adjust.model)?.image} close={()=>open(null)}
+    {owner&&photo&&<ColorImageEditor offer={photo} close={()=>editPhoto(null)}
+      done={message=>{editPhoto(null);updated();notify(message)}}/>}
+    {adjust&&<StockAdjustment offer={adjust} close={()=>open(null)}
       done={message=>{open(null);updated();notify(message)}}/>}
   </>
 }

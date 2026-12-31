@@ -46,8 +46,7 @@ header {background:var(--deep);border:0;box-shadow:0 3px 16px #052b3010}
 .catalog-shortcuts label:first-of-type {margin-left:auto}
 .grid .card {border-radius:16px;box-shadow:0 3px 12px #062b3006}
 .grid .card:hover {border-color:#92cabb;box-shadow:0 6px 18px #062b3011}
-.card .card-art {background:linear-gradient(150deg,#fff,#f3f7f6);border-radius:12px}
-.card .card-art img {mix-blend-mode:multiply}
+.card .card-art {background:white;border-radius:12px}
 .cardfoot .compare[aria-pressed=true],.cardfoot .compare:hover {color:var(--orange)}
 .cardfoot .quick {height:44px;min-width:44px}
 .cardfoot .quick-view {background:#edf3f1;color:var(--ink)}
@@ -59,7 +58,26 @@ header {background:var(--deep);border:0;box-shadow:0 3px 16px #052b3010}
 .card-colors button:hover {background:var(--tint)}
 .card-colors button[aria-pressed=true] .swatch {outline:2px solid var(--orange);outline-offset:2px}
 .card-colors [data-unavailable=true]::after {position:absolute;content:"";background:var(--gray);height:1px;width:21px;transform:rotate(-45deg);box-shadow:0 1px white}
-.color-list .choice {white-space:normal;max-width:100%;overflow-wrap:anywhere;min-height:45px;flex-wrap:wrap;gap:5px 8px}
+.color-heading {margin-bottom:8px;flex-wrap:wrap;gap:4px}
+.color-heading .link {min-height:38px;gap:5px}
+.color-list {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(145px,100%),1fr));gap:8px}
+.color-list .choice {position:relative;white-space:normal;overflow-wrap:anywhere;display:grid;grid-template-columns:auto 1fr;gap:2px 8px;text-align:left;padding:9px}
+.color-list .choice .phone {width:44px;height:44px;grid-row:1/3;border-radius:6px;background-color:white}
+.color-list .choice.selected {box-shadow:inset 0 0 0 1px var(--orange);border-color:var(--orange)}
+.color-list .choice>span:not(.phone) {display:flex;align-items:center;gap:6px;grid-column:2}
+.color-list .choice .swatch {width:13px;height:13px}
+.color-list .choice>svg {position:absolute;right:0;top:0;background:var(--orange);color:white;border-radius:0 9px 0 8px;padding:2px}
+.color-list .choice:not([data-unavailable=true])>span:not(.phone) {grid-row:1/3}
+.color-list .choice[data-unavailable=true]::after {grid-column:2}
+.color-gallery {display:grid;justify-items:center;text-align:center;gap:12px;overflow-wrap:anywhere}
+.modal .color-gallery>.phone {width:min(100%,44dvh,460px);height:auto;max-height:44dvh}
+.color-gallery .choices {justify-content:center;gap:2px}
+.color-gallery .choices button {width:44px;height:44px;display:grid;place-items:center;border-radius:50%}
+.color-gallery .swatch {width:30px;height:30px}
+.color-gallery [aria-pressed=true] .swatch {outline:2px solid var(--orange);outline-offset:3px}
+.color-gallery .primary {white-space:normal;max-width:100%}
+.no-photo {display:grid;place-items:center}
+.no-photo::before {content:'';width:62%;aspect-ratio:1;border-radius:50%;background:var(--shade,#f1f3f3);box-shadow:inset 0 0 0 1px #0e33352b}
 .color-list [data-unavailable=true] {border-style:dashed;color:var(--gray)}
 .color-list [data-unavailable=true]::after {content:attr(data-note);font-size:12px;font-weight:500;color:#994312}
 .product-strip small {color:var(--gray)}
@@ -69,7 +87,7 @@ header {background:var(--deep);border:0;box-shadow:0 3px 16px #052b3010}
 .price-source strong,.price-source a {color:var(--ink)}
 dialog.wide:has(.preview) {width:min(94vw,790px)}
 .preview {grid-template-columns:2fr 3fr;gap:24px;align-items:stretch}
-.preview-photo {background:linear-gradient(160deg,#f5faf9,#dff4ee);display:flex;flex-direction:column;align-items:center;justify-content:center;border-radius:14px;text-align:center;gap:6px;padding:14px;font-size:14px}
+.preview-photo {background:white;border:1px solid var(--border);display:flex;flex-direction:column;align-items:center;justify-content:center;border-radius:14px;text-align:center;gap:6px;padding:14px;font-size:14px}
 .preview-photo small {margin-bottom:14px}
 .preview .prices b {font-size:24px}
 .preview .link {padding:9px}
@@ -78,7 +96,8 @@ dialog.wide:has(.preview) {width:min(94vw,790px)}
 .preview .storage-list,.variant-editor .storage-list {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(108px,100%),1fr))}
 .preview .storage-list svg,.variant-editor .storage-list svg {width:12px;right:4px}
 .preview .color-list .choice {padding:8px 10px}
-.product .visual {background:radial-gradient(circle at 50% 35%,white 18%,#ebf6f3 75%);overflow:hidden}
+.product .visual {background:white;overflow:hidden}
+.product .device-stats {background:var(--paper)}
 .version-caption {text-align:center}
 .version-caption small {margin-top:5px}
 .device-stats {display:grid;grid-template-columns:1fr 1.45fr 1fr;align-self:stretch;background:#ffffffdb;border-radius:14px;padding:17px 0;text-align:center;font-size:14px}
@@ -88,7 +107,7 @@ dialog.wide:has(.preview) {width:min(94vw,790px)}
 .offer-config {gap:17px}
 .offer-config .product-deal {border-radius:11px;padding:12px 14px}
 .offer-config .storage-list {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(138px,100%),1fr))}
-.storage-list .choice {position:relative;display:grid;gap:5px;padding:12px 5px;font-size:15px;white-space:normal}
+.storage-list .choice {position:relative;display:grid;gap:5px;padding:12px 5px;font-size:15px;white-space:normal;align-self:stretch;align-content:center;overflow-wrap:anywhere}
 .storage-list .choice svg {position:absolute;top:8px;right:8px}
 .storage-list .choice::after {content:attr(data-price);font-size:12px;font-weight:500}
 .offer-config .actions>* {min-height:50px}
@@ -232,6 +251,10 @@ dialog.wide:has(.preview) {width:min(94vw,790px)}
   .card-colors {padding-inline:5px}
   .card-colors button {width:29px}
   .card-colors .swatch {width:15px;height:15px}
+  .color-list {grid-template-columns:repeat(2,minmax(0,1fr));align-items:stretch}
+  .color-list .choice,.preview .color-list .choice {font-size:13px;padding:9px 5px;gap:4px}
+  .color-list .choice .phone {width:34px;height:38px}
+  .color-list .choice:not(:has([data-photo=model])) .swatch {display:none}
   .sales-summary {display:flex;flex-direction:column;gap:10px;padding:15px}
   .sales-summary div {padding:0;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:6px}
   .sales-summary div+div {border:0}

@@ -70,7 +70,7 @@ export function SampleCheckout({id,qty}){
         {sampleLocations.map(p=><option value={p.id} key={p.id}>{p.name}</option>)}
       </select></label><p>{location.address} · {location.hours}</p><small>Giữ máy 24 giờ từ lúc sẵn sàng. Không cần cọc.</small></>:
         <p>{method==='fast'?'Dự kiến 1–2 ngày':'Dự kiến 3–5 ngày'} · Cọc mẫu {percent}%. Không nhập thông tin cá nhân hoặc chuyển tiền.</p>}
-      {lines.map(({offer,qty})=><div key={offer.id} className="sample-line"><Phone image={offer.image}/>
+      {lines.map(({offer,qty})=><div key={offer.id} className="sample-line"><Phone offer={offer}/>
         <div><b>{label(offer)}</b><small>{qty} × {money(offer.price)}</small></div></div>)}
     </section>
     <section className="stack box summary"><h2>Chi phí mô phỏng</h2>
@@ -123,7 +123,7 @@ export function SampleRecords({kind='orders',manage=false,preferred}){
     {kind==='orders'&&<a href="#orders" className="outline">Đăng nhập để xem đơn của bạn</a>}
     {kind!=='orders'&&<button className="outline" onClick={()=>setAuth(true)}>Đăng nhập để gửi yêu cầu mẫu</button>}
     {rows.map(({offer:o,code,text,status})=><a className="sample-line" key={code} href={'#phone/'+o.model+'/'+o.id}>
-      <Phone image={o.image}/><div><small>{code} · {status}</small><b>{label(o)}</b><small>{text}</small></div>
+      <Phone offer={o}/><div><small>{code} · {status}</small><b>{label(o)}</b><small>{text}</small></div>
     </a>)}
     <small>Dữ liệu minh họa được tách riêng khỏi hồ sơ và doanh thu thật.</small>
   </section>
@@ -190,7 +190,7 @@ function TrainingOrders({sales,realOrders,realCount,preferReal}){
       {visible?.map(o=><article key={o.code} className="stack">
         <div className="row between wraprow"><b>{o.code}</b><span className="badge">{stateName(o,o.status)}</span></div>
         <small>{sales&&o.customer+' · '}{when(o.createdMs)}</small>
-        {o.items.map((item,i)=><div className="sample-line" key={i}><Phone image={item.image}/>
+        {o.items.map((item,i)=><div className="sample-line" key={i}><Phone offer={item}/>
           <div><b>{item.label}</b><small>{item.qty} × {money(item.price)}</small></div></div>)}
         <div className="row between wraprow"><b>{o.pickupName||(o.method==='fast'?'Giao nhanh':o.method==='financed'?'Trả góp mẫu · Giao tiêu chuẩn':'Giao tiêu chuẩn')}</b><strong>{money(o.total)}</strong></div>
         {o.expiresMs&&<span>{o.status==='READY_FOR_PICKUP'?'Giữ máy đến':'Hạn chuẩn bị máy'} {when(o.expiresMs)}</span>}

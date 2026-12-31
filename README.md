@@ -107,6 +107,8 @@ Bộ thử trình duyệt dùng Chrome và Playwright Core. Máy hiện tại c�
 - `frontend/src` chứa ứng dụng React, danh mục, giỏ hàng, thanh toán, tài khoản và giao diện vận hành.
 - `frontend/src/variants.jsx` dùng chung cho các màn hình chọn phiên bản. `frontend/src/pickup.jsx` chứa phần tìm điểm nhận và hiển thị hạn giữ máy.
 - `frontend/public` chứa logo và ảnh minh họa được tạo cho dự án, tải tại chỗ.
+- Khi chạy `npm run build`, `frontend/phone-previews.mjs` dùng Sharp tạo ảnh WebP cho từng màu của danh mục mẫu vào `frontend/dist/finishes`. Bảng màu trong `frontend/src/finishes.mjs` dùng chung cho ảnh mô phỏng và nút chọn màu. Chạy lại build khi thay ảnh nguồn, bảng màu hoặc dữ liệu mẫu.
+- Với điện thoại mới hoặc khi có ảnh thực tế, vào **Quản lý cửa hàng → Kho hàng**, bấm biểu tượng máy ảnh ở dòng phiên bản rồi lưu đường dẫn ảnh HTTPS công khai. Ảnh này được ưu tiên trên tất cả dung lượng cùng mẫu và màu.
 - Phông Inter hỗ trợ tiếng Việt được đóng gói cùng giao diện bằng `@fontsource-variable/inter`. Giấy phép có trong `frontend/dist/inter-license.txt` sau khi build. `coupon.svg` minh họa ưu đãi trên trang chủ.
 - `store-hero.webp` và `phone-grid.webp` dùng ảnh minh họa tạo bằng ImageGen, với hai yêu cầu tương ứng là ảnh quảng bá điện thoại xanh indigo trên nền xanh đậm và lưới ảnh mặt trước, mặt sau của 12 điện thoại trên nền trắng.
 - `trade-in.webp` là ảnh ImageGen dạng studio chụp hai điện thoại cũ và mới trên nền xanh tím, có vệt sáng hình vòng để minh họa việc đổi thiết bị.

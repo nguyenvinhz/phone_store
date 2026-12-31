@@ -42,7 +42,7 @@ function CartVariant({line,model,close,changeDirect,onChoose}){
     close()
   }
   return <Modal title="Đổi phiên bản" close={close}><div className="stack variant-editor">
-    <div className="row"><Phone image={model.image}/><div><b>{model.name}</b><small>{size(offer.storage)} · {offer.color}</small><strong>{offerLabel(offer)}</strong></div></div>
+    <div className="row"><Phone offer={offer}/><div><b>{model.name}</b><small>{size(offer.storage)} · {offer.color}</small><strong>{offerLabel(offer)}</strong></div></div>
     <VariantOptions offers={offers} offer={offer} select={select}/>
     {different?<Fail message="Hai phiên bản có lựa chọn thanh toán khác nhau. Hãy chọn cả hai hoặc bỏ chọn cả hai trước khi gộp."/>:
       short?<Fail message={offer.stock?'Chỉ có thể mua tối đa '+orderLimit(offer.stock)+' máy phiên bản này.':'Phiên bản này đã hết hàng.'}/>:
@@ -73,7 +73,7 @@ export function Cart(){
     {!lines.length?samples?<div className="box stack sample-records">
       <h2>Chọn máy để thử đặt hàng</h2>
       {models.filter(m=>m.best.sample&&m.best.stock>0).slice(0,3).map(m=><div className="sample-line" key={m.id}>
-        <Phone image={m.image}/><div><b>{m.name}</b><small>{size(m.best.storage)} · {m.best.color} · {offerLabel(m.best)}</small></div>
+        <Phone offer={m.best}/><div><b>{m.name}</b><small>{size(m.best.storage)} · {m.best.color} · {offerLabel(m.best)}</small></div>
         <button className="outline" onClick={()=>add(m.best)}>Thêm</button>
       </div>)}
       <button className="link" onClick={home}>Xem tất cả điện thoại</button>
@@ -92,7 +92,7 @@ export function Cart(){
           const o=l.offer
           return <div className="cartline" key={l.id} data-selected={l.selected!==false}>
             <input type="checkbox" aria-label={'Chọn '+(o?o.name+' '+size(o.storage)+' '+o.color:l.label)} checked={l.selected!==false} onChange={e=>choose(e.target.checked,l.id)}/>
-            {o?<><Phone image={o.image}/><div className="lineinfo"><a href={'#phone/'+o.model+'/'+o.id}><b>{o.name}</b></a>
+            {o?<><Phone offer={o}/><div className="lineinfo"><a href={'#phone/'+o.model+'/'+o.id}><b>{o.name}</b></a>
               <button className="change-variant" onClick={()=>edit(l.id)} aria-label={'Đổi phiên bản '+o.name+' '+size(o.storage)+' '+o.color}>
                 {size(o.storage)} · {o.color}{o.preowned?' · Máy cũ':''} <ChevronDown size={15}/></button>
               <strong>{offerLabel(o)}</strong>{o.online&&<small>Đặt online</small>}{l.qty>orderLimit(o.stock)&&<Fail message={o.stock?'Tối đa '+orderLimit(o.stock)+' máy mỗi đơn':o.online?'Tạm hết lượt đặt':'Phiên bản đã hết hàng'}/>}</div>
@@ -420,7 +420,7 @@ export function Checkout({direct,changeDirect}){
         </section>}
         {parcels?.map(p=><div className="parcel" key="order">
           {p.lines.map(l=><p className="quote-item" key={l.id}>
-            <Phone image={lines.find(row=>row.id===l.id)?.offer?.image}/><span>{l.label}<b>{l.qty} × {money(l.price)}</b></span>
+            <Phone offer={lines.find(row=>row.id===l.id)?.offer}/><span>{l.label}<b>{l.qty} × {money(l.price)}</b></span>
           </p>)}
           <div className="row between"><span>Tiền hàng</span>{money(p.subtotal)}</div>
           <div className="row between"><span>{pickupMode?'Phí nhận tại quầy':'Phí giao'}</span>{money(p.shipping)}</div>
@@ -480,7 +480,7 @@ function Receipt({code}){
       </div>}
       <div className="receipt-lines">
         {order.items.map(item=><div className="row" key={item.offer}>
-          <Phone image={item.image}/>
+          <Phone offer={item}/>
           <div>{item.label}<small>{item.qty} × {money(item.price)}</small></div>
           <b>{money(item.qty*item.price)}</b>
         </div>)}

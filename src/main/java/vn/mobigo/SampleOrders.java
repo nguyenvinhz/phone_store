@@ -166,8 +166,9 @@ class SampleOrders {
             """,sales,user.id());
         if(rows.isEmpty())return rows;
         var lines=Orders.byOrder(db.queryForList("""
-            SELECT l.code,l.offer,l.label,l.qty,l.price,m.image FROM sample_order_lines l
+            SELECT l.code,l.offer,l.label,l.qty,l.price,m.image,o.color,ci.image AS colorImage FROM sample_order_lines l
             JOIN sample_orders t ON t.code=l.code JOIN offers o ON o.id=l.offer JOIN models m ON m.id=o.model
+            LEFT JOIN model_color_images ci ON ci.model=o.model AND ci.color=o.color
             WHERE (? OR t.buyer=?) ORDER BY l.code,l.offer
             """,sales,user.id()));
         var events=Orders.byOrder(db.queryForList("""

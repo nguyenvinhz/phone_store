@@ -32,7 +32,7 @@ function Handover({order,preparing,confirming}){
       {order.staffNotes?.[0]&&<p>Ghi chú nội bộ · {order.staffNotes[0].body}</p>}
     </div>
     {order.items.map(l=><div className="row" key={l.offer}>
-      <Phone image={l.image}/><span>{l.label} <b>× {l.qty}</b></span>
+      <Phone offer={l}/><span>{l.label} <b>× {l.qty}</b></span>
     </div>)}
     {confirming?<><div className="row between wraprow"><b>{order.pickupName?'Thu tại quầy':'Thu khi giao máy'}</b><strong>{money(collect?order.balance:0)}</strong></div>
       <p>Kiểm tra thông tin người nhận và từng phiên bản trước khi xác nhận.{!!order.holdsStock&&' Kho đã trừ số máy này.'}</p>
@@ -59,7 +59,7 @@ function PackingList({order}){
       {order.items.map(l=><label className="row" key={l.offer}>
         <input name="packed" type="checkbox" value={l.offer} required checked={packed.includes(l.offer)}
           onChange={e=>mark(e.target.checked?[...packed,l.offer]:packed.filter(id=>id!==l.offer))}/>
-        <Phone image={l.image}/><span>{l.label} <b>× {l.qty}</b></span>
+        <Phone offer={l}/><span>{l.label} <b>× {l.qty}</b></span>
       </label>)}
     </fieldset>
     <fieldset><legend>Hình thức bàn giao</legend>
@@ -371,7 +371,7 @@ export function Orders({sales=false,initialCode='',heldOffer=0}){
           {shipment}
           {alerts}
           {pickup&&<PickupTicket order={o}/>}
-          {o.items.map(l=><div className="cartline" key={l.offer}><Phone image={l.image}/><div className="lineinfo">
+          {o.items.map(l=><div className="cartline" key={l.offer}><Phone offer={l}/><div className="lineinfo">
             <b>{l.label}</b><small>{internal?l.qty+' máy':l.qty+' × '+money(l.price)}</small></div>
             {!trial&&!sales&&+o.received===1&&<div className="row wraprow">
               {l.rating?<span>{l.rating} ★</span>:<button className="outline" onClick={()=>open({code:o.code,item:l})}><Star size={15}/>Đánh giá</button>}
