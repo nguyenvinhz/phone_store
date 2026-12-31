@@ -82,6 +82,7 @@ Nếu sử dụng MySQL riêng, tạo schema rỗng, cấu hình `SPRING_DATASOU
 ## Kho và kết nối vận chuyển
 
 - Mở **Kho hàng → Tồn từng kho** để tra từng điểm, ghi nhận bàn giao và tra lịch sử. Đơn mua và phiếu điều chuyển dùng cùng số phiên bản kho để tránh ghi đè. Quầy vật lý phải được mở ở **Điểm nhận hàng**. Mở **Gợi ý nhập hàng** để ước lượng theo 28 ngày trọn vẹn gần nhất.
+- Nếu hai bên đã bàn giao, chọn **Đã nhận đủ**. Nếu máy còn trên đường, chọn **Gửi đi** để ngừng bán số máy vừa xuất. Trong **Ghi nhận máy**, xác nhận từng phần thực nhận hoặc ghi lý do khi máy về kho gửi. Tồn chốt ngày chỉ bao gồm máy còn bán tại các kho. Gợi ý nhập tính thêm máy đang chuyển để tránh đặt mua trùng.
 - Khai báo biến môi trường riêng của máy chủ theo hợp đồng của cửa hàng. [GHN](https://developer.ghn.vn/vi/docs/order/info) cần `MOBIGO_GHN_TOKEN` và `MOBIGO_GHN_SHOP_ID`. [GHTK](https://api.ghtk.vn/docs/submit-order/tracking-status/) cần `MOBIGO_GHTK_TOKEN` và `MOBIGO_GHTK_SOURCE` (mã đối tác). Không đưa bí mật vào mã nguồn hoặc giao diện. Khởi động lại dịch vụ khi đổi cấu hình.
 - Trong **Đơn bán → Bắt đầu giao**, chọn đối tác, nhập GHN hoặc GHTK cùng mã vận đơn do hãng cấp. Tra cứu qua HTTPS khi nhấn **Đồng bộ vận đơn** hoặc theo đợt mỗi 5 phút. MobiGo chỉ đọc trạng thái, không tạo vận đơn hoặc chốt thu tiền thay nhân viên. Không cấu hình thì vẫn ghi nhận và đối soát thủ công.
 - Khi chạy `npm run test:server`, mở cửa sổ lệnh khác và dùng `npm run test:branches` để kiểm tra điều chuyển, gợi ý và giao diện trên dữ liệu thử cục bộ.

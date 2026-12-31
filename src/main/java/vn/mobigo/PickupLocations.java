@@ -63,6 +63,10 @@ class PickupLocations {
         check(settings.version!=null&&settings.version>=0,"Thiếu phiên bản điểm nhận. Vui lòng tải lại danh sách.");
         if(!settings.active){
             db.queryForList("SELECT id FROM pickup_locations WHERE id=? FOR UPDATE",Long.class,id);
+            check(db.queryForList("""
+                SELECT t.id FROM branch_transfers t JOIN branch_transit b ON t.id=b.transfer_id
+                WHERE (t.from_id=? OR t.to_id=?) AND b.remaining>0 LIMIT 1 FOR SHARE
+                """,Long.class,id,id).isEmpty(),"Hãy đối chiếu các phiếu đang chuyển trước khi đóng điểm.");
             check(db.queryForList("SELECT offer FROM branch_stock WHERE location_id=? AND units>0 LIMIT 1 FOR SHARE",Long.class,id).isEmpty(),
                 "Hãy chuyển hết máy tại điểm này về kho chính trước khi đóng.");
             check(db.queryForList("""

@@ -104,6 +104,92 @@ class CommerceTest {
     @Autowired StockJournal journal;
     @Autowired Overview overview;
     @Autowired Branches branches;
+    @Autowired Transit transit;
+
+    @Test void transitCannotBeSoldAndSupportsSplitReceiptAndPhysicalReturn() throws Exception {
+        long a=counter("Quầy nhận từng phần");
+        long id=branches.dispatch(first,transfer(0,0,a,2),owner);
+        assertEquals(0,stock(first));assertEquals(0,units(a));
+        assertEquals(409,assertThrows(Problem.class,this::buy).status);
+        var one=new Transit.Receipt(2,1,false,"Đã kiểm");
+        transit.receive(id,one,owner);
+        assertEquals(1,stock(first));assertEquals(1,units(a));
+        assertEquals(409,assertThrows(Problem.class,()->transit.receive(id,one,owner)).status);
+        var log=Transit.log(db,true).stream().filter(m->((Number)m.get("id")).longValue()==id).findFirst().orElseThrow();
+        assertEquals(1,((Number)log.get("remaining")).intValue());
+        assertEquals(1,((List<?>)log.get("receipts")).size());
+        transit.receive(id,new Transit.Receipt(1,1,true,"Đã nhận về kho gốc"),owner);
+        assertEquals(1,units(a));assertEquals(2,stock(first));
+        assertTrue(Transit.log(db,true).stream().noneMatch(m->((Number)m.get("id")).longValue()==id));
+        assertEquals(2,db.queryForObject("SELECT COUNT(*) FROM branch_receipts WHERE transfer_id=?",Integer.class,id));
+        String code=buy();assertEquals(1,units(a));
+        orders.transition(code,new Orders.Change("CANCELLED",""),buyer);
+        assertEquals(2,stock(first));
+    }
+
+    @Test void transitChecksBothCountersRolesAndCurrentBalance(){
+        long a=counter("Quầy gửi"),b=counter("Quầy nhận");
+        branches.transfer(first,transfer(0,0,a,2),owner);
+        var send=transfer(1,a,b,2);
+        assertEquals(403,assertThrows(Problem.class,()->branches.dispatch(first,send,buyer)).status);
+        long id=branches.dispatch(first,send,owner);
+        assertEquals(0,units(a));assertEquals(0,units(b));
+        assertEquals(409,assertThrows(Problem.class,()->branches.dispatch(first,send,owner)).status);
+        for(long loc:List.of(a,b))assertThrows(Problem.class,()->pickupLocations.update(loc,
+            new PickupLocations.Settings("Quầy tạm đóng","12 Đường thử nghiệm, TP.HCM","9h–18h",false,0),owner));
+        assertEquals(403,assertThrows(Problem.class,()->transit.receive(id,new Transit.Receipt(2,1,false,""),buyer)).status);
+        for(var receipt:List.of(new Transit.Receipt(2,2,true,""),new Transit.Receipt(2,3,false,""),
+                new Transit.Receipt(2,0,false,""),new Transit.Receipt(2,1,null,"")))
+            assertThrows(Problem.class,()->transit.receive(id,receipt,owner));
+        assertEquals(0,stock(first));
+        transit.receive(id,new Transit.Receipt(2,2,false,""),owner);
+        assertEquals(2,units(b));assertEquals(2,stock(first));
+        pickupLocations.update(a,new PickupLocations.Settings("Quầy gửi","12 Đường thử nghiệm, TP.HCM","9h–18h",false,0),owner);
+    }
+
+    @Test void forecastSeparatesUnknownHistoryStockoutsAndMovingUnits() throws Exception {
+        long a=counter("Quầy dự báo");
+        db.update("UPDATE offers SET stock=10 WHERE id=?",first);
+        var code=checkout.checkout(request("",new Checkout.Item(first,8,10000000)),buyer).getFirst();
+        deliver(code);
+        db.update("UPDATE orders SET delivered=NOW()-INTERVAL 2 DAY WHERE code=?",code);
+        var today=java.time.LocalDate.now(java.time.ZoneId.of("Asia/Ho_Chi_Minh"));
+        db.update("INSERT INTO inventory_daily VALUES(false,?,?,0),(false,?,?,3)",first,today.minusDays(15),first,today.minusDays(4));
+        long id=branches.dispatch(first,transfer(1,0,a,2),owner);
+        var item=branches.plan(14,owner).items().stream().filter(x->x.id()==first).findFirst().orElseThrow();
+        assertEquals(2,item.inTransit());assertEquals(0,item.stock());assertEquals(2,item.reorder());
+        assertEquals(15,item.knownDays());assertEquals(11,item.emptyDays());
+        db.update("INSERT INTO inventory_daily VALUES(false,?,?,0),(false,?,?,5)",first,today.minusDays(40),first,today.minusDays(28));
+        transit.receive(id,new Transit.Receipt(2,1,false,""),owner);
+        var next=branches.plan(14,owner).items().stream().filter(x->x.id()==first).findFirst().orElseThrow();
+        assertEquals(1,next.inTransit());assertEquals(1,next.stock());assertEquals(2,next.reorder());
+        assertEquals(28,next.knownDays());assertEquals(11,next.emptyDays());
+        assertEquals(1,db.queryForObject("SELECT units FROM inventory_daily WHERE live=false AND offer=? AND stock_day=?",Integer.class,first,today));
+    }
+
+    @Test @Transactional(propagation=Propagation.NOT_SUPPORTED)
+    void onlyOneReceiverCanCreditTheSameShipment() throws Exception {
+        long a=counter("Quầy thử "+UUID.randomUUID());
+        long id=branches.dispatch(first,transfer(0,0,a,2),owner);
+        var barrier=new CyclicBarrier(2);
+        Callable<Integer> attempt=()->{
+            barrier.await(5,TimeUnit.SECONDS);
+            try{transit.receive(id,new Transit.Receipt(2,1,false,""),owner);return 1;}
+            catch(Problem e){assertEquals(409,e.status);return 0;}
+        };
+        try(var pool=Executors.newVirtualThreadPerTaskExecutor()){
+            var left=pool.submit(attempt);var right=pool.submit(attempt);
+            assertEquals(1,left.get(10,TimeUnit.SECONDS)+right.get(10,TimeUnit.SECONDS));
+            assertEquals(1,units(a));assertEquals(1,stock(first));
+        }finally{
+            db.update("DELETE FROM branch_receipts WHERE transfer_id=?",id);
+            db.update("DELETE FROM branch_transit WHERE transfer_id=?",id);
+            db.update("DELETE FROM branch_transfers WHERE offer=?",first);
+            db.update("DELETE FROM branch_stock WHERE offer=?",first);
+            db.update("DELETE FROM pickup_locations WHERE id=?",a);
+            db.update("DELETE FROM offers WHERE id IN (?,?)",first,second);
+        }
+    }
 
     long counter(String name){
         pickupLocations.create(new PickupLocations.Settings(name,"12 Đường thử nghiệm, TP.HCM","9h–18h",true,0),owner);
@@ -219,13 +305,15 @@ class CommerceTest {
         assertEquals("72",client.request(ghn).headers().firstValue("ShopId").orElseThrow());
         assertEquals("fixture",client.request(ghtk).headers().firstValue("X-Client-Source").orElseThrow());
         String a="""
-            {"code":200,"data":{"shop_id":72,"order_code":"QA-123","status":"delivered","updated_date":"2026-07-15T04:49:47Z"}}
+            {"code":200,"data":{"shop_id":72,"order_code":"QA-123","status":"delivered","updated_date":"2023-07-15T04:49:47Z"}}
             """;
         String b="""
-            {"success":true,"order":{"label_id":"Q1.42","status":"5","status_text":"Đã giao hàng","modified":"2026-07-15 11:49:47"}}
+            {"success":true,"order":{"label_id":"Q1.42","status":"5","status_text":"Đã giao hàng","modified":"2023-07-15 11:49:47"}}
             """;
         assertEquals(client.parse(ghn,a).eventAt(),client.parse(ghtk,b).eventAt());
         assertThrows(Problem.class,()->client.parse(ghn,a.replace("72","73")));
+        assertThrows(Problem.class,()->client.parse(ghn,a.replace("2023-","2099-")));
+        assertThrows(Problem.class,()->client.parse(ghtk,b.replace("2023-","2099-")));
         assertThrows(Problem.class,()->client.parse(ghtk,b.replace("Q1.42","ABC")));
         assertThrows(Problem.class,()->client.parse(ghtk,b.replace("true","false")));
     }
@@ -242,6 +330,8 @@ class CommerceTest {
         when(client.lookup(any())).thenReturn(result,result,new CarrierSync.Update("delivering","Đang giao",900));
         service.sync(code,owner);service.sync(code,owner);
         assertThrows(Problem.class,()->service.sync(code,owner));
+        when(client.lookup(any())).thenReturn(new CarrierSync.Update("delivering","Đang giao",1000));
+        assertEquals(409,assertThrows(Problem.class,()->service.sync(code,owner)).status);
         var receipt=orders.receipt(code,buyer);
         assertEquals("Đã giao cho khách",receipt.get("carrierStatus"));
         assertEquals("SHIPPING",receipt.get("status"));assertEquals(1,stock(first));

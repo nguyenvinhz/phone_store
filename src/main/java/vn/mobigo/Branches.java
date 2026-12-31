@@ -81,27 +81,32 @@ class Branches {
             ORDER BY p.active DESC,p.name,p.id
             """,!shop.live());
         var offers=db.queryForList("""
-            SELECT o.id,o.version,o.stock,o.model,m.name,o.storage,o.color,m.image,ci.image AS colorImage
-            FROM offers o JOIN models m ON m.id=o.model
+            SELECT o.id,o.version,o.stock,o.model,m.name,o.storage,o.color,m.image,ci.image AS colorImage,
+                   e.preowned,NOT(o.active AND m.active) AS hidden
+            FROM offers o JOIN models m ON m.id=o.model LEFT JOIN model_editions e ON e.model=m.id
             LEFT JOIN model_color_images ci ON ci.model=o.model AND ci.color=o.color
             WHERE o.seller=? AND (? OR EXISTS(SELECT 1 FROM verified_offers v WHERE v.offer=o.id)
                 OR EXISTS(SELECT 1 FROM opening_stock k WHERE k.offer=o.id))
             ORDER BY m.name,o.storage,o.color,o.id
             """,Accounts.OWNER,!shop.live());
         var units=db.queryForList("SELECT offer,location_id AS location,units FROM branch_stock WHERE units>0");
-        var recent=db.queryForList("""
-            SELECT t.id,t.offer,t.qty,COALESCE(f.name,'Kho chính') AS source,COALESCE(d.name,'Kho chính') AS destination,
-                   t.reason,a.name AS operatorName,UNIX_TIMESTAMP(t.created_at)*1000 AS createdMs
-            FROM branch_transfers t LEFT JOIN pickup_locations f ON f.id=t.from_id
-            LEFT JOIN pickup_locations d ON d.id=t.to_id JOIN accounts a ON a.id=t.operator_id
-            ORDER BY t.id DESC LIMIT 30
-            """);
-        return Map.of("locations",locations,"offers",offers,"units",units,"recent",recent);
+        return Map.of("locations",locations,"offers",offers,"units",units,"recent",Transit.log(db,false),
+                      "pending",Transit.log(db,true));
     }
 
     @PostMapping("/{offer}/transfer")
     @Transactional
     void transfer(@PathVariable long offer,@RequestBody Move move,HttpSession session){
+        move(offer,move,session,false);
+    }
+
+    @PostMapping("/{offer}/transit")
+    @Transactional
+    long dispatch(@PathVariable long offer,@RequestBody Move move,HttpSession session){
+        return move(offer,move,session,true);
+    }
+
+    private long move(long offer,Move move,HttpSession session,boolean inTransit){
         var actor=accounts.current(session);
         allow(actor.inventory());
         check(move.version!=null&&move.from!=null&&move.to!=null&&move.from>=0&&move.to>=0&&!move.to.equals(move.from),
@@ -126,17 +131,28 @@ class Branches {
         var allocated=balances(db,offer).stream().mapToInt(Balance::units).sum();
         if(move.from==0)check(total.getFirst()-allocated>=move.qty,"Kho chính không đủ máy để chuyển.");
         else remove(db,offer,move.from,move.qty);
-        if(move.to!=0)db.update("""
-            INSERT INTO branch_stock(offer,location_id,units) VALUES(?,?,?) ON DUPLICATE KEY UPDATE units=units+?
-            """,offer,move.to,move.qty,move.qty);
-        db.update("UPDATE offers SET version=version+1 WHERE id=?",offer);
+        if(!inTransit)add(db,offer,move.to,move.qty);
+        db.update("UPDATE offers SET stock=stock-?,version=version+1 WHERE id=?",inTransit?move.qty:0,offer);
         db.update("""
             INSERT INTO branch_transfers(offer,from_id,to_id,qty,operator_id,reason)
             VALUES(?,NULLIF(?,0),NULLIF(?,0),?,?,?)
             """,offer,move.from,move.to,move.qty,actor.id(),reason);
+        long id=db.queryForObject("SELECT LAST_INSERT_ID()",Long.class);
+        if(inTransit){
+            db.update("INSERT INTO branch_transit(transfer_id,remaining) VALUES(?,?)",id,move.qty);
+            StockClosing.offers(db,shop.live(),List.of(offer));
+        }
+        return id;
     }
 
-    record Suggestion(long id,String name,int storage,String color,int stock,int sold,int demand,int reorder) {}
+    static void add(JdbcTemplate db,long offer,long location,int qty){
+        if(location!=0)db.update("""
+            INSERT INTO branch_stock(offer,location_id,units) VALUES(?,?,?) ON DUPLICATE KEY UPDATE units=units+?
+            """,offer,location,qty,qty);
+    }
+
+    record Suggestion(long id,String name,int storage,String color,int stock,int sold,int demand,
+                      int reorder,long inTransit,int knownDays,int emptyDays,boolean preowned) {}
     record Plan(LocalDate start,LocalDate end,int days,List<Suggestion> items) {}
 
     @GetMapping("/replenishment")
@@ -149,8 +165,27 @@ class Branches {
         var start=today.minusDays(28);
         String scope=shop.live()&&!shop.release()?"EXISTS(SELECT 1 FROM live_orders lo WHERE lo.code=t.code)":shop.orderScope("t");
         var items=db.query("""
-            SELECT o.id,m.name,o.storage,o.color,o.stock,SUM(l.qty) AS sold
+            WITH prior AS (
+                SELECT offer,MAX(stock_day) AS last_day FROM inventory_daily WHERE live=? AND stock_day<=? GROUP BY offer
+            ), points AS (
+                SELECT d.offer,CAST(? AS DATE) AS day_start,d.units FROM prior p JOIN inventory_daily d
+                  ON d.offer=p.offer AND d.stock_day=p.last_day AND d.live=?
+                UNION ALL
+                SELECT offer,stock_day,units FROM inventory_daily WHERE live=? AND stock_day>? AND stock_day<?
+            ), spans AS (
+                SELECT offer,units,DATEDIFF(COALESCE(LEAD(day_start) OVER(PARTITION BY offer ORDER BY day_start),?),day_start) AS days
+                FROM points
+            ), coverage AS (
+                SELECT offer,SUM(days) AS known,SUM(IF(units=0,days,0)) AS empty_days FROM spans GROUP BY offer
+            ), pending AS (
+                SELECT t.offer,SUM(b.remaining) AS travelling FROM branch_transit b JOIN branch_transfers t
+                  ON t.id=b.transfer_id WHERE b.remaining>0 GROUP BY t.offer
+            )
+            SELECT o.id,m.name,o.storage,o.color,o.stock,SUM(l.qty) AS sold,MAX(p.travelling) AS travelling,
+                   MAX(c.known) AS known,MAX(c.empty_days) AS empty_days,MAX(e.preowned) AS preowned
             FROM orders t JOIN order_lines l ON t.code=l.code JOIN offers o ON o.id=l.offer JOIN models m ON m.id=o.model
+            LEFT JOIN model_editions e ON e.model=m.id
+            LEFT JOIN pending p ON p.offer=o.id LEFT JOIN coverage c ON c.offer=o.id
             WHERE o.seller=? AND o.active AND m.active AND t.delivered>=FROM_UNIXTIME(?) AND t.delivered<FROM_UNIXTIME(?)
               AND t.status<>'REFUNDED' AND %s
               AND NOT EXISTS(SELECT 1 FROM internal_orders w WHERE w.code=t.code)
@@ -161,8 +196,11 @@ class Branches {
             """.formatted(scope),(r,i)->{
                 int sold=r.getInt("sold"),stock=r.getInt("stock");
                 int demand=Math.toIntExact(((long)sold*days+27)/28);
-                return new Suggestion(r.getLong(1),r.getString(2),r.getInt(3),r.getString(4),stock,sold,demand,Math.max(0,demand-stock));
-            },Accounts.OWNER,start.atStartOfDay(zone).toEpochSecond(),today.atStartOfDay(zone).toEpochSecond(),!shop.live());
+                long travelling=r.getLong("travelling");
+                return new Suggestion(r.getLong(1),r.getString(2),r.getInt(3),r.getString(4),stock,sold,demand,
+                    Math.toIntExact(Math.max(0,demand-stock-travelling)),travelling,r.getInt("known"),r.getInt("empty_days"),r.getBoolean("preowned"));
+            },shop.live(),start,start,shop.live(),shop.live(),start,today,today,Accounts.OWNER,
+                start.atStartOfDay(zone).toEpochSecond(),today.atStartOfDay(zone).toEpochSecond(),!shop.live());
         items.sort(Comparator.comparingInt(Suggestion::reorder).reversed().thenComparing(Suggestion::name).thenComparingLong(Suggestion::id));
         return new Plan(start,today.minusDays(1),days,items);
     }

@@ -43,7 +43,13 @@ class CarrierSync {
         };
     }
     record Shipment(String code,String carrier,String tracking) {}
-    record Update(String state,String detail,long eventAt) {}
+    record Update(String state,String detail,long eventAt) {
+        Update {
+            // Allow a small clock skew, never let a bad timestamp block future updates indefinitely.
+            check(eventAt>0&&eventAt<=System.currentTimeMillis()+Duration.ofMinutes(5).toMillis(),
+                "Thời gian cập nhật của hãng không hợp lệ.");
+        }
+    }
 
     private List<Shipment> pending(String suffix,Object... params){
         return db.query("""
@@ -73,9 +79,15 @@ class CarrierSync {
             tx.executeWithoutResult(ignored->{
                 var states=db.queryForList("SELECT status FROM orders WHERE code=? FOR UPDATE",String.class,s.code);
                 if(!states.equals(List.of("SHIPPING")))throw new Problem(409,"Đơn đã kết thúc giao hàng.");
-                var prior=db.queryForList("SELECT event_at FROM carrier_updates WHERE code=? FOR UPDATE",Long.class,s.code);
-                if(!prior.isEmpty()&&prior.getFirst()>latest.eventAt)
-                    throw new Problem(409,"Hãng trả về dữ liệu cũ. Đã giữ kết quả mới hơn.");
+                var prior=db.query("SELECT event_at,state FROM carrier_updates WHERE code=? FOR UPDATE",
+                    (r,i)->Map.entry(r.getLong(1),r.getString(2)),s.code);
+                if(!prior.isEmpty()){
+                    var last=prior.getFirst();
+                    if(last.getKey()>latest.eventAt&&last.getKey()<=System.currentTimeMillis()+Duration.ofMinutes(5).toMillis())
+                        throw new Problem(409,"Hãng trả về dữ liệu cũ. Đã giữ kết quả mới hơn.");
+                    if(last.getKey()==latest.eventAt&&!last.getValue().equals(latest.state))
+                        throw new Problem(409,"Hai trạng thái khác nhau cùng thời điểm. Hãy đối chiếu với hãng.");
+                }
                 db.update("""
                     INSERT INTO carrier_updates(code,state,detail,event_at) VALUES(?,?,?,?)
                     ON DUPLICATE KEY UPDATE state=?,detail=?,event_at=?,checked_at=CURRENT_TIMESTAMP

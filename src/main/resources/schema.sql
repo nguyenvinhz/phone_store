@@ -284,6 +284,25 @@ CREATE TABLE IF NOT EXISTS branch_transfers(
  FOREIGN KEY(to_id) REFERENCES pickup_locations(id),
  FOREIGN KEY(operator_id) REFERENCES accounts(id)
 );
+-- A transfer without a transit row was handed over in one step.
+CREATE TABLE IF NOT EXISTS branch_transit(
+ transfer_id BIGINT PRIMARY KEY,
+ remaining INT NOT NULL CHECK(remaining>=0),
+ INDEX(remaining),
+ FOREIGN KEY(transfer_id) REFERENCES branch_transfers(id)
+);
+CREATE TABLE IF NOT EXISTS branch_receipts(
+ id BIGINT AUTO_INCREMENT PRIMARY KEY,
+ transfer_id BIGINT NOT NULL,
+ operator_id BIGINT NOT NULL,
+ qty INT NOT NULL CHECK(qty>0),
+ to_source BOOLEAN NOT NULL,
+ note VARCHAR(250) NOT NULL,
+ created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+ INDEX(transfer_id,id),
+ FOREIGN KEY(transfer_id) REFERENCES branch_transit(transfer_id),
+ FOREIGN KEY(operator_id) REFERENCES accounts(id)
+);
 CREATE TABLE IF NOT EXISTS branch_allocations(
  code CHAR(15) NOT NULL,
  offer BIGINT NOT NULL,
