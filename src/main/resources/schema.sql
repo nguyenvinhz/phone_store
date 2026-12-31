@@ -444,6 +444,12 @@ CREATE TABLE IF NOT EXISTS staff_assignments(
  job VARCHAR(20) NOT NULL CHECK(job IN ('INVENTORY','SALES','SUPPORT')),
  FOREIGN KEY(account_id) REFERENCES accounts(id)
 );
+-- Store-owned logins remain identifiable even when the owner revokes their assignment.
+CREATE TABLE IF NOT EXISTS managed_staff(
+ account_id BIGINT PRIMARY KEY,
+ job VARCHAR(20) UNIQUE NOT NULL CHECK(job IN ('INVENTORY','SALES','SUPPORT')),
+ FOREIGN KEY(account_id) REFERENCES accounts(id)
+);
 CREATE TABLE IF NOT EXISTS inventory_imports(
  id BIGINT AUTO_INCREMENT PRIMARY KEY,
  operator_id BIGINT NOT NULL,

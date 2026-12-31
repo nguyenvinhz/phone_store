@@ -53,7 +53,9 @@ class Accounts {
         if(id==null) throw new Problem(401,"Vui lòng đăng nhập để tiếp tục.");
         var users=db.query("""
             SELECT a.id,a.name,a.email,a.role,a.password_hash,s.job FROM accounts a
-            LEFT JOIN staff_assignments s ON s.account_id=a.id WHERE a.id=?
+            LEFT JOIN staff_assignments s ON s.account_id=a.id
+            LEFT JOIN managed_staff m ON m.account_id=a.id
+            WHERE a.id=? AND (m.account_id IS NULL OR m.job=s.job)
             """,
             (r,i)->{
                 if(live && id==4 && "buyer@mobigo.vn".equalsIgnoreCase(r.getString(3)))
@@ -75,8 +77,12 @@ class Accounts {
     List<Map<String,Object>> staff(HttpSession s) {
         allow(current(s).admin());
         return db.queryForList("""
-            SELECT a.name,a.email,s.job FROM staff_assignments s JOIN accounts a ON a.id=s.account_id
-            ORDER BY a.name,a.id
+            SELECT a.name,a.email,COALESCE(m.job,s.job) AS job,m.account_id IS NOT NULL AS managed,
+                   s.account_id IS NULL AS locked
+            FROM accounts a LEFT JOIN staff_assignments s ON s.account_id=a.id
+            LEFT JOIN managed_staff m ON m.account_id=a.id
+            WHERE m.account_id IS NOT NULL OR s.account_id IS NOT NULL
+            ORDER BY managed DESC,a.name,a.id
             """);
     }
     record Assignment(String email,String job) {}
@@ -92,10 +98,21 @@ class Accounts {
             AND NOT (id=4 AND email='buyer@mobigo.vn') FOR UPDATE
             """,Long.class,address,address,OWNER);
         check(ids.size()==1,"Không tìm thấy tài khoản phù hợp. Nhân viên cần đăng ký bằng email cá nhân trước.");
-        if(job.equals("BUYER"))db.update("DELETE FROM staff_assignments WHERE account_id=?",ids.getFirst());
-        else db.update("""
+        long id=ids.getFirst();
+        var managed=db.queryForList("SELECT job FROM managed_staff WHERE account_id=?",String.class,id);
+        if(job.equals("BUYER")){
+            int removed=db.update("DELETE FROM staff_assignments WHERE account_id=?",id);
+            if(removed==1&&!managed.isEmpty()){
+                // Retire the previous operator's password and sessions, including after reinstatement.
+                db.update("UPDATE accounts SET password_hash=? WHERE id=?",hash(UUID.randomUUID().toString()),id);
+                codes.invalidatePasswordCodes(address);
+            }
+            return;
+        }
+        check(managed.isEmpty()||job.equals(managed.getFirst()),"Tài khoản nội bộ chỉ dùng được cho đúng vị trí đã cấp.");
+        db.update("""
             INSERT INTO staff_assignments(account_id,job) VALUES(?,?) ON DUPLICATE KEY UPDATE job=?
-            """,ids.getFirst(),job,job);
+            """,id,job,job);
     }
     @GetMapping("/me")
     Object me(HttpSession s) {
@@ -180,6 +197,8 @@ class Accounts {
             SELECT id,email,password_hash FROM accounts WHERE email=? AND BINARY LOWER(email)=BINARY ?
             AND NOT (id IN (2,3) AND role='SELLER')
             AND (? OR NOT (id=4 AND email='buyer@mobigo.vn'))
+            AND NOT EXISTS(SELECT 1 FROM managed_staff m WHERE m.account_id=accounts.id AND NOT EXISTS(
+              SELECT 1 FROM staff_assignments s WHERE s.account_id=m.account_id AND s.job=m.job))
             """+(lock?" FOR UPDATE":""),(r,i)->new Login(r.getLong(1),r.getString(2),r.getString(3)),email,email,!live);
     }
     record Buyer(long id,String hash) {}
@@ -189,6 +208,7 @@ class Accounts {
             WHERE a.email=? AND BINARY LOWER(a.email)=BINARY ? AND a.role='BUYER' AND a.id<>?
               AND (? OR NOT (a.id=4 AND a.email='buyer@mobigo.vn'))
               AND NOT EXISTS(SELECT 1 FROM staff_assignments s WHERE s.account_id=a.id)
+              AND NOT EXISTS(SELECT 1 FROM managed_staff m WHERE m.account_id=a.id)
             FOR UPDATE
             """,(r,n)->new Buyer(r.getLong(1),r.getString(2)),email,email,OWNER,!live);
     }

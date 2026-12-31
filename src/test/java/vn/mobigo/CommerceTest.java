@@ -983,6 +983,72 @@ class CommerceTest {
         assertEquals(7500000L,partial.changes().getFirst().price());
         assertEquals(6,db.queryForObject("SELECT stock FROM offers WHERE id=?",Integer.class,first));
     }
+    private static final List<String> TEAM_EMAILS=List.of("kho@mobigo.vn","banhang@mobigo.vn","cskh@mobigo.vn");
+    private static final List<String> TEAM_JOBS=List.of("INVENTORY","SALES","SUPPORT");
+    private static final List<String> TEAM_PASSWORDS=TEAM_JOBS.stream().map(r->UUID.randomUUID().toString()).toList();
+    private static final List<String> TEAM_VERIFIERS=TEAM_PASSWORDS.stream().map(Accounts::hash).toList();
+    private Accounts.User loginTeam(int slot,MockHttpServletRequest req){
+        return accounts.login(new Accounts.Credentials(null,TEAM_EMAILS.get(slot),TEAM_PASSWORDS.get(slot)),req);
+    }
+    @Test void teamProvisioningNeverPromotesAnExistingCustomer(){
+        assertThrows(IllegalStateException.class,()->seed.provisionTeam(List.of("invalid")));
+        db.update("INSERT INTO accounts(name,email,password_hash) VALUES('Test',?,?)",TEAM_EMAILS.getLast(),TEAM_VERIFIERS.getLast());
+        assertThrows(IllegalStateException.class,()->seed.provisionTeam(TEAM_VERIFIERS));
+        assertEquals(0,db.queryForObject("SELECT COUNT(*) FROM managed_staff",Integer.class));
+        assertEquals("BUYER",loginTeam(2,new MockHttpServletRequest()).role());
+    }
+    @Test void teamLoginsHaveExactlyOneJobAndNoAccessToTheOwnerDesk(){
+        seed.provisionTeam(TEAM_VERIFIERS);
+        seed.provisionTeam(TEAM_VERIFIERS);
+        assertEquals(3,accounts.staff(owner).stream().filter(r->TEAM_EMAILS.contains(r.get("email"))).count());
+        assertTrue(accounts.current(owner).admin());
+        for(int i=0;i<3;i++){
+            var req=new MockHttpServletRequest();
+            var user=loginTeam(i,req);
+            assertEquals(TEAM_JOBS.get(i),user.role());
+            assertEquals(i==0,user.inventory());
+            assertEquals(i==1,user.sales());
+            assertEquals(i==2,user.support());
+            assertFalse(user.admin());
+            assertThrows(Problem.class,()->accounts.staff(req.getSession()));
+            assertThrows(Problem.class,()->accounts.assign(new Accounts.Assignment(user.email(),"BUYER"),req.getSession()));
+            assertTrue(accounts.buyersForUpdate(user.email()).isEmpty());
+            assertNull(codes.destination(user.id(),user.email()));
+        }
+    }
+    @Test void lockingAnInternalLoginSurvivesRestartAndRetiresOldPasswordsAndSessions(){
+        seed.provisionTeam(TEAM_VERIFIERS);
+        var req=new MockHttpServletRequest();
+        var user=loginTeam(0,req);
+        var email=user.email();
+        assertThrows(Problem.class,()->accounts.assign(new Accounts.Assignment(email,"SALES"),owner));
+        accounts.assign(new Accounts.Assignment(email,"BUYER"),owner);
+        seed.provisionTeam(TEAM_VERIFIERS);
+        assertThrows(Problem.class,()->accounts.current(req.getSession()));
+        assertThrows(Problem.class,()->loginTeam(0,new MockHttpServletRequest()));
+        assertTrue(accounts.buyersForUpdate(email).isEmpty());
+        assertTrue(accounts.staff(owner).stream().anyMatch(r->email.equals(r.get("email"))));
+        accounts.assign(new Accounts.Assignment(email,"INVENTORY"),owner);
+        assertThrows(Problem.class,()->accounts.current(req.getSession()));
+        assertThrows(Problem.class,()->loginTeam(0,new MockHttpServletRequest()));
+        assertEquals("SALES",loginTeam(1,new MockHttpServletRequest()).role());
+    }
+    @Test void onlyStoreManagedAddressesRouteRecoveryToTheOwner() throws Exception {
+        seed.provisionTeam(TEAM_VERIFIERS);
+        var mail=new EmailCodes(db,tx,"","","test-only-secret-for-local-capture-of-password-codes","owner@fixture.test","target/test-mail");
+        var auth=new Accounts(db,mail);
+        var user=loginTeam(2,new MockHttpServletRequest());
+        assertEquals("owner@fixture.test",mail.destination(user.id(),user.email()));
+        assertEquals("other@fixture.test",mail.destination(accounts.current(other).id(),"other@fixture.test"));
+        var req=new MockHttpServletRequest();
+        auth.requestCode(new Accounts.EmailCode(EmailCodes.Purpose.RESET,user.email()),req);
+        String code=capturedCode(EmailCodes.Purpose.RESET,user.email());
+        String next=UUID.randomUUID().toString();
+        auth.reset(new Accounts.Reset(user.email(),code,next),req);
+        seed.provisionTeam(TEAM_VERIFIERS);
+        assertThrows(Problem.class,()->loginTeam(2,new MockHttpServletRequest()));
+        assertEquals("SUPPORT",auth.login(new Accounts.Credentials(null,user.email(),next),req).role());
+    }
     @Test void staffPermissionsAreScopedAndRevocationIsImmediate(){
         var sheet=new InventoryImport.Sheet(List.of(row(2,first,"9000000","11")),true);
         var warehouse=new Accounts.Assignment("other@fixture.test","INVENTORY");

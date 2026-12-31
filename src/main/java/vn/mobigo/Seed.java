@@ -17,6 +17,7 @@ class Seed implements ApplicationRunner {
     private final JdbcTemplate db;
     private final String password;
     @Value("${mobigo.live:false}") private boolean live;
+    @Value("${mobigo.canonical-url:}") private String site;
     @Value("${mobigo.release-catalog:true}") private boolean releaseCatalog;
     private final SampleOrders sampleOrders;
     private final CustomerOrderImport imported;
@@ -33,6 +34,11 @@ class Seed implements ApplicationRunner {
         expandDemoCatalog();
         importPriceSnapshot();
         if(live&&releaseCatalog){
+            var team=new ClassPathResource("private/mobigo-team-v1.txt");
+            if(team.exists()){
+                if(!"https://mobigo.duckdns.org".equals(site))throw new IllegalStateException("Wrong store for provisioning");
+                provisionTeam(team.getContentAsString(java.nio.charset.StandardCharsets.US_ASCII).lines().toList());
+            }
             publishCatalog();
             openStock();
             imported.run();
@@ -43,6 +49,27 @@ class Seed implements ApplicationRunner {
             sampleOrders.seedExamples();
         }
         StockClosing.baseline(db,live);
+    }
+
+    // One deployment only. Only fresh IDs can receive an assignment. Seed.run owns the transaction.
+    void provisionTeam(List<String> verifiers){
+        if(db.queryForObject("SELECT COUNT(*) FROM managed_staff",Integer.class)>0)return;
+        if(verifiers.size()!=3||verifiers.stream().distinct().count()!=3||
+            verifiers.stream().anyMatch(v->!v.matches("[0-9a-f]{32}:[0-9a-f]{64}")))
+            throw new IllegalStateException("Invalid staff initialization");
+        if(db.queryForObject("SELECT COUNT(*) FROM accounts WHERE id=1 AND role='ADMIN' AND email='admin@mobigo.vn'",Integer.class)!=1||
+            db.queryForObject("SELECT COUNT(*) FROM accounts WHERE email IN ('kho@mobigo.vn','banhang@mobigo.vn','cskh@mobigo.vn')",Integer.class)!=0)
+            throw new IllegalStateException("Staff account conflict");
+        createManaged("kho@mobigo.vn","Quản lý kho","INVENTORY",verifiers.get(0));
+        createManaged("banhang@mobigo.vn","Quản lý bán hàng","SALES",verifiers.get(1));
+        createManaged("cskh@mobigo.vn","Chăm sóc khách hàng","SUPPORT",verifiers.get(2));
+    }
+    private void createManaged(String address,String name,String job,String verifier){
+        db.update("INSERT INTO accounts(email,name,password_hash) VALUES(?,?,?)",address,name,verifier);
+        long id=db.queryForObject("SELECT LAST_INSERT_ID()",Long.class);
+        db.update("INSERT INTO managed_staff(account_id,job) VALUES(?,?)",id,job);
+        db.update("INSERT INTO staff_assignments(account_id,job) VALUES(?,?)",id,job);
+        db.update("DELETE FROM email_challenges WHERE email=?",address);
     }
 
     // Opening prices are independent of old reservations, simulated discounts and physical stock.

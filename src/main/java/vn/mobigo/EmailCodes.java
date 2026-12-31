@@ -75,6 +75,8 @@ class EmailCodes {
     }
 
     String destination(long account,String email) {
+        if(Boolean.TRUE.equals(db.queryForObject("SELECT EXISTS(SELECT 1 FROM managed_staff WHERE account_id=?)",Boolean.class,account)))
+            return ownerAddress.isBlank()?null:ownerAddress;
         return account==Accounts.OWNER&&!ownerAddress.isBlank()?ownerAddress:email;
     }
 
@@ -91,7 +93,8 @@ class EmailCodes {
                     message.setFrom(sender);
                     message.setTo(destination);
                     message.setSubject("MobiGo · Mã "+purpose.action);
-                    message.setText("Mã "+purpose.action+" của bạn là "+code+".\nMã có hiệu lực trong 10 phút. "+
+                    String target=destination.equalsIgnoreCase(email)?"":"Tài khoản MobiGo "+email+"\n";
+                    message.setText(target+"Mã "+purpose.action+" của bạn là "+code+".\nMã có hiệu lực trong 10 phút. "+
                         "Nếu bạn không yêu cầu thao tác này, hãy bỏ qua email. Không chia sẻ mã cho người khác.");
                     smtp.send(message);
                     log.info("Gmail accepted verification message ({})",purpose);

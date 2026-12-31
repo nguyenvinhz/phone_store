@@ -191,6 +191,18 @@
 .stock-report td:first-child{white-space:normal;min-width:130px}
 .stock-errors{background:#fff3eb;color:#942a07;padding:14px;border-radius:12px;max-height:23dvh;overflow:auto}
 .staff-member{border-top:1px solid var(--border);padding-top:15px;overflow-wrap:anywhere}
+.team-logins{border-bottom:1px solid var(--border)}
+.team-logins p,.team-logins+form p{margin-top:5px;color:var(--gray);font-size:14px}
+.team-logins p{margin-bottom:12px}
+.team-logins .staff-member{display:grid;grid-template-columns:minmax(0,1fr) auto 98px;align-items:center;gap:14px;padding-block:12px}
+.team-logins small{display:block;margin-top:3px}
+.team-logins span{font-size:13px;font-weight:600;color:#006958}
+.team-logins .team-locked{color:#963614}
+.team-logins .outline{padding-inline:10px}
+@media(max-width:560px){
+  .team-logins .staff-member{grid-template-columns:minmax(0,1fr) 86px;gap:3px 8px}
+  .team-logins button{grid-area:1/2/3/3}
+}
 @media(max-width:620px){
  .stock-sheet{padding:16px}
  .sheet-actions{width:100%;gap:8px}

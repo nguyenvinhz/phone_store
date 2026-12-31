@@ -125,6 +125,18 @@ function Staff({close}){
   const [job,role]=useState('INVENTORY'),[email,address]=useState('')
   const [pending,review]=useState(null),[error,fail]=useState(''),[busy,work]=useState(false)
   const {notify,samples}=useStore()
+  const managed=staff?.filter(s=>s.managed)||[]
+  const personal=staff?.filter(s=>!s.managed)||[]
+  const internal=managed.find(s=>s.email===pending?.email)
+  function assign(e){
+    e.preventDefault()
+    const target=email.trim().toLowerCase()
+    if(managed.some(s=>s.email===target)){
+      fail('Hãy khóa hoặc mở khóa tài khoản này trong phần Tài khoản nội bộ.')
+      return
+    }
+    review({email:target,job})
+  }
   async function save(){
     work(true)
     fail('')
@@ -138,24 +150,39 @@ function Staff({close}){
   }
   return <Modal title="Phân quyền nhân viên" wide close={()=>!busy&&close()}>
     {pending?<div className="stack">
-      <p>{pending.job==='BUYER'?'Thu hồi quyền nhân viên của':'Cấp quyền '+jobs[pending.job]+' cho'} <b>{pending.email}</b>?</p>
-      <p>{scopes[pending.job]} Quyền cũ sẽ được thay thế ngay.</p>
+      {internal?<><p>{internal.locked?'Mở khóa':'Khóa'} tài khoản <b>{pending.email}</b>?</p>
+        <p>{internal.locked?'Sau khi mở khóa, dùng “Quên mật khẩu?” ở màn hình đăng nhập để đặt mật khẩu mới. Mã xác thực sẽ gửi về email chủ cửa hàng.':
+          'Các phiên đăng nhập và mật khẩu hiện tại sẽ hết hiệu lực. Khi mở khóa, chủ cửa hàng cần đặt lại mật khẩu.'}</p></>:<>
+        <p>{pending.job==='BUYER'?'Thu hồi quyền nhân viên của':'Cấp quyền '+jobs[pending.job]+' cho'} <b>{pending.email}</b>?</p>
+        <p>{pending.job==='BUYER'?'Tài khoản sẽ trở lại quyền khách hàng.':scopes[pending.job]+' Quyền cũ sẽ được thay thế ngay.'}</p></>}
+      <Fail message={error}/>
       <div className="row"><button className="outline" disabled={busy} onClick={()=>review(null)}>Quay lại</button>
         <button className="primary" disabled={busy} onClick={save}>Xác nhận</button></div>
     </div>:<div className="stack">
-      <form className="stack" onSubmit={e=>{e.preventDefault();review({email:email.trim(),job})}}>
-        <p>Dùng email nhân viên đã đăng ký tại MobiGo. Mỗi người có một vai trò. Menu của nhân viên tự cập nhật khi mở lại trang hoặc sau khoảng 10 giây.</p>
+      {managed.length>0&&<section className="team-logins" aria-label="Tài khoản nội bộ">
+        <h3>Tài khoản nội bộ</h3>
+        <p>Mỗi tài khoản có một vai trò cố định. Mã đổi và đặt lại mật khẩu được gửi về email chủ cửa hàng.</p>
+        {managed.map(s=><div className="staff-member" key={s.email}>
+          <div><b>{jobs[s.job]}</b><small>{s.email}</small></div>
+          <span className={s.locked?'team-locked':''}>{s.locked?'Đã khóa':'Hoạt động'}</span>
+          <button className="outline" aria-label={(s.locked?'Mở khóa ':'Khóa ')+s.email}
+            onClick={()=>{fail('');review({email:s.email,job:s.locked?s.job:'BUYER'})}}>{s.locked?'Mở khóa':'Khóa'}</button>
+        </div>)}
+      </section>}
+      <form className="stack" onSubmit={assign}>
+        <div><h3>Cấp quyền cho nhân viên</h3>
+          <p>Dùng email cá nhân đã đăng ký tại MobiGo. Mỗi nhân viên có một vai trò.</p></div>
         <Field label="Email nhân viên" name="email" type="email" value={email} onChange={e=>address(e.target.value)} maxLength={120}/>
         <select aria-label="Vai trò" value={job} onChange={e=>role(e.target.value)}>
           {Object.entries(jobs).map(([key,text])=><option key={key} value={key}>{text}</option>)}
         </select>
         <small>{scopes[job]}</small>
-        <Fail message={error||loadError}/><button className="primary">Cấp hoặc đổi quyền</button>
+        <Fail message={error||loadError}/><button className="primary" disabled={!staff||busy||!!loadError}>Cấp hoặc đổi quyền</button>
       </form>
       {samples&&staff?.length===0&&<div className="stack"><b>Đội ngũ mẫu · Không có quyền đăng nhập</b>
         {['Minh Anh','Quốc Bảo','Thu Hà'].map((name,i)=><div className="row between wraprow" key={name}>{name}<span className="badge">{Object.values(jobs)[i]}</span></div>)}
       </div>}
-      {staff?.map(s=><div className="row wraprow between staff-member" key={s.email}>
+      {personal.map(s=><div className="row wraprow between staff-member" key={s.email}>
         <div><b>{s.name} · {jobs[s.job]}</b><small>{s.email}</small></div>
         <div className="row"><button className="link" onClick={()=>{address(s.email);role(s.job)}}>Sửa</button>
         <button className="outline" onClick={()=>review({email:s.email,job:'BUYER'})}>Thu hồi</button></div>
